@@ -1,30 +1,7 @@
 import { shallowRef } from 'vue'
+import { parse, type Route } from './pages.ts'
 
-export type Route =
-  | { page: 'home' }
-  | { page: 'level'; level: number }
-  | { page: 'play'; stage: string }
-  | { page: 'daily'; month?: string }
-  | { page: 'lessons' } | { page: 'lesson'; id: string }
-  | { page: 'history' } | { page: 'ranking' } | { page: 'record' } | { page: 'certificate' } | { page: 'about' }
-  | { page: 'open'; board?: string }
-  | { page: 'missing' }
-
-/** A damaged address is read as it stands. */
-function plain(text: string): string { try { return decodeURIComponent(text) } catch { return text } }
-export function parse(path: string, hash = ''): Route {
-  const [head = '', tail = '', more = ''] = path.replace(/^\/+|\/+$/g, '').split('/')
-  const level = /^([1-9]|1[0-2])$/
-  if (!head) return { page: 'home' }
-  if (more) return { page: 'missing' }
-  if (head === 'level' && level.test(tail)) return { page: 'level', level: Number(tail) }
-  if (head === 'play' && (/^([1-9]|1[0-2])-([1-9]|1[0-2])$/.test(tail) || /^d-\d{4}-\d{2}-\d{2}$/.test(tail))) return { page: 'play', stage: tail }
-  if (head === 'daily' && (!tail || /^\d{4}-(0[1-9]|1[0-2])$/.test(tail))) return { page: 'daily', ...(tail ? { month: tail } : {}) }
-  if (head === 'lessons') return tail ? { page: 'lesson', id: tail } : { page: 'lessons' }
-  if (head === 'open' && !tail) return { page: 'open', ...(hash.length > 1 ? { board: plain(hash.slice(1)) } : {}) }
-  if (!tail && (head === 'history' || head === 'ranking' || head === 'record' || head === 'certificate' || head === 'about')) return { page: head }
-  return { page: 'missing' }
-}
+export { parse, type Route }
 
 /** How far a page lies from the marks on top. Those that have a mark stand side by side, in the order of the marks. */
 const DEPTH: Readonly<Record<Route['page'], number>> = { daily: 0, lessons: 0, home: 0, ranking: 0, record: 1, level: 1, lesson: 1, open: 1, about: 1, missing: 1, history: 2, certificate: 2, play: 3 }
