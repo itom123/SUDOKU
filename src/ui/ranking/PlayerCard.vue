@@ -1,0 +1,200 @@
+<template>
+  <!-- One player on the instrument: his tape is the ring, his rank the reading. Compare puts one's own ring inside his. Whatever is compared stands in one order: you, then the other. -->
+  <section ref="root" class="player-card" :data-compare="compared || undefined" :data-bends="bent ? '' : undefined" :data-zone="zoneOf(board.level)" :style="{ '--both': Math.max(ahead.text.length, board.id.length) }" @keydown.esc="$emit('close')" @pointerdown.capture="straighten()">
+    <h2 ref="title" class="sr-only" tabindex="-1">{{ row ? listed(name, t('rank.card', { n: rank })) : said }}</h2>
+    <svg class="player-card-tones" width="0" height="0" aria-hidden="true"><pattern id="rank-half" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1.5v1.5h-1.5zM1.5 1.5h1.5v1.5h-1.5z" /></pattern></svg>
+    <Instrument :marks="marks" :at="at" :name="compared ? t('rank.ahead') : name || '\u00a0'" :typed="!compared && Boolean(row?.name)" :heading="row ? undefined : said || undefined" :big="compared ? ahead.text : rank" :shares="compared ? ahead.shares : [1]" :left="left" :right="right" :score="score"
+      :hub="hub" :words="words" :label="t('rank.ring', { name })" :spoken="spoken" @turn="turn" @settle="seen = $event" @press="press">
+      <template #figure>
+        <div v-if="row" class="player-card-figure">
+          <Modes :bars="bars" />
+          <BoardFigure :shape="shown.shape" :givens="shown.givens" :full="done" :shut="!done" ticks />
+          <p v-if="compared" class="player-card-both"><span>{{ here(mineCard, mine)[0] }}</span><span>{{ board.id }}</span><span>{{ here(card, row)[0] }}</span></p>
+          <p v-else>{{ apart(board.id, ...here(card, row)) }}</p>
+        </div>
+      </template>
+      <!-- On a wide window the two players stand under the reading, and what is known of the board under the needle hangs under the second number. -->
+      <template #under><div v-if="compared" class="player-card-sums"><Modes :bars="bars" /></div></template>
+      <template #beside>
+        <div v-if="row" class="player-card-side">
+          <Modes v-if="!compared" :bars="bars" />
+          <p v-for="(side, i) in sides" :key="i"><component :is="side.typed ? 'bdi' : 'span'">{{ side.name }}</component><span>{{ apart(...side.here.slice(0, 2)) }}</span><span class="player-card-more">{{ apart(...side.here.slice(2)) }}</span></p>
+        </div>
+      </template>
+      <a class="player-card-back" href="/ranking" :aria-label="t('back')" :title="t('back')" data-free @click.prevent.stop="$emit('close')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /></a>
+      <p v-if="row?.now" class="player-card-now" :data-zone="zoneOfBoard(row.now.stage)">{{ playing(row.now) }}</p>
+    </Instrument>
+    <!-- Both are drawn into the instrument: one's own ring into its wheel, so that it turns with it, and the tape that becomes the ring over it. -->
+    <Teleport v-if="compared && wheel" :to="wheel"><g class="player-card-inner ink-out" data-arrive><path v-for="state in STATES" :key="state" class="instrument-mark" :data-is="state" :d="inner[state]" /></g></Teleport>
+    <Teleport v-if="bent && wheel" :to="wheel.parentElement"><g class="player-card-bend"><path v-for="state in STATES" :key="state" class="instrument-mark" :data-is="state" :d="bent[state]" /></g></Teleport>
+  </section>
+</template>
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { STAGES } from '../../data/boards.ts'
+import { LEVEL_TEXTS, levelText } from '../../data/levels.ts'
+import { boardWorth } from '../../game/score.ts'
+import { listed, pick, t } from '../../i18n/index.ts'
+import type { PlayerCard, RankingRefusal, RankRow } from '../../net/ranking.ts'
+import { clock } from '../app/format.ts'
+import { cameBack, go } from '../app/router.ts'
+import BoardFigure from '../instrument/BoardFigure.vue'
+import Instrument, { type HubWords, type Score } from '../instrument/Instrument.vue'
+import { stepFor, type MarkState } from '../instrument/ring.ts'
+import { zoneOf } from '../level/zone.ts'
+import { still } from '../motion/still.ts'
+import Icon from '../parts/Icon.vue'
+import { readTape } from '../../../worker/src/ranking-wire.ts'
+import { bendTape } from './bend.ts'
+import Modes from './Modes.vue'
+import { follow } from './moves.ts'
+import { innerRing, lead, ringOf } from './ring.ts'
+import { BOARDS, EMPTY, type Marks } from './tape.ts'
+import { apart, nameOf, number, playing, zoneOfBoard } from './words.ts'
+
+const props = defineProps<{
+  /** What the ranking knows of the player; null as long as it has not come. */
+  row: RankRow | null
+  /** The same with the twelve best runs. */
+  card: PlayerCard | null
+  mine: RankRow | null
+  mineCard: PlayerCard | null
+  trouble: RankingRefusal | null
+  /** The tape of the row that was pressed, as it stood in the window. The ring comes out of it. */
+  from?: Marks | null
+}>()
+const emit = defineEmits<{ close: []; compare: [] }>()
+const STATES: readonly MarkState[] = ['locked', 'open', 'started', 'done']
+const name = computed(() => (props.row ? nameOf(props.row) : '')), rank = computed(() => (props.row?.boards ? String(props.row.rank) : props.row ? '–' : ''))
+const said = computed(() => (props.trouble ? t(props.trouble === 'not_found' ? 'rank.gone' : props.trouble === 'offline' ? 'rank.offline' : 'rank.failed') : ''))
+const words = computed(() => LEVEL_TEXTS.map(level => `${level.level} ${pick(level.name)}`))
+
+/* ----- the ring and the board under its needle, which starts on the best one. As long as the card has not come that is reckoned from the tape, which knows how strong each run was */
+const marks = computed(() => ringOf(props.row?.tape || EMPTY)), step = stepFor(STAGES.length)
+const best = computed(() => {
+  const found = STAGES.findIndex(stage => stage.id === props.card?.best[0]?.stage), worth = readTape(props.row?.tape ?? '').map((mark, i) => (mark?.strength ?? 0) * boardWorth(STAGES[i]!.effort))
+  return found >= 0 ? found : Math.max(0, worth.indexOf(Math.max(...worth)))
+})
+/** The player has turned the ring himself, and it stays as he has left it. */
+let turned = false
+const at = ref(best.value)
+function turn(to: number): void { turned = true; straighten(); at.value = to }
+const board = computed(() => STAGES[at.value]!)
+/** The board of the figure. While the ring turns, it is still the one before. */
+const seen = ref(at.value), shown = computed(() => STAGES[seen.value]!), done = computed(() => marks.value[seen.value]!.state !== 'locked')
+/** What is known of a player on this board: everything of his twelve best, of the others the mode. */
+function here(card: PlayerCard | null, row: RankRow | null): string[] {
+  const run = card?.best.find(run => run.stage === board.value.id), mark = readTape(row?.tape ?? '')[at.value]
+  if (run) return [number(run.score.total), clock(run.elapsed), t('rank.slipsHere', { n: run.slips }), t(`rank.${run.mode}`)]
+  return [mark ? t(`rank.${mark.mode}`) : t('rank.notDone')]
+}
+const spoken = computed(() => (compared.value ? listed(board.value.id, `${t('rank.you')}: ${listed(...here(props.mineCard, props.mine))}`, `${name.value}: ${listed(...here(props.card, props.row))}`) : listed(board.value.id, ...here(props.card, props.row))))
+
+/* ----- one player, or two of them */
+const compared = ref(false)
+function press() {
+  if (!props.row) { emit('close'); return }
+  if (props.row.me) { go('/record'); return }
+  straighten()
+  compared.value = !compared.value
+  if (!compared.value) return
+  emit('compare')
+  // The needle goes to the nearest board that both have finished, so that there is something to compare.
+  const own = readTape(props.mine?.tape ?? ''), both = marks.value.flatMap((mark, i) => (mark.state !== 'locked' && own[i] ? [i] : []))
+  turned = true
+  at.value = both.sort((a, b) => Math.abs(a - at.value) - Math.abs(b - at.value))[0] ?? at.value
+}
+const ahead = computed(() => { const { mine, theirs } = lead(props.mine?.tape ?? '', props.row?.tape ?? ''), all = Math.max(1, mine + theirs); return { text: `${mine}:${theirs}`, shares: [mine / all, theirs / all] } })
+const hub = computed((): HubWords => {
+  if (!props.row) return { word: said.value ? t('back') : t('rank.compare'), line: '', off: !said.value }
+  if (compared.value) return { word: t('done'), line: '' }
+  // Nobody is compared with himself: his own card leads to the record.
+  const line = t('rank.score', { n: number(props.row.score) })
+  return props.row.me ? { word: t('record'), line } : { word: t('rank.compare'), line, off: !props.mine }
+})
+/** While two are compared, their points stand beside their names, over the bars. */
+const left = computed((): [string, string] => (compared.value || !props.row ? ['', ''] : [props.row.slips.toFixed(1), t('rank.slips')]))
+const right = computed((): [string, string] => (compared.value || !props.row ? ['', ''] : [props.row.tempo.toFixed(2), t('rank.tempo')]))
+const score = computed((): Score | undefined => (compared.value ? { value: board.value.id, name: pick(levelText(board.value.level).name) } : props.row ? { value: String(props.row.boards), over: t('home.of', { n: STAGES.length }) } : undefined))
+const bars = computed(() => (props.row ? [...(compared.value && props.mine ? [{ name: t('rank.you'), points: number(props.mine.score), modes: props.mine.modes }] : []), { name: name.value, typed: Boolean(props.row.name), points: number(props.row.score), modes: props.row.modes }] : []))
+
+/** The board under the needle, for the second column of a wide window: of one player, or of both. */
+const sides = computed(() => (compared.value ? [{ name: t('rank.you'), typed: false, here: here(props.mineCard, props.mine) }, { name: name.value, typed: Boolean(props.row?.name), here: here(props.card, props.row) }] : [{ name: board.value.id, typed: false, here: here(props.card, props.row) }]))
+const inner = computed(() => innerRing(props.mine?.tape || EMPTY, step))
+const root = useTemplateRef('root'), title = useTemplateRef('title'), wheel = shallowRef<Element | null>(null)
+
+/* ----- the card opens out of the row: its tape bends into the ring. A finger that comes down has the ring at once */
+const bent = shallowRef<Record<MarkState, string> | null>(null)
+let stop = (): void => {}
+function straighten(): void { stop(); stop = () => {}; bent.value = null }
+function bend(): void {
+  const { from } = props, place = (wheel.value!.parentElement as unknown as SVGGraphicsElement).getScreenCTM()
+  if (!from || !place || still() || cameBack()) return
+  const flat = from.map((one, i) => (i === 3 * BOARDS ? (one - place.f) / place.d : i % 3 ? one / place.a : (one - place.e) / place.a))
+  stop = follow(root.value!, 'grow', way => { bent.value = bendTape(flat, marks.value, at.value, step, way) }, straighten)
+}
+// The best run is known when the card has come, and the needle goes to it as soon as the ring stands.
+watch([best, () => bent.value === null], ([to, stands]) => { if (stands && !turned) at.value = to })
+onMounted(async () => {
+  wheel.value = root.value!.querySelector('.instrument-ring g > g')
+  title.value!.focus({ preventScroll: true })
+  await nextTick()
+  bend()
+})
+onBeforeUnmount(() => stop())
+</script>
+<style>
+.player-card { position: relative; flex: 1 1 auto; min-height: 0; display: flex; container-type: size; }
+.player-card-tones { position: absolute; }
+.player-card-tones path { fill: var(--ag-ink); }
+.player-card .instrument-mark[data-is='started'] { fill: url(#rank-half); }
+/* As long as the tape bends, it is the ring. */
+.player-card[data-bends] .instrument-ring :is(.instrument-mark, .instrument-caps):not(.player-card-bend > *) { visibility: hidden; }
+/* Comparing, the reading has no small words beside it, but the way back stands at its upper corner; and the hub gives way to the second ring, which comes out from under it. */
+.player-card[data-compare] { --beside: 112px; }
+.player-card .instrument-hub { transition: transform var(--ink-shut) var(--ag-ease); }
+.player-card[data-compare] .instrument-hub { transform: scale(calc(158 / 204)); }
+.player-card[data-compare] .instrument-group { display: none; }
+.player-card-inner { --from: 0.8; }
+/* Names are cut, never wrapped, and the large one leaves room for the way back. */
+.player-card .instrument-name { max-width: calc(100% - 88px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-card .instrument-twin { max-width: 84px; }
+@container (max-aspect-ratio: 6 / 5) {
+  .player-card:has(.player-card-now) .instrument-name { max-width: calc(100% - 236px); }
+  /* The same twins as in the list. */
+  .player-card .instrument-twin { gap: 4px; }
+  .player-card .instrument-twin > b { font-size: 20px; line-height: 20px; }
+}
+.player-card-back { position: absolute; left: calc(var(--edge) - 12px); top: 0; display: flex; align-items: center; width: 44px; height: 44px; padding-left: 12px; }
+.player-card-back:focus-visible { outline-offset: -4px; }
+.player-card-now { position: absolute; right: var(--edge); top: 14px; font-size: 12px; line-height: 16px; text-align: right; }
+.player-card-now::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--ag-zone); }
+/* The bar and the line under the figure need the whole width, however low the window is. */
+.player-card .instrument-figure { width: calc(100cqw - 32px); max-width: 420px; aspect-ratio: auto; }
+.player-card-figure { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-width: 0; min-height: 0; justify-items: center; font-size: 12px; line-height: 16px; }
+.player-card :is(.player-card-figure, .player-card-side) > p { white-space: pre-wrap; text-wrap: balance; }
+.player-card-more:empty { display: none; }
+.player-card-figure > p { text-align: center; }
+.player-card-figure > .player-card-both { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
+.player-card-both > :first-child { text-align: left; }
+.player-card-both > :last-child { text-align: right; }
+.player-card-side { display: none; }
+/* Wide: the hub has room for the figure alone. What is known of the player hangs under the second number, in the width of its column. */
+@container (min-aspect-ratio: 6 / 5) and (min-width: 560px) {
+  .player-card .instrument-name, .player-card .instrument-twin { max-width: 100%; }
+  /* Both large numbers are as large as the longer one allows. */
+  .player-card[data-compare] :is(.instrument-reading, .instrument-score) { --letters: var(--both) !important; }
+  .player-card-now { font-size: 14px; line-height: 20px; }
+  .player-card-figure { grid-template-rows: minmax(0, 1fr); height: 100%; }
+  .player-card-figure > :is(.modes, p) { display: none; }
+  .player-card .instrument-hub-figure:empty { display: none; }
+  .player-card-side { container-type: inline-size; }
+  .player-card-side, .player-card-sums { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(320px, 100%); margin-top: 16px; font-size: 14px; line-height: 20px; }
+  .player-card-side > p { display: grid; min-width: 0; text-align: right; }
+  .player-card-side > p > * { overflow: hidden; text-overflow: ellipsis; }
+}
+/* A narrow column has room for the points and the time alone; and a low window for the bar, and not for its words. */
+@container (max-width: 143px) { .player-card-more { display: none; } }
+@container (min-aspect-ratio: 6 / 5) and (max-height: 400px) { .player-card-side { gap: 4px; margin-top: 8px; } .player-card-sums { margin-top: 0; } .player-card-side :is(.modes-words, .player-card-more) { display: none; } }
+@media (forced-colors: active) { .player-card .instrument-name { position: relative; z-index: 1; } }
+</style>

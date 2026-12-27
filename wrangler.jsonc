@@ -1,0 +1,43 @@
+{
+  // The Worker that serves the game at sudoku.a-v-a-n-t-g-a-r-d-e.com. See worker/README.md for the set-up.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ag-sudoku",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "sudoku.a-v-a-n-t-g-a-r-d-e.com", "custom_domain": true }],
+
+  // The built client. The Worker comes first for /api/* and for the first page: plain http goes on to https there, because the
+  // zone does not see to it. It also comes first for /judge/*, where the solutions of the days lie, and answers 404: without this
+  // rule Cloudflare would hand them out. It is also asked when there is no such file, and knows which addresses are pages. Two
+  // things would break the game for whoever asks at the wrong moment, and worker/src/app.ts says why: "single-page-application",
+  // and a rule like "!/assets/*", with which Cloudflare answers for a missing script by itself.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/index.html", "/api/*", "/judge/*"]
+  },
+
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ag-sudoku", "database_id": "d0cf951f-2f7d-4b03-bf6e-507cd0ff7ee3", "migrations_dir": "worker/migrations" }
+  ],
+
+  // Ten sign-ins a minute for each network, and thirty for each name: one stranger alone cannot use up the tries of a player.
+  "ratelimits": [
+    { "name": "SIGN_IN", "namespace_id": "2701", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SIGN_IN_NAME", "namespace_id": "2702", "simple": { "limit": 30, "period": 60 } }
+  ],
+
+  // The accounts live here. The Worker is an ordinary client of its public sign-in.
+  "vars": { "LIBRARY_ORIGIN": "https://library.a-v-a-n-t-g-a-r-d-e.com" },
+
+  // Only the lines that the Worker writes itself are kept. Bodies never are; without invocation logs, neither are
+  // addresses and headers.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  }
+}

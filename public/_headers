@@ -1,0 +1,22 @@
+# Headers of the pages and files. The answers of /api/* set their own in worker/src/http.ts.
+# challenges.cloudflare.com is Turnstile, the check in the sign-in sheet. upgrade-insecure-requests: should a page ever be
+# opened over http, its calls go out over https all the same, and no password travels in the clear.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+
+# Vite puts a hash of the content into these names.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000
+
+# /daily/* has no rule on purpose. A browser then asks each time whether its copy is still the right one, because the boards of
+# a day that has not begun can be replaced. From its beginning on the service worker keeps them (src/sw/days.ts).
+# /calibration.js has none either: it keeps its name when the factors in it move (vite.config.ts).

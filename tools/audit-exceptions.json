@@ -1,0 +1,92 @@
+[
+  {
+    "gate": "space",
+    "selector": ".halt-hub, .halt-big",
+    "reason": "The hub of an empty page has the place of the hub in the ring, and the reading the room above it. Both are shares of the ring, which grows with the window, and no step of the scale."
+  },
+  {
+    "gate": "space",
+    "selector": ".instrument-hub .vessel-room",
+    "reason": "On a phone the words of the hub begin a fifth of its radius under its edge. The hub is a circle of the ring, and everything in it is a share of the ring."
+  },
+  {
+    "gate": "space",
+    "selector": ".gauge-part",
+    "reason": "The ground of a digit reaches as far as its ink, which hangs over its place by three hundredths of its size. The padding is taken back by a margin and moves nothing."
+  },
+  {
+    "gate": "edges",
+    "selector": ".ink-big",
+    "reason": "A large number stands on the axis or on an edge by its ink, and the centre gate measures that. The box of its signs is a little wider on the right, so it is no line of its own."
+  },
+  {
+    "gate": "centre",
+    "selector": ".top-marks > :has(> b, > .top-marks-attention)",
+    "reason": "The mark and its word stand in the middle of their field; without a rank and without a notice they are measured there. The rank, or the square that asks for attention, hangs beside the mark like an index, and must not push the mark away."
+  },
+  {
+    "gate": "space",
+    "selector": ".ranking-list > [data-me], .ranking-list > [data-me] ~ li",
+    "reason": "One's own row stays at the edge of the list when its place is out of sight, over the rows that stand there. What lies between it and the next one then is a row and no space. The rows before it are measured, and all are alike."
+  },
+  {
+    "gate": "centre",
+    "selector": ".pad-key:has(.key-map)",
+    "reason": "Beside its digit a key carries a map of the boxes. The two stand in the middle by their frames; how much of the map is ink changes with every digit that is written, so the ink of the whole key has no middle that stands still."
+  },
+  {
+    "gate": "target",
+    "selector": ".play:not([data-columns='3']) .pad-key",
+    "reason": "The keys stand in the shape of the box, so on boards of 10, 12 and 15 there are four or five in a row. Beside the board a key of 44 px would take its room from the cells, which are smaller still. The board keeps its size, and a key is narrower there and higher instead."
+  },
+  {
+    "gate": "edges",
+    "selector": ".rings-last",
+    "reason": "The digit in the middle of the picture belongs to the drawing: it stands where the last cell of the board stood."
+  },
+  {
+    "gate": "type",
+    "selector": ".rings-last",
+    "reason": "The digit in the middle of the picture belongs to the drawing: its size is that of the dots round it."
+  },
+  {
+    "gate": "edges",
+    "selector": ".play-done-sum > li:not(:last-child)",
+    "reason": "The sum is one line of writing that ends on the edge under its result. Its terms follow each other as words do, each as wide as it is, and stand in no column."
+  },
+  {
+    "gate": "edges",
+    "selector": ".play-note-line",
+    "reason": "Every sign has a field of its own in this line, as wide as its neighbours, so that one finds it without reading: they are the cells of a row and no edges of words."
+  },
+  {
+    "gate": "edges",
+    "selector": ".level-line",
+    "reason": "The line on top of a level takes the place of the five marks, which do not count either: two names beside their arrows, at the same distance from both edges."
+  },
+  {
+    "gate": "edges",
+    "selector": ".level-wall",
+    "reason": "The wall is a grid of twelve boards, like the cells of a board. Number and time stand at the two sides of each board, so the lines are those of the grid, and the head above hangs on them too."
+  },
+  {
+    "gate": "edges",
+    "selector": ".level-foot",
+    "reason": "The names of the lessons are a row of equal fields, as the five marks on top are. Each name stands in the middle of its field, so its edge depends on its length."
+  },
+  {
+    "gate": "target",
+    "selector": ".record-board a",
+    "reason": "The great board is a grid of cells, as square as the other boards, so its twelve rows are as high as its cells: 24 to 32 px on a phone, and never less than 24. The dial and the page of each level lead to the same places with targets of full size."
+  },
+  {
+    "gate": "space",
+    "selector": ".certificate-sheet",
+    "reason": "The sheet is the picture of a page of A4 or Letter, made as small as the window asks for. Its distances are measured on the paper, where they stand on the scale."
+  },
+  {
+    "gate": "centre",
+    "selector": ".ranking-act:lang(zh)",
+    "reason": "The box of the words stands in the middle to a hundredth. A Chinese sign fills its square unevenly: the last one of 登录后参与排名 leaves 0.14 of its size free on the right, the first one 0.02 on the left, so the ink of the line lies 1.1 px beside. In English and Korean the same field is measured."
+  }
+]

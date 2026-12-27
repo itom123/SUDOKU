@@ -1,0 +1,5 @@
+{
+  // The server and its tests. The project's own tsconfig.json covers the client.
+  "extends": "../tsconfig.json",
+  "include": ["src", "test"]
+}

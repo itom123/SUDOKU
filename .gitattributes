@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+package-lock.json linguist-generated
+src/styles/fonts.css linguist-generated
+worker/src/boards.json linguist-generated
+daily/** linguist-generated

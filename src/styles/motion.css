@@ -1,0 +1,117 @@
+/*
+ * Motion: ink moves (docs/MOTION.md, with "How to use it" at its end). The times and curves are those of tokens.css; with reduced motion
+ * the times are 0 there, so every end state stands at once. Six moves: flood, slide, tick, flip, glitch, shutter.
+ */
+:root {
+  --ink-press: var(--ag-fast-01);      /* 70   a finger comes or goes */
+  --ink-small: var(--ag-fast-02);      /* 110  a switch, a line, a chevron */
+  --ink-slide: var(--ag-moderate-01);  /* 150  a block travels */
+  --ink-shut: var(--ag-moderate-02);   /* 240  a sheet, a page, a gauge */
+  --ink-grow: var(--ag-slow-01);       /* 400  a ring, a wall, a tape */
+  --ink-spread: var(--ag-moderate-02); /* 240  from the first of many parts to the last */
+  --ink-leave: calc(var(--ink-shut) * 2 / 3);
+}
+/* Registered, so that a script reads the result and not the sum. */
+@property --ink-leave { syntax: '<time>'; inherits: true; initial-value: 0s; }
+/* How full a vessel is, 0 to 1. Registered, so that it can rise. */
+@property --share { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* ----- press: ink runs from the touched point (press.ts) over the control, and back into it when the finger goes. The first frame
+   shows a spot already. */
+:where(.ink-press, .ink-button, .sheet-foot > button, :is(a, button).sheet-line) { position: relative; overflow: hidden; overflow: clip; }
+:is(.ink-press, .ink-button, .sheet-foot > button, :is(a, button).sheet-line)::after { content: ''; position: absolute; left: calc(var(--press-x, 50%) - var(--press-r, 0px)); top: calc(var(--press-y, 50%) - var(--press-r, 0px)); width: calc(2 * var(--press-r, 0px)); height: calc(2 * var(--press-r, 0px)); border-radius: 50%; background: currentColor; opacity: 0; transform: scale(0.16); pointer-events: none; transition: transform var(--ink-press) var(--ag-ease), opacity 0s var(--ink-press); }
+:is(.ink-press, .ink-button, .sheet-foot > button, :is(a, button).sheet-line)[data-pressed]::after { opacity: 0.24; transform: none; transition: transform var(--ink-press) var(--ag-ease-in), opacity 0s; }
+/* An arrow in a pressed control goes ahead. */
+.ink-go { transition: transform var(--ink-press) var(--ag-ease); }
+[data-pressed] .ink-go { transform: translateX(4px); }
+[data-pressed] .ink-go[data-to='back'] { transform: translateX(-4px); }
+
+/* ----- lines that draw themselves. They are cut by an edge and never squeezed: a layer that is nearly flat leaves a smear beside it. */
+/* Under a word, from left to right, where a pointer hovers. It stands where text-underline-offset: 4px would put it. */
+.ink-line { position: relative; }
+.ink-line::after { content: ''; position: absolute; inset: auto 0 calc(0.5lh - 0.36em - 5px); border-top: 1px solid; clip-path: inset(0 100% 0 0); pointer-events: none; transition: clip-path var(--ink-small) var(--ag-ease); }
+@media (hover: hover) { :is(a, button):hover .ink-line::after, :is(a, button).ink-line:hover::after { clip-path: inset(0); } }
+/* Under a field, from the axis to both sides. What was refused is struck from left to right; the field itself does not move. */
+.ink-field { position: relative; display: block; }
+.ink-field > input { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--ag-ink); border-radius: 0; background: none; }
+.ink-field > input:focus { outline: 0; }
+.ink-field::after { content: ''; position: absolute; inset: auto 0 0; border-top: 2px solid var(--ag-ink); clip-path: inset(0 50%); pointer-events: none; transition: clip-path var(--ink-slide) var(--ag-ease); }
+.ink-field:focus-within::after { clip-path: inset(0); }
+.ink-field[data-wrong] > input { border-bottom-color: var(--ag-crit); }
+.ink-field[data-wrong]::after { border-top-color: var(--ag-crit); clip-path: inset(0); animation: ink-draw var(--ink-slide) var(--ag-ease); }
+@keyframes ink-draw { from { clip-path: inset(0 100% 0 0); } }
+
+/* ----- many parts, once. They move in a part of the page that carries data-arrive (useOnce.ts), or when they carry it themselves.
+   --wait is the turn of each, from 0 for the first to 1 for the last (scatter.ts). */
+.ink-ticks { --ink-from: ink-from-left; }
+.ink-flood { --ink-from: ink-from-below; }
+[data-from='left'] { --ink-from: ink-from-left; }
+[data-from='right'] { --ink-from: ink-from-right; }
+[data-from='axis'] { --ink-from: ink-from-axis; }
+[data-from='above'] { --ink-from: ink-from-above; }
+[data-from='below'] { --ink-from: ink-from-below; }
+:is([data-arrive], [data-arrive] *).ink-ticks { animation: var(--ink-from) var(--ink-grow) var(--ag-ease) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+:is([data-arrive], [data-arrive] *).ink-flood { animation: var(--ink-from) var(--ink-shut) var(--ag-ease-in) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+:is([data-arrive], [data-arrive] *).ink-rise { transform-box: fill-box; transform-origin: 50% 100%; animation: ink-rise var(--ink-slide) var(--ag-ease-in) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+:is([data-arrive], [data-arrive] *).ink-rise[data-from='above'] { transform-origin: 50% 0; }
+:is([data-arrive], [data-arrive] *).ink-flip { transform-box: fill-box; transform-origin: center; animation: ink-flip var(--ink-small) var(--ag-ease-in) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+/* A vessel whose ground is drawn up to --share. It also rises and falls when its share changes. */
+.ink-gauge { transition: --share var(--ink-shut) var(--ag-ease); }
+:is([data-arrive], [data-arrive] *).ink-gauge { animation: ink-fill var(--ink-shut) var(--ag-ease-in) backwards; }
+/* Out from under something round, from --from of its size on; the owner sets the transform-origin. And from above into its place, by --by. */
+:is([data-arrive], [data-arrive] *).ink-out { animation: ink-out var(--ink-grow) var(--ag-ease-in) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+:is([data-arrive], [data-arrive] *).ink-drop { animation: ink-drop var(--ink-shut) var(--ag-ease-in) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+/* A stroke of a drawing with pathLength="1". */
+.ink-stroke { stroke-dasharray: 1; }
+:is([data-arrive], [data-arrive] *).ink-stroke { animation: ink-stroke var(--ink-slide) var(--ag-ease) calc(var(--wait, 0) * var(--ink-spread)) backwards; }
+/* A little more than the box is uncovered, for digits that reach over it. */
+@keyframes ink-from-left { from { clip-path: inset(-8% 100% -8% -8%); } to { clip-path: inset(-8%); } }
+@keyframes ink-from-right { from { clip-path: inset(-8% -8% -8% 100%); } to { clip-path: inset(-8%); } }
+@keyframes ink-from-axis { from { clip-path: inset(-8% 50%); } to { clip-path: inset(-8%); } }
+@keyframes ink-from-above { from { clip-path: inset(-8% -8% 100%); } to { clip-path: inset(-8%); } }
+@keyframes ink-from-below { from { clip-path: inset(100% -8% -8%); } to { clip-path: inset(-8%); } }
+@keyframes ink-rise { from { transform: scaleY(0); } }
+@keyframes ink-flip { from { transform: scale(0); } }
+@keyframes ink-out { from { transform: scale(var(--from, 0)); } }
+@keyframes ink-drop { from { transform: translateY(var(--by, -8px)); } }
+@keyframes ink-fill { from { --share: 0; } }
+@keyframes ink-stroke { from { stroke-dashoffset: 1; } }
+/* What waits until it comes into view (v-sight of useOnce.ts). */
+@media screen {
+  [data-wait]:is(.ink-ticks, .ink-flood), [data-wait] :is(.ink-ticks, .ink-flood, .ink-stroke) { clip-path: inset(100%); }
+  [data-wait]:is(.ink-rise, .ink-flip, .ink-out), [data-wait] :is(.ink-rise, .ink-flip, .ink-out) { transform: scale(0); }
+  [data-wait].ink-gauge, [data-wait] .ink-gauge { --share: 0 !important; transition: none; }
+}
+/* What travels to another place because the data say so: a row that changes its rank (move-class of TransitionGroup), a bar that changes its height. */
+.ink-travel { transition: transform var(--ink-shut) var(--ag-ease); }
+/* Something is not here after a moment: ticks run along the scale that is about to be filled, until it stands. */
+.ink-coming { animation: ink-coming calc(4 * var(--ink-grow)) linear var(--ink-grow) infinite both; }
+@keyframes ink-coming { from { clip-path: inset(0 100% 0 0); } 75%, to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { .ink-coming { animation: ink-coming 1ms 400ms both; } }
+
+/* ----- one slip of the glitch, for words that have just landed: --after says when */
+.ink-slip { display: inline-block; animation: ink-slip var(--ink-small) steps(1) var(--after, 0s); }
+@keyframes ink-slip { from { transform: translateX(2px); text-shadow: -2px 0 var(--ag-zone-money), 2px 0 var(--ag-zone-connect); } 50% { transform: translateX(-2px); text-shadow: 2px 0 var(--ag-zone-money), -2px 0 var(--ag-zone-connect); } }
+
+/* ----- page changes, where the browser knows view transitions (transition.ts). The old page lies still, and the new one is uncovered
+   behind an edge. The picture takes no press; transition.ts hands it on. */
+::view-transition { pointer-events: none; }
+/* In WebKit the window may not begin to scroll meanwhile (transition.ts), so there it always can. Its bars lie over the page. */
+:root[data-brittle] { overflow-y: scroll; }
+::view-transition-group(*) { animation-duration: var(--ink-shut); animation-timing-function: var(--ag-ease); }
+::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+:root[data-way='deeper']::view-transition-new(root) { animation: ink-uncover-left var(--ink-shut) var(--ag-ease) both; }
+:root[data-way='back']::view-transition-new(root) { animation: ink-uncover-right var(--ink-shut) var(--ag-ease) both; }
+:root[data-way='open']::view-transition-new(root) { animation: ink-open var(--ink-shut) var(--ag-ease) both; }
+@keyframes ink-uncover-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes ink-uncover-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* From the hub into a board: its circle opens over the window, and the board stands in it. */
+@keyframes ink-open { from { clip-path: circle(var(--open-from) at var(--open-x) var(--open-y)); } to { clip-path: circle(var(--open-to) at var(--open-x) var(--open-y)); } }
+/* What both pages have goes from its old place to the new one, and is the new one from the first frame on. It takes its paper along, so
+   that it does not mix with what it passes. */
+::view-transition-group(ink-number), ::view-transition-group(ink-name), ::view-transition-group(ink-figure) { background: var(--ag-paper); }
+::view-transition-group(ink-name) { z-index: 1; }
+::view-transition-old(ink-marks), ::view-transition-old(ink-number), ::view-transition-old(ink-name), ::view-transition-old(ink-figure) { display: none; }
+::view-transition-new(ink-number), ::view-transition-new(ink-name), ::view-transition-image-pair(ink-figure), ::view-transition-old(ink-figure), ::view-transition-new(ink-figure) { inline-size: 100%; block-size: 100%; object-fit: contain; }
+:root[data-shrinks]::view-transition-old(ink-figure) { display: block; }
+:root[data-shrinks]::view-transition-new(ink-figure) { display: none; }

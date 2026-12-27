@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "AG_> Sudoku",
+  "name_localized": { "zh": "AG_> 数独", "ko": "AG_> 스도쿠" },
+  "short_name": "Sudoku",
+  "short_name_localized": { "zh": "数独", "ko": "스도쿠" },
+  "description": "A Sudoku campaign in twelve levels, from medium to grandmaster.",
+  "lang": "en-GB",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Daily board", "name_localized": { "zh": "每日一题", "ko": "오늘의 판" }, "url": "/daily", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Lessons", "name_localized": { "zh": "技巧", "ko": "기법" }, "url": "/lessons", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Record", "name_localized": { "zh": "战绩", "ko": "기록" }, "url": "/record", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

@@ -1,0 +1,52 @@
+# Made by tools
+node_modules/
+dist/
+.wrangler/
+.vite/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+
+# Stays on this computer. tools/automation/check_repo.py refuses the same files.
+scratch/
+.automation-pause
+.venv/
+.idea/
+.vscode/
+.env*
+.dev.vars*
+*.log
+*.db*
+*.sqlite*
+*.pem
+*.key
+*.pfx
+*.p12
+*.har
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tgz
+*.zst
+.claude/settings.local.json
+.claude/worktrees/
+docs/local/
+
+# Notes and throw-away scripts of the makers
+docs/research/03-names.md
+docs/research/09-ag-identity.md
+docs/design/field*
+tools/_*
+tools/agents.py
+tools/last.py
+
+# Files of the system
+.DS_Store
+Thumbs.db
+desktop.ini

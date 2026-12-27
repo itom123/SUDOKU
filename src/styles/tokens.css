@@ -1,0 +1,131 @@
+/* ag.css: the AG_> tokens. The only place where a number for a size, a space, a time or a colour is written. */
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  color-scheme: light;
+  /* paper and ink */
+  --ag-paper: #ffffff;  --ag-paper-rgb: 255 255 255;
+  --ag-ink:   #000000;  --ag-ink-rgb: 0 0 0;
+  --ag-rule: var(--ag-ink);                 /* frames, controls, focus */
+  --ag-font: 'JetBrains Mono', 'AG Han', 'AG Hangul', 'PingFang SC', 'Microsoft YaHei', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* ink ladder: shares of the local ink, so it also reads on inverted surfaces */
+  --ag-ink-2-share: 72%;                    /* second words  = #474747 on paper, 9.3:1 */
+  --ag-ink-3-share: 58%;                    /* captions      = #6b6b6b on paper, 5.3:1 */
+  --ag-ink-off-share: 29%;                  /* cannot act    = #b5b5b5 on paper */
+  --ag-rule-soft-share: 18%;                /* walls         = #d1d1d1 on paper */
+  --ag-wall: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper));
+
+  /* surfaces */
+  --ag-paper-2:  #f5f5f5;                   /* inset: table heads, waiting tabs, chosen row */
+  --ag-hover:    #f1f1f1;
+  --ag-selected: #e8e8e8;
+  --ag-active:   #c6c6c6;                   /* pressed */
+  --ag-ink-hover: #474747;                  /* an ink button under the pointer */
+
+  /* four zone inks: squares, bars, rails, chart lines, faint tints. Never words, never buttons */
+  --ag-zone-connect: #2a9d8f;  --ag-tint-connect: #e5f3f2;   /* teal   */
+  --ag-zone-apps:    #f9a03f;  --ag-tint-apps:    #fef4e8;   /* orange */
+  --ag-zone-observe: #6a4c93;  --ag-tint-observe: #edeaf2;   /* purple */
+  --ag-zone-money:   #e84a5f;  --ag-tint-money:   #fce9ec;   /* coral  */
+  --ag-zone: var(--ag-ink);    --ag-zone-tint: var(--ag-paper-2);
+
+  /* signals: state only, always with a mark and a word */
+  --ag-warn: #c97704;  --ag-warn-ink: #975904;  --ag-warn-soft: #feeedc;  --ag-warn-on: #000000;
+  --ag-crit: #b3001b;  --ag-crit-ink: #9c0018;  --ag-crit-soft: #fbe2e5;  --ag-crit-on: #ffffff;
+  --ag-good: #21978a;  --ag-good-ink: #017469;  --ag-good-soft: #ddefed;  /* the healthy end of a meter only */
+
+  /* space: Carbon $spacing-01 to -13 */
+  --ag-space-01: 2px;  --ag-space-02: 4px;  --ag-space-03: 8px;  --ag-space-04: 12px; --ag-space-05: 16px;
+  --ag-space-06: 24px; --ag-space-07: 32px; --ag-space-08: 40px; --ag-space-09: 48px; --ag-space-10: 64px;
+  --ag-space-11: 80px; --ag-space-12: 96px; --ag-space-13: 160px;
+  --ag-gap-wall: 1px;                       /* rooms of one picture */
+  --ag-gap-help: var(--ag-space-02);        /* 4  a field and its message */
+  --ag-gap-icon: var(--ag-space-03);        /* 8  a mark and its word */
+  --ag-gap-label: var(--ag-space-03);       /* 8  a label and its field */
+  --ag-gap-set: var(--ag-space-03);         /* 8  controls of one set */
+  --ag-gap-group: var(--ag-space-05);       /* 16 a title and what it names; two sets in a row */
+  --ag-gap-field: var(--ag-space-06);       /* 24 one field and the next */
+  --ag-gap-column: var(--ag-space-07);      /* 32 two columns */
+  --ag-gap-section: var(--ag-space-07);     /* 32 one section and the next (24 on phones) */
+  --ag-gap-part: var(--ag-space-09);        /* 48 a new part with its own title (40 on phones) */
+  --ag-pad-room: var(--ag-space-06);        /* 24 inside a room (16 on phones) */
+  --ag-margin: var(--ag-space-07);          /* 32 page margin (16 below 1024px) */
+
+  /* sizes */
+  --ag-size-xs: 24px; --ag-size-sm: 32px; --ag-size-md: 40px; --ag-size-lg: 48px; --ag-size-xl: 64px; --ag-size-2xl: 80px;
+  --ag-control: var(--ag-size-md);  --ag-control-sm: var(--ag-size-sm);  --ag-control-lg: var(--ag-size-lg);
+  --ag-band: var(--ag-size-lg);             /* 48 tabs, table heads, floors */
+  --ag-row-list: var(--ag-size-lg);         /* 48 a row of one line */
+  --ag-row-list-tall: var(--ag-size-xl);    /* 64 a row of two lines */
+  --ag-pad-x: var(--ag-space-05);  --ag-pad-x-sm: var(--ag-space-04);
+  --ag-icon-control: 16px;                  /* beside 14px words */
+  --ag-icon-header: 20px;                   /* beside 16px words and in the header */
+  --ag-set-limit: 1232px;                   /* the widest page */
+  --ag-dialog-narrow: 400px; --ag-dialog-normal: 600px; --ag-dialog-wide: 800px; --ag-dialog-extra: 968px;
+  --ag-measure: 70ch;
+
+  /* type: eight roles, two weights */
+  --ag-weight: 400;  --ag-weight-strong: 600;
+  --ag-type-caption: 12px;  --ag-lead-caption: 16px;
+  --ag-type-body: 14px;     --ag-lead-body: 20px;
+  --ag-type-subtitle: 16px; --ag-lead-subtitle: 24px;
+  --ag-type-title: 20px;    --ag-lead-title: 28px;
+  --ag-type-heading: 28px;  --ag-lead-heading: 36px;
+  --ag-type-figure: 32px;   --ag-lead-figure: 40px;
+  --ag-type-hero: 42px;     --ag-lead-hero: 50px;
+  --ag-type-display: 54px;  --ag-lead-display: 64px;
+  --ag-type-reading: var(--ag-type-body);  --ag-lead-reading: var(--ag-lead-body);   /* 16/24 on phones */
+
+  /* lines */
+  --ag-line: 1px;  --ag-line-selected: 2px;  --ag-line-current: 4px;  --ag-focus: 2px;
+
+  /* motion */
+  --ag-fast-01: 70ms;       /* a control answers */
+  --ag-fast-02: 110ms;      /* a fade */
+  --ag-moderate-01: 150ms;  /* a small part opens */
+  --ag-moderate-02: 240ms;  /* a panel, a notice, a dialog */
+  --ag-slow-01: 400ms;      /* a large part */
+  --ag-slow-02: 700ms;      /* the ground dims */
+  --ag-ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ag-ease-in: cubic-bezier(0, 0, 0.38, 0.9);
+  --ag-ease-out: cubic-bezier(0.2, 0, 1, 0.9);
+}
+@media (max-width: 1023px) { :root { --ag-margin: var(--ag-space-05); } }
+@media (max-width: 767px)  { :root { --ag-pad-room: var(--ag-space-05); --ag-gap-section: var(--ag-space-06); --ag-gap-part: var(--ag-space-08);
+                                     --ag-type-reading: var(--ag-type-subtitle); --ag-lead-reading: var(--ag-lead-subtitle); } }
+
+/* Paper is white in every theme, so the dark one is for screens alone. */
+@media screen { html.dark {
+  color-scheme: dark;
+  --ag-paper: #000000;  --ag-paper-rgb: 0 0 0;
+  --ag-ink:   #ffffff;  --ag-ink-rgb: 255 255 255;
+  --ag-paper-2: #0f0f0f;  --ag-hover: #171717;  --ag-selected: #222222;  --ag-active: #383838;  --ag-ink-hover: #e8e8e8;
+  --ag-zone-connect: #2a9d8f;  --ag-tint-connect: #071917;
+  --ag-zone-apps:    #dc8227;  --ag-tint-apps:    #231506;
+  --ag-zone-observe: #8a6cbb;  --ag-tint-observe: #16111e;
+  --ag-zone-money:   #e84a5f;  --ag-tint-money:   #250c0f;
+  --ag-warn: #f9a03f;  --ag-warn-ink: #f9a03f;  --ag-warn-soft: #37230e;  --ag-warn-on: #000000;
+  --ag-crit: #e84a5f;  --ag-crit-ink: #ff6575;  --ag-crit-soft: #331015;  --ag-crit-on: #000000;
+  --ag-good: #2a9d8f;  --ag-good-ink: #2a9d8f;  --ag-good-soft: #09231f;
+} }
+/* Whoever asks for more contrast gets darker greys in the whole interface: words from 12:1 on, lines and what cannot act from 4.5:1 on. */
+@media (prefers-contrast: more) {
+  :root { --ag-ink-2-share: 90%;  --ag-ink-3-share: 80%;  --ag-ink-off-share: 57%;  --ag-rule-soft-share: 57%;
+    --ag-paper-2: #ebebeb;  --ag-hover: #dedede;  --ag-selected: #cfcfcf;  --ag-active: #a8a8a8;  --ag-ink-hover: #333333; }
+  html.dark { --ag-paper-2: #1f1f1f;  --ag-hover: #303030;  --ag-selected: #404040;  --ag-active: #5c5c5c;  --ag-ink-hover: #d6d6d6; }
+}
+@media (prefers-reduced-motion: reduce) { :root { --ag-fast-01: 0ms; --ag-fast-02: 0ms; --ag-moderate-01: 0ms; --ag-moderate-02: 0ms; --ag-slow-01: 0ms; --ag-slow-02: 0ms; } }
+
+[data-zone='connect'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }
+[data-zone='apps']    { --ag-zone: var(--ag-zone-apps);    --ag-zone-tint: var(--ag-tint-apps); }
+[data-zone='observe'] { --ag-zone: var(--ag-zone-observe); --ag-zone-tint: var(--ag-tint-observe); }
+[data-zone='money']   { --ag-zone: var(--ag-zone-money);   --ag-zone-tint: var(--ag-tint-money); }
+
+*, *::before, *::after { box-sizing: border-box; border-radius: 0; }
+body { margin: 0; background: var(--ag-paper); color: var(--ag-ink); font: var(--ag-weight) var(--ag-type-body)/var(--ag-lead-body) var(--ag-font);
+       font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
+:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: 2px; }

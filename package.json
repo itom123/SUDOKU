@@ -1,0 +1,36 @@
+{
+  "name": "ag-sudoku",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A Sudoku campaign in twelve levels, from medium to grandmaster.",
+  "scripts": {
+    "dev": "vite --port 5177 --strictPort",
+    "boards": "node tools/make-server-boards.ts",
+    "fonts": "node tools/make-fonts.mjs",
+    "e2e": "playwright test",
+    "build": "npm run boards && node tools/make-fonts.mjs --check && vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "audit": "node tools/audit.mjs",
+    "daily": "node tools/daily.ts",
+    "check:repo": "python -I -B tools/automation/check_repo.py",
+    "test:automation": "python -I -B tools/automation/run_tests.py"
+  },
+  "dependencies": {
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@fontsource-variable/noto-sans-kr": "^6.0.0",
+    "@fontsource-variable/noto-sans-sc": "^6.0.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5",
+    "wrangler": "^4.177.0"
+  }
+}

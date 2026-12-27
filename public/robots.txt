@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://sudoku.a-v-a-n-t-g-a-r-d-e.com/sitemap.xml
