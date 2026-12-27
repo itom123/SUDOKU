@@ -31,7 +31,7 @@ src/engine/logic/  human solving                 types, state, ladder, one file 
 src/game/          pure game rules, no Vue       game.ts, input.ts, records.ts, save.ts, campaign.ts, daily.ts, skill.ts
 src/net/           client side of the server     api.ts, sync.ts
 src/i18n/          words in three languages
-src/ui/            Vue components and pages
+src/ui/            Vue components and pages      app/pages.ts: which addresses are pages, for browser and server (no Vue, no DOM)
 src/styles/        tokens and styles
 src/data/          generated boards, level texts, lessons, history
 worker/            the server, its migrations and tests

@@ -5,7 +5,7 @@
     <div v-if="plan" ref="sight" class="lens-window" :style="{ left: `${seat.left}px`, top: `${seat.top}px`, width: `${plan.seenWidth}px`, height: `${plan.seenHeight}px` }"
       @pointerdown="hand.down" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @contextmenu="hand.menu" @mousedown.prevent>
       <div class="lens-sight"><div ref="ground" class="lens-ground" :style="{ transform: `translate(${-plan.x[at.col]!}px, ${-plan.y[at.row]!}px)` }">
-        <Picture v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, peers: false, covered: false, large: false, play: false, aimed: -1 }" />
+        <Picture v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, barred, peers: false, covered: false, large: false, play: false, aimed: -1 }" />
       </div></div>
       <Edge :shape="view.shape" :plan="plan" :at="at" :chosen="chosen" bars="" />
     </div>
@@ -13,7 +13,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import type { BoardMarks, BoardView } from './contract.ts'
+import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import Edge from './Edge.vue'
 import { planOf } from './geometry.ts'
 import Picture from './Picture.vue'
@@ -23,7 +23,7 @@ import { useRoom } from './room.ts'
 /** The same as for Board.vue; `cell` is the cursor, whose box is shown. All of a box sees the cursor, so there is no halftone. */
 const props = withDefaults(defineProps<{
   view: BoardView; cell: number; marks?: BoardMarks; chosen?: readonly number[]; active?: number
-  conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>
+  conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>; barred?: readonly Barred[]
 }>(), { chosen: () => [], active: 0 })
 const emit = defineEmits<{ choose: [cells: number[], how: 'one' | 'add' | 'drag']; press: [cell: number]; hold: [cell: number] }>()
 

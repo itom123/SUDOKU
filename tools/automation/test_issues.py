@@ -128,6 +128,7 @@ class Life(World):
         self.prompts, self.edits, self.summary = [], {}, "Empty input was not handled."
         self.enterContext(patch.object(issues, "run_agent", side_effect=self.agent))
         self.wake = self.enterContext(patch.object(issues, "wake_worker"))
+        self.enterContext(patch.object(issues, "STOCK_SECONDS", float("inf")))
 
     def agent(self, state, prompt):
         self.prompts.append(prompt)
@@ -224,6 +225,30 @@ class LifeTests(Life):
         self.edits = meanwhile
         self.assertIn("Issue #1: PR #3", self.work())
         self.assertIn("the desk had to close: RuntimeError: GitHub has a bad moment", self.log())
+
+    def test_missed_nights_are_covered_when_there_is_nothing_else_to_do(self):
+        asked, real = [], base.run
+
+        def run(args, **more):
+            if "cover" not in args:
+                return real(args, **more)
+            asked.append(args)
+            return subprocess.CompletedProcess(args, 0, b"Days: 22\n" + self.answer.encode(), b"")
+
+        with patch.object(issues, "STOCK_SECONDS", 6 * 3600), patch.object(base, "run", run):
+            self.answer = "Nothing to cover: boards for 14 days ahead"
+            self.assertIn("no issue waits", self.work(2))
+            self.assertEqual(len(asked), 1)
+            self.assertEqual(Path(asked[0][3]).name, "daily_event.py")
+            self.assertEqual(asked[0][asked[0].index("--work") + 1], str(base.WORK))
+            self.now += 6 * 3600 + 1
+            self.answer = "Pull request #9 is open and merges when CI is green"
+            self.assertEqual(self.work(), "The boards of the coming days: " + self.answer)
+            self.now += 6 * 3600 + 1
+            self.queued("One")
+            self.edits = {"src/app.ts": "whole\n"}
+            self.assertIn("Issue #1: PR #2", self.work())
+            self.assertEqual(len(asked), 2)
 
     def test_a_question_is_left_alone(self):
         self.github.open_issue("Why is the ring round?")

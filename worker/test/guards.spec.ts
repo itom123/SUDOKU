@@ -1,4 +1,6 @@
+import { readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { parse, type Route } from '../../src/ui/app/router.ts'
 import { createApp, networkOf } from '../src/app.ts'
 import { readBytes } from '../src/http.ts'
 import { ADA } from './fake-library.ts'
@@ -110,6 +112,45 @@ describe('addresses', () => {
     const gone = await ada.get('/assets/old.js')
     expect([gone.status, gone.headers.get('Cache-Control')]).toEqual([404, 'no-store'])
     for (const path of ['/', '/play/1-1', '/assets/app.js']) expect(await codeOf(await ada.post(path, { a: 1 })), path).toEqual([405, 'wrong_method'])
+  })
+  describe('of pages', () => {
+    /** Addresses of every page that the router knows. A new page does not compile here until it has one. */
+    const PAGES: Record<Exclude<Route['page'], 'missing'>, readonly string[]> = {
+      home: ['/'], level: ['/level/3', '/level/12', '/level/3/'], play: ['/play/1-1', '/play/12-12', '/play/d-2026-12-27-5', '/play/d-2020-01-01-1', '/play/d-2099-12-31-12'],
+      daily: ['/daily', '/daily/2026-12', '/daily/2026-12-27'], months: ['/daily/months', '/daily/months/2026-12'], lessons: ['/lessons'], lesson: ['/lessons/x-wing'], history: ['/history'], ranking: ['/ranking', '/ranking?x=1'],
+      record: ['/record'], certificate: ['/certificate'], about: ['/about'], open: ['/open'],
+    }
+    const NONE = ['/nonsense', '/level/99', '/level/0', '/level', '/play/13-1', '/play', '/daily/2026-13', '/daily/2026-02-30', '/play/d-2026-12-27', '/play/d-2026-12-27-13', '/about/us', '/lessons/x-wing/more', '/assets/']
+    beforeEach(() => {
+      world.env.ASSETS = { fetch: async request => {
+        if (new URL(request.url).pathname !== '/') return new Response(null, { status: 404 })
+        if (request.headers.has('If-None-Match')) return new Response(null, { status: 304 })
+        return new Response(request.method === 'HEAD' ? null : 'the page', { headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': `default-src 'self'` } })
+      } }
+    })
+    it('answers 200 for every page of the router', async () => {
+      const files = readdirSync(new URL('../../src/ui/pages/', import.meta.url)).flatMap(name => /^(.+)Page\.vue$/.exec(name)?.[1]!.toLowerCase() ?? [])
+      expect(Object.keys(PAGES).concat('missing').sort()).toEqual(files.sort())
+      for (const [page, paths] of Object.entries(PAGES)) for (const path of paths) {
+        expect(parse(new URL(path, ORIGIN).pathname).page, path).toBe(page)
+        const response = await ada.get(path)
+        expect([response.status, await response.text()], path).toEqual([200, 'the page'])
+      }
+    })
+    it('answers 404 with the same page for what the router does not know', async () => {
+      for (const path of NONE) {
+        expect(parse(path).page, path).toBe('missing')
+        const response = await ada.get(path), head = await ada.send(path, { method: 'HEAD' })
+        expect([response.status, await response.text(), response.headers.get('Content-Type'), response.headers.get('Content-Security-Policy')], path).toEqual([404, 'the page', 'text/html', `default-src 'self'`])
+        expect([head.status, await head.text()], path).toEqual([404, ''])
+      }
+    })
+    it('gives the whole page with 404 also to a browser that has it already', async () => {
+      const again = (path: string) => ada.send(path, {}, { 'If-None-Match': '"x"' })
+      expect((await again('/about')).status).toBe(304)
+      const response = await again('/nonsense')
+      expect([response.status, await response.text()]).toEqual([404, 'the page'])
+    })
   })
   it('gives nobody the solutions of a day, however he asks, and does not say whether there are any', async () => {
     const files = openAssets()

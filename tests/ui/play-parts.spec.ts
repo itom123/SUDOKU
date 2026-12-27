@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, shallowRef } from 'vue'
 import { play } from '../../src/i18n/words/play.ts'
 import { decode } from '../../src/engine/codec.ts'
 import type { Step } from '../../src/engine/logic/types.ts'
@@ -9,11 +10,14 @@ import { erase, fillNotes, newGame, note, paint, undo, write, type Game } from '
 import type { Locale } from '../../src/i18n/area.ts'
 import { setLocale, t } from '../../src/i18n/index.ts'
 import { fitCell, noteSize } from '../../src/ui/board/geometry.ts'
+import { DEFAULTS } from '../../src/ui/app/session.ts'
+import { answerer } from '../../src/ui/play/answer.ts'
+import { BARRED_MS, useBarred } from '../../src/ui/play/barred.ts'
 import { createBrain } from '../../src/ui/play/brain.ts'
 import { explain } from '../../src/ui/play/explain.ts'
 import { layoutFor } from '../../src/ui/play/layout.ts'
 import { cellsWith, newsOf, sparing, sweepsOf } from '../../src/ui/play/news.ts'
-import { middleOf, pitchOf } from '../../src/ui/play/sound.ts'
+import { middleOf, pitchOf, sound } from '../../src/ui/play/sound.ts'
 import { missingInWords, newsInWords, turnInWords, unitInWords, viewInWords, whereInWords } from '../../src/ui/play/speech.ts'
 
 function board(stage = '1-1') {
@@ -45,6 +49,101 @@ describe('what an act has changed', () => {
     expect(newsOf(game, noted)).toMatchObject({ noted: bit(solution[cell]!), unnoted: 0, came: [] })
     expect(newsOf(noted, write(noted, [cell], solution[cell]!))).toMatchObject({ noted: 0, unnoted: 0 })
     expect(newsOf(game, paint(game, [cell], 2)).painted).toBe(2)
+  })
+  it('finds every digit that rules a new note out, and nothing to say against any other note', () => {
+    const { shape, givens, game, empty, solution } = board()
+    for (const cell of empty) for (let digit = 1; digit <= 9; digit++) {
+      const by = shape.peers[cell]!.filter(peer => givens[peer] === digit)
+      for (const pen of ['corner', 'centre'] as const) expect(newsOf(game, note(game, [cell], digit, pen)).barred).toEqual(by.length ? [{ cell, digit, by }] : [])
+    }
+    const cell = empty.find(cell => shape.peers[cell]!.some(peer => givens[peer]))!, digit = givens[shape.peers[cell]!.find(peer => givens[peer])!]!, noted = note(game, [cell], digit, 'corner')
+    // It goes again, a digit takes its cell, or the game fills in the notes: no one has written a wrong one
+    expect(newsOf(noted, note(noted, [cell], digit, 'corner')).barred).toEqual([])
+    expect(newsOf(noted, write(noted, [cell], solution[cell]!)).barred).toEqual([])
+    expect(newsOf(game, fillNotes(game)).barred).toEqual([])
+    expect(newsOf(noted, note(noted, [cell], digit, 'centre')).barred).toHaveLength(1)
+  })
+  it('finds every digit that rules a new digit out, and a wrong one of which the player is told', () => {
+    const { shape, givens, game, empty, solution } = board()
+    for (const cell of empty) for (let digit = 1; digit <= 9; digit++) {
+      const by = shape.peers[cell]!.filter(peer => givens[peer] === digit)
+      expect(newsOf(game, write(game, [cell], digit)).barred).toEqual(by.length ? [{ cell, digit, by }] : [])
+      expect(newsOf(game, write(game, [cell], digit, 'instant')).barred).toEqual(digit === solution[cell] ? [] : [{ cell, digit, by }])
+    }
+  })
+})
+
+describe('a digit or a note that cannot stand there', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  /** An empty 9 x 9 board with a 5 in row 1 and a note 5 in the same row. */
+  function noted() {
+    const shape = SHAPES['9'], blank = newGame({ stage: 'own', shape, givens: new Uint8Array(81), solution: new Uint8Array(81) }), five = write(blank, [0], 5), after = note(five, [8], 5, 'corner')
+    const game = shallowRef(after), scope = effectScope(), { barred, bar } = scope.run(() => useBarred(() => game.value))!
+    return { before: five, after, news: newsOf(five, after), game, scope, barred, bar }
+  }
+  it('is shown as that for a moment, and stays on the board', () => {
+    const { news, game, barred, bar } = noted()
+    expect(barred.value).toEqual([])
+    bar(news.barred)
+    expect(barred.value).toEqual([{ cell: 8, digit: 5, by: [0] }])
+    vi.advanceTimersByTime(BARRED_MS - 1)
+    expect(barred.value).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(barred.value).toEqual([])
+    expect(game.value.corner[8]).toBe(bit(5))
+  })
+  it('is shown no longer than it is one: the note goes, its cell is filled, or the digit goes', () => {
+    for (const act of [(game: Game) => note(game, [8], 5, 'corner'), (game: Game) => write(game, [8], 7), (game: Game) => erase(game, [0])]) {
+      const { news, game, barred, bar } = noted()
+      bar(news.barred)
+      game.value = act(game.value)
+      expect(barred.value).toEqual([])
+    }
+  })
+  it('has its whole time when it is written once more, and each note has its own', () => {
+    const { news, game, barred, bar } = noted()
+    bar(news.barred)
+    vi.advanceTimersByTime(BARRED_MS / 2)
+    bar(news.barred.map(mark => ({ ...mark })))
+    const next = note(game.value, [7], 5, 'corner'), more = newsOf(game.value, next).barred
+    game.value = next
+    vi.advanceTimersByTime(BARRED_MS / 4)
+    bar(more)
+    expect(barred.value.map(mark => mark.cell)).toEqual([8, 7])
+    vi.advanceTimersByTime(BARRED_MS / 2)
+    expect(barred.value.map(mark => mark.cell)).toEqual([8, 7])
+    vi.advanceTimersByTime(BARRED_MS / 4)
+    expect(barred.value.map(mark => mark.cell)).toEqual([7])
+  })
+  it('is a digit as well, for as long as it clashes or the player is told that it is wrong', () => {
+    const { before, game, barred, bar } = noted(), clash = write(before, [8], 5)
+    game.value = clash
+    bar(newsOf(before, clash).barred)
+    expect(barred.value).toEqual([{ cell: 8, digit: 5, by: [0] }])
+    game.value = write(clash, [0], 6)
+    expect(barred.value).toEqual([])
+    game.value = write(clash, [8], 7)
+    expect(barred.value).toEqual([])
+    const { game: start, solution, empty: [cell] } = board(), wrong = write(start, [cell!], [1, 2, 3, 4, 5, 6, 7, 8, 9].find(digit => digit !== solution[cell!] && !start.shape.peers[cell!]!.some(peer => start.digits[peer] === digit))!, 'instant')
+    game.value = wrong
+    bar(newsOf(start, wrong).barred)
+    expect(barred.value).toMatchObject([{ cell, by: [] }])
+    vi.advanceTimersByTime(BARRED_MS)
+    expect(barred.value).toEqual([])
+  })
+  it('leaves no clock behind when the player goes', () => {
+    const { news, scope, bar } = noted()
+    bar(news.barred)
+    scope.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('sounds like a clash of two digits, and like any note where the game says nothing', () => {
+    const { after, news } = noted(), clash = vi.spyOn(sound, 'clash').mockReturnValue(), plain = vi.spyOn(sound, 'note').mockReturnValue(), { act } = answerer(() => ({ ...DEFAULTS, sound: true }), () => null)
+    act({ by: 'write', news, game: after, tells: true, cells: [] })
+    expect([clash.mock.calls.length, plain.mock.calls.length]).toEqual([1, 0])
+    act({ by: 'write', news, game: after, tells: false, cells: [] })
+    expect([clash.mock.calls.length, plain.mock.calls.length]).toEqual([1, 1])
   })
 })
 
@@ -79,6 +178,9 @@ describe('the voice, word for word as in docs/research/07-ergonomics-a11y.md, 7.
     const clash = write(write(blank, [3 * 9 + 1], 5), [at], 5), before = write(blank, [3 * 9 + 1], 5)
     expect(all(() => newsInWords(newsOf(before, clash), clash, true))).toEqual(['5 placed. Conflicts with row 4, column 2.', '已填入 5，与第4行第2列重复。', '5 입력. 4행 2열과 중복.'])
     expect(say('en', () => newsInWords(newsOf(before, clash), clash, false))).toBe('5 placed. 7 left.')
+    // The two in red are still to come
+    const third = write(clash, [0], 5)
+    expect(say('en', () => newsInWords(newsOf(clash, third), third, true))).toBe('5 placed. 8 left.')
     const all5 = [0, 12, 24, 31, 43, 46, 56, 68].reduce((game, cell) => write(game, [cell], 5), blank), done = write(all5, [80], 5)
     expect(all(() => newsInWords(newsOf(all5, done), done, false))).toEqual(['5 placed. 5 is complete.', '已填入 5。5 已全部填完。', '5 입력. 5 모두 완료.'])
     expect(six.past).toHaveLength(6)
@@ -91,6 +193,9 @@ describe('the voice, word for word as in docs/research/07-ergonomics-a11y.md, 7.
     const five = write(blank, [at], 5), gone = erase(five, [at]), noted = note(blank, [at], 5, 'corner'), back = undo(five)
     expect(all(() => newsInWords(newsOf(five, gone), gone, true))).toEqual(['Erased.', '已清除。', '지움.'])
     expect(all(() => newsInWords(newsOf(blank, noted), noted, true))).toEqual(['Note 5 added.', '已添加候选数 5。', '메모 5 추가.'])
+    const before = write(blank, [3 * 9 + 1], 5), barred = note(before, [at], 5, 'corner')
+    expect(all(() => newsInWords(newsOf(before, barred), barred, true))).toEqual(['Note 5 added. Conflicts with row 4, column 2.', '已添加候选数 5，与第4行第2列重复。', '메모 5 추가. 4행 2열과 중복.'])
+    expect(say('en', () => newsInWords(newsOf(before, barred), barred, false))).toBe('Note 5 added.')
     expect(all(() => newsInWords(newsOf(noted, blank), blank, true))).toEqual(['Note 5 removed.', '已删除候选数 5。', '메모 5 삭제.'])
     expect(all(() => turnInWords('undo', [at], back))).toEqual(['Undone. Row 4, column 7, empty.', '已撤销。第4行第7列，空格。', '실행 취소. 4행 7열, 빈칸.'])
     const { game } = board(), notes = fillNotes(game)

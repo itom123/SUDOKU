@@ -120,7 +120,8 @@ test.describe('on a slow line', () => {
   })
 })
 
-test('what is no page says so, and leads home', async ({ page }) => {
+test('what is no page says so, and leads home', async ({ page, allow }) => {
+  allow(/404/) // the server says it too, and the browser writes that down
   await open(page, '/level/13')
   await page.locator('main.halt a').click()
   await expect(page).toHaveURL(/\/$/)

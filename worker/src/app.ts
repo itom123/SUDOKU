@@ -1,3 +1,4 @@
+import { parse } from '../../src/ui/app/pages.ts'
 import type { Assets, Context, Env } from './env.ts'
 import { cookieOf, guard, json, readJson, refuse } from './http.ts'
 import { askLibrary } from './library.ts'
@@ -24,7 +25,7 @@ const SMALL = 1024, LOGIN = 16 * 1024
 const HERE = /^(?:localhost|127\.0\.0\.1|\[::1\])$/
 
 /**
- * Every address that is no file is a page of the game, and all pages are index.html. Cloudflare could see to that by itself
+ * Every address that is no file gets index.html, and one that is no page of the game gets it with 404. Cloudflare could see to that by itself
  * ("single-page-application"). But then a script that is gone, or not there yet, would be index.html as well, with the headers
  * of a script: browsers would keep it for a year, and the game would be broken there. Files have a dot in their last part.
  * For the same reason no rule may keep /assets/* away from here: Cloudflare sends those headers with its own 404, too.
@@ -36,7 +37,11 @@ async function pageOrFile(request: Request, assets: Assets): Promise<Response> {
   const file = await assets.fetch(request)
   if (file.status !== 404) return file
   if (/\.[^/]*$/.test(pathname)) return gone()
-  return assets.fetch(new Request(new URL('/', request.url), request))
+  const first = new URL('/', request.url)
+  if (parse(pathname).page !== 'missing') return assets.fetch(new Request(first, request))
+  // Asked without the headers of the browser: to "has it changed?" the answer would be 304 without a body, and with 404 that is an empty page.
+  const page = await assets.fetch(new Request(first, { method: request.method }))
+  return page.ok ? new Response(page.body, { status: 404, headers: page.headers }) : page
 }
 /**
  * The solutions of the days lie in /judge/ among the files of the game (boards.ts), and nobody may have them, or hear whether there

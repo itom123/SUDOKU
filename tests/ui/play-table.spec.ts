@@ -271,6 +271,9 @@ describe('modes and help', () => {
       write(cell, digit)
       expect(table.clashes.value?.has(cell) ?? false).toBe(mode === 'classic')
       expect(acts.at(-1)!.tells).toBe(mode === 'classic')
+      // A digit in red is still to come, so its key does not count it; the empty cells are counted as they are
+      expect(table.missing.value[digit]).toBe(9 - givens.filter(given => given === digit).length - (mode === 'classic' ? 0 : 1))
+      expect(table.missing.value[0]).toBe(empty.length - 1)
     }
   })
   it('asks once before a hint, counts it once, and leads in three presses to the digit', async () => {

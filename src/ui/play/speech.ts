@@ -1,7 +1,7 @@
 /** What the live region says, after docs/research/07-ergonomics-a11y.md, 7.5. One message for one act, in the player's language. */
 import { symbol } from '../../engine/codec.ts'
 import { digitsOf, popcount, unitIndex, unitKind, unitsOf, type Shape } from '../../engine/shape.ts'
-import { conflicts, missingIn, remaining, type Game } from '../../game/game.ts'
+import { conflicts, missingIn, remaining, standing, type Game } from '../../game/game.ts'
 import { locale, t } from '../../i18n/index.ts'
 import type { BoardView } from '../board/contract.ts'
 import { COLOUR_NAMES, cellLabel } from '../board/labels.ts'
@@ -21,15 +21,16 @@ const unitWords = (shape: Shape, unit: number, keys: typeof KIND | typeof UNIT):
 
 /** After an act of the player. `tells`: the game may speak of broken rules. Empty when there is nothing to say. */
 export function newsInWords(news: News, game: Game, tells: boolean): string {
-  const { came, went, noted, unnoted, painted, unpainted, units, clash } = news, { shape } = game, [first] = came
+  const { came, went, noted, unnoted, painted, unpainted, units, clash, barred: [bar] } = news, { shape } = game, [first] = came
   const complete = units.map(unit => unitWords(shape, unit, KIND))
   if (first) {
-    const sign = symbol(first.digit), left = remaining(game)[first.digit]!
+    const sign = symbol(first.digit), left = remaining({ shape, digits: standing(game, tells ? conflicts(game) : undefined) })[first.digit]!
     if (came.length > 1) return together(t('say.placedMany', { sign, n: came.length }), ...complete)
     if (tells && clash) return t('say.placedClash', { sign, place: placeOf(shape, clash.other) })
     return together(left ? t('say.placed', { sign, n: left }) : t('say.placedLast', { sign }), ...complete)
   }
   if (went.length) return t('say.erased')
+  if (tells && bar) return t('say.noteClash', { sign: symbol(bar.digit), place: placeOf(shape, bar.by[0]!) })
   if (popcount(noted) > 1) return t('fill.done')
   if (noted) return t('say.noteOn', { sign: signs(noted) })
   if (unnoted) return popcount(unnoted) > 1 ? t('say.erased') : t('say.noteOff', { sign: signs(unnoted) })

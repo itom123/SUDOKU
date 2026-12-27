@@ -4,7 +4,7 @@ import io
 import subprocess
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -47,6 +47,8 @@ class DailyEventTests(World):
                 self.write(name, text, clone)
         if command == "replace":
             self.write("daily/%s/%s.json" % (args[0][:4], args[0]), "another %s\n" % args[1], clone)
+        if command == "measure":
+            (clone / args[0]).write_text("{}", encoding="utf-8")
         if command == "calibrate" and self.factors:
             self.write(FACTORS, self.factors, clone)
         return self.done({"status": "21 days in stock", "check": "22 days, 0 faults", "show": "1  ring\nscratch/daily/%s.png" % (args or ("",))[0]}.get(command, command))
@@ -73,6 +75,17 @@ class DailyEventTests(World):
         self.judge(self.tip(self.branch), "pending")
         self.assertIn("#1 of an earlier night is still open", self.tool("begin"))
         self.assertEqual(self.g(self.live, "status", "--porcelain"), "")
+
+    def test_missed_nights_are_covered_only_when_the_stock_runs_low(self):
+        last = datetime(2027, 1, 10, tzinfo=timezone.utc)
+        for ahead, words in ((daily_event.LOW, "Nothing to cover: boards for 10 days ahead"), (daily_event.LOW - 1, "Pull request #1 is open")):
+            now = last - timedelta(days=ahead) + timedelta(hours=5)
+            with patch.object(daily_event, "datetime", wraps=datetime) as clock:
+                clock.now.side_effect = lambda zone: now
+                self.assertIn(words, self.tool("cover"))
+        self.assertIn("nobody has looked at these figures", self.github.pulls[1]["body"])
+        with patch.object(daily_event, "days_ahead", lambda: 0):
+            self.assertIn("#1 of an earlier night is still open", self.tool("cover"))
 
     def test_a_night_without_work_sends_nothing(self):
         with patch.object(self, "node", self.node):

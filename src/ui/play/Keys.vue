@@ -16,7 +16,10 @@ import { useHold } from './hold.ts'
 import Pens from './Pens.vue'
 
 defineProps<{
-  shape: Shape; digits: ArrayLike<number>; left: readonly number[]; armed: number
+  shape: Shape
+  /** The digits that count as placed, for the maps, and how many of each are still to come. */
+  digits: ArrayLike<number>; left: readonly number[]
+  armed: number
   /** What the chosen cells have in common, as a set. */
   held: number
   /** The pen that the next sign will use, and the one that was chosen. */
