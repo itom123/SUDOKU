@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { decode } from '../src/engine/codec.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import { faultsOf, resizeTo } from './look.ts'
 import { boardOf, expect, needle, open, readBoard, solve, speak, test } from './stand.ts'
@@ -156,6 +157,38 @@ test('the notes go on and off, and stay as they are', async ({ page, isMobile })
   await expect(notes).toHaveAttribute('aria-pressed', 'false')
 })
 
+/** Writes a note into the first empty cell whose digit stands in the same row, column or box already. */
+async function noteInVain(page: Page, stage: string) {
+  const { shape, grid } = decode(boardOf(stage).givens)!, cell = await choose(page, stage), digit = grid[shape.peers[cell]!.find(peer => grid[peer])!]!
+  await page.keyboard.press(`Shift+Digit${digit}`)
+  return { digit, cell: page.locator(`[role=gridcell][data-cell="${cell}"]`), struck: page.locator('.board-barred'), barring: page.locator('.board-barring') }
+}
+
+test('a note that a digit rules out shakes its head, is struck for a moment, and stays', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await slowly(page, 3000)
+  const { digit, cell, struck, barring } = await noteInVain(page, '1-1')
+  await expect(struck).toHaveText(String(digit))
+  await expect(barring).toHaveAttribute('d', /^M/)
+  expect(await struck.evaluate(note => getComputedStyle(note).animationName)).toBe('ink-shake')
+  await expect(page.locator('.play > [role=status]')).toContainText(`Note ${digit} added. Conflicts with`)
+  await expect(struck).toHaveCount(0)
+  await expect(barring).toHaveAttribute('d', '')
+  await expect(cell).toHaveAttribute('aria-label', new RegExp(`notes ${digit}`))
+})
+
+test('the strict mode says nothing of a note that a digit rules out', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await time(page).click()
+  await page.getByRole('radio', { name: /Strict/ }).click()
+  await goOn(page).click()
+  await expect(page.locator('.play-pause')).toHaveCount(0)
+  const { digit, cell, struck } = await noteInVain(page, '1-1')
+  await expect(cell).toHaveAttribute('aria-label', new RegExp(`notes ${digit}`))
+  await expect(page.locator('.play > [role=status]')).toHaveText(`Note ${digit} added.`)
+  await expect(struck).toHaveCount(0)
+})
+
 test('holding the notes opens the pens, and lifting the finger chooses none', async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test hold a finger')
   await open(page, '/play/1-1')
@@ -195,6 +228,8 @@ test('who asks for no movement gets none round the board', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, '/play/1-1')
   await page.evaluate(() => { const seen: string[] = Object.assign(window, { seen: [] }).seen; const look = () => { for (const a of document.getAnimations()) if ((a.effect?.getComputedTiming().activeDuration as number) > 1) seen.push(`${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'script'} on ${(a.effect as KeyframeEffect).target?.className}`); requestAnimationFrame(look) }; look() })
+  // The mark on a wrong note is no movement, so it is there all the same
+  await expect((await noteInVain(page, '1-1')).struck).toBeVisible()
   await solve(page, '1-1', 1)
   await time(page).click()
   await page.locator('.play-pause-acts > .play-tool').nth(3).click()

@@ -452,6 +452,7 @@ Live region `#status`, polite, one message per action:
 | Box complete | Box 5 complete. | 第5宫已完成。 | 박스 5 완성. |
 | Erased | Erased. | 已清除。 | 지움. |
 | Note added | Note 5 added. | 已添加候选数 5。 | 메모 5 추가. |
+| Note added, conflict | Note 5 added. Conflicts with row 4, column 2. | 已添加候选数 5，与第4行第2列重复。 | 메모 5 추가. 4행 2열과 중복. |
 | Note removed | Note 5 removed. | 已删除候选数 5。 | 메모 5 삭제. |
 | Given cell | Given. Cannot be changed. | 这是已知数，不能修改。 | 주어진 숫자는 바꿀 수 없습니다. |
 | Notes on (by key) | Notes on. | 候选模式已开启。 | 메모 모드 켜짐. |

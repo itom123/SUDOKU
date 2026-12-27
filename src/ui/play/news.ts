@@ -1,7 +1,8 @@
 /** What an act has changed on a board, seen from outside. The words, the sounds and the movements are all made from it. */
 import type { Mark } from '../../engine/logic/types.ts'
-import { bit, unitKind, type Shape } from '../../engine/shape.ts'
+import { bit, digitsOf, unitKind, type Shape } from '../../engine/shape.ts'
 import { completeUnits, conflicts, type Game } from '../../game/game.ts'
+import type { Barred } from '../board/contract.ts'
 
 export interface News {
   /** Digits that came, and digits that went. A digit that took the place of another one only came. */
@@ -17,26 +18,33 @@ export interface News {
   readonly digits: readonly number[]
   /** A new digit that stands in one unit with another of its kind, and where that is. */
   readonly clash: { readonly cell: number; readonly other: number } | null
+  /** New notes that a digit on the board rules out. */
+  readonly barred: readonly Barred[]
 }
 
 export function newsOf(before: Game, after: Game): News {
-  const { shape } = after, came: Mark[] = [], went: Mark[] = []
+  const { shape } = after, came: Mark[] = [], went: Mark[] = [], barred: Barred[] = []
   let noted = 0, unnoted = 0, painted = 0, unpainted = 0
   for (let cell = 0; cell < shape.size; cell++) {
     const old = before.digits[cell]!, digit = after.digits[cell]!
     if (digit !== old) { if (digit) came.push({ cell, digit }); else went.push({ cell, digit: old }) }
     const was = before.corner[cell]! | before.centre[cell]!, is = after.corner[cell]! | after.centre[cell]!
     noted |= is & ~was; unnoted |= was & ~is
+    // Each pen for itself: a note may be written with one while the other has it already
+    if (!digit) for (const mark of digitsOf(after.corner[cell]! & ~before.corner[cell]! | after.centre[cell]! & ~before.centre[cell]!)) {
+      const by = shape.peers[cell]!.filter(peer => after.digits[peer] === mark)
+      if (by.length) barred.push({ cell, digit: mark, by })
+    }
     painted |= after.colours[cell]! & ~before.colours[cell]!; unpainted |= before.colours[cell]! & ~after.colours[cell]!
   }
-  if (came.length + went.length) noted = unnoted = 0
-  if (!came.length) return { came, went, noted, unnoted, painted, unpainted, units: [], digits: [], clash: null }
+  if (came.length + went.length) { noted = unnoted = 0; barred.length = 0 }
+  if (!came.length) return { came, went, noted, unnoted, painted, unpainted, units: [], digits: [], clash: null, barred }
   const full = new Set(completeUnits(before)), bad = conflicts(after), first = came.find(({ cell }) => bad.has(cell))
   const other = first && shape.peers[first.cell]!.find(peer => after.digits[peer] === first.digit)
   return {
     came, went, noted, unnoted, painted, unpainted, units: completeUnits(after).filter(unit => !full.has(unit)),
     digits: [...new Set(came.map(({ digit }) => digit))].filter(digit => { const at = cellsWith(after, digit); return at.length === shape.n && !at.some(cell => bad.has(cell)) && cellsWith(before, digit).length < shape.n }),
-    clash: first && other !== undefined ? { cell: first.cell, other } : null,
+    clash: first && other !== undefined ? { cell: first.cell, other } : null, barred,
   }
 }
 export const cellsWith = ({ digits }: Pick<Game, 'digits'>, digit: number): number[] => Array.from(digits.keys()).filter(cell => digits[cell] === digit)
