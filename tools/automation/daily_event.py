@@ -68,6 +68,7 @@ def calibrate() -> str:
     """The factors of the par times, from what players really needed. The boards do not depend on it, so trouble here stops nothing."""
     try:
         base.run([base.find_exe("npm.cmd" if sys.platform == "win32" else "npm"), "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=issues.clone(), timeout=600)
+        (issues.clone() / MEASURED).parent.mkdir(parents=True, exist_ok=True)  # Git does not have it, and the clone is new every night.
         measured = said(node("tools/daily.ts", "measure", MEASURED))
         return measured + "\n" + said(node("tools/daily.ts", "calibrate", MEASURED))
     except (RuntimeError, OSError) as exc:

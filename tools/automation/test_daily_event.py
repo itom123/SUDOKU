@@ -47,6 +47,8 @@ class DailyEventTests(World):
                 self.write(name, text, clone)
         if command == "replace":
             self.write("daily/%s/%s.json" % (args[0][:4], args[0]), "another %s\n" % args[1], clone)
+        if command == "measure":
+            (clone / args[0]).write_text("{}", encoding="utf-8")
         if command == "calibrate" and self.factors:
             self.write(FACTORS, self.factors, clone)
         return self.done({"status": "21 days in stock", "check": "22 days, 0 faults", "show": "1  ring\nscratch/daily/%s.png" % (args or ("",))[0]}.get(command, command))
