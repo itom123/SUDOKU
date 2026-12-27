@@ -18,12 +18,13 @@ export interface News {
   readonly digits: readonly number[]
   /** A new digit that stands in one unit with another of its kind, and where that is. */
   readonly clash: { readonly cell: number; readonly other: number } | null
-  /** New notes that a digit on the board rules out. */
+  /** New digits and new notes that a digit on the board rules out, and new digits of which the player is told that they are wrong. */
   readonly barred: readonly Barred[]
 }
 
 export function newsOf(before: Game, after: Game): News {
   const { shape } = after, came: Mark[] = [], went: Mark[] = [], barred: Barred[] = []
+  const twins = (cell: number, digit: number) => shape.peers[cell]!.filter(peer => after.digits[peer] === digit)
   let noted = 0, unnoted = 0, painted = 0, unpainted = 0
   for (let cell = 0; cell < shape.size; cell++) {
     const old = before.digits[cell]!, digit = after.digits[cell]!
@@ -32,12 +33,15 @@ export function newsOf(before: Game, after: Game): News {
     noted |= is & ~was; unnoted |= was & ~is
     // Each pen for itself: a note may be written with one while the other has it already
     if (!digit) for (const mark of digitsOf(after.corner[cell]! & ~before.corner[cell]! | after.centre[cell]! & ~before.centre[cell]!)) {
-      const by = shape.peers[cell]!.filter(peer => after.digits[peer] === mark)
+      const by = twins(cell, mark)
       if (by.length) barred.push({ cell, digit: mark, by })
     }
     painted |= after.colours[cell]! & ~before.colours[cell]!; unpainted |= before.colours[cell]! & ~after.colours[cell]!
   }
-  if (came.length + went.length) { noted = unnoted = 0; barred.length = 0 }
+  if (came.length + went.length) {
+    noted = unnoted = 0
+    barred.splice(0, Infinity, ...came.map(mark => ({ ...mark, by: twins(mark.cell, mark.digit) })).filter(({ cell, by }) => by.length || after.told[cell]))
+  }
   if (!came.length) return { came, went, noted, unnoted, painted, unpainted, units: [], digits: [], clash: null, barred }
   const full = new Set(completeUnits(before)), bad = conflicts(after), first = came.find(({ cell }) => bad.has(cell))
   const other = first && shape.peers[first.cell]!.find(peer => after.digits[peer] === first.digit)

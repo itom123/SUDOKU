@@ -3,23 +3,23 @@ import type { Game } from '../../game/game.ts'
 import type { Barred } from '../board/contract.ts'
 import { has } from './news.ts'
 
-/** Long enough to look from the note to the digit that rules it out. It is no movement, so it is the same when the player asks for none. */
+/** Long enough to look from a digit or a note to the one that rules it out. It is no movement, so it is the same when the player asks for none. */
 export const BARRED_MS = 1600
 
 /**
- * Notes that break a rule, as long as the board shows them as that. The game never refuses such a note: it is struck for a moment,
- * and then it stands like any other.
+ * Digits and notes that cannot stand where they were just written, as long as the board points at them. The game never refuses one:
+ * afterwards a digit stays red, and a note stands like any other.
  */
 export function useBarred(game: () => Game) {
   const shown = shallowRef<readonly Barred[]>([]), timers = new Set<ReturnType<typeof setTimeout>>()
   if (getCurrentScope()) onScopeDispose(() => { for (const timer of timers) clearTimeout(timer) })
   return {
-    /** Only what still holds: the note is there, and so is a digit that rules it out. */
+    /** Only what still holds: the digit or the note is there, and so is what speaks against it. */
     barred: computed((): readonly Barred[] => {
       if (!shown.value.length) return shown.value
-      const { digits, corner, centre } = game()
+      const { digits, told, corner, centre } = game()
       return shown.value.map(mark => ({ ...mark, by: mark.by.filter(cell => digits[cell] === mark.digit) }))
-        .filter(({ cell, digit, by }) => by.length > 0 && !digits[cell] && has(corner[cell]! | centre[cell]!, digit))
+        .filter(({ cell, digit, by }) => (digits[cell] ? digits[cell] === digit && (by.length > 0 || told[cell]! > 0) : by.length > 0 && has(corner[cell]! | centre[cell]!, digit)))
     }),
     bar(marks: readonly Barred[]): void {
       if (!marks.length) return

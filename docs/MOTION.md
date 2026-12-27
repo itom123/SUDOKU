@@ -1,6 +1,6 @@
 # Motion of AG_> Sudoku (order of the owner, 27 December 2026)
 
-"add animation widely that fits into our design, not the actual game but all toggle interaction and UXUI". The board in play stays as it is: a digit stands at once. Everything round it moves. One thing on the board moves as well, by a later order of the same day: a wrong note.
+"add animation widely that fits into our design, not the actual game but all toggle interaction and UXUI". The board in play stays as it is: a digit stands at once. Everything round it moves. One thing on the board moves as well, by a later order of the same day: a digit or a note that cannot stand there.
 
 ## The idea: ink moves
 
@@ -32,7 +32,7 @@ Nothing fades in, bounces, floats or grows because it can. The interface is an i
 **Segments** (language, theme, mode, spans of the ranking, paper). One ink block slides to the choice in 150 ms. All fields of a choice are twins (G3), so the block keeps its size; words invert exactly where it covers them, never a frame later.
 **Lines of a sheet** that open something: press floods the line from the touched point in 70 ms; the chevron moves 4 px. A line that is only on or off moves its switch when any part of it is pressed.
 **Sheets.** Shutter from below in 240 ms with its upper hairline first; the lines follow as one piece, no fading. The page behind is printed in halftone at once (its ink through a screen of 4 px, fine dots on its paper), not grey. A sheet follows the finger down and closes past a third or with a flick; otherwise it returns. When it closes the page is free at once, and a picture of the sheet sinks. A sheet within a sheet pushes sideways, 150 ms, and back, while the edge moves to its new height. A sheet that leads to another page goes with the old page.
-**A wrong note.** The note shakes its head (240 ms) while a line in crit is drawn through it (150 ms). The digits that rule it out are marked at once and do not move. After 1.6 seconds all marks go at once, and the note stays. With reduced motion the same marks stand for the same time.
+**A wrong digit, a wrong note.** It stands at once, shakes its head (240 ms) and has a line in crit drawn through it (150 ms). The digits that rule it out are framed at once and do not move. After 1.6 seconds the frames go at once, with a note its line too. With reduced motion the same marks stand for the same time.
 **Fields.** The ink line under a field draws itself from the axis to both sides when the field gets the focus (150 ms). An error draws the line in crit from left to right and shakes nothing. The eye opens and closes with its lid.
 **Buttons and links.** Ink fields: press darkens at once, release floods back. Underlines draw from left to right on hover (110 ms), only where there is a pointer that hovers.
 **Top marks.** The line under the chosen mark slides to the next one (shared block, 240 ms) across page changes. The marks answer to being chosen: the date turns over like a leaf, the four corners join up line by line, the three bars rise one after the other, the knobs of the sliders move to a new place. 240 ms, once.

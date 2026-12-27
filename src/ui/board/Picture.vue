@@ -29,8 +29,13 @@
       <path class="board-fall ink-stroke" pathLength="1" :d="strike.line" />
     </g>
     <path class="board-barring" :d="barriers" />
-    <text v-for="sign in signs" v-show="!flickers.has(sign.cell)" :key="sign.cell" class="board-sign" :data-cell="sign.cell" :data-given="sign.given || undefined" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
-    <path class="board-clash" :d="strokes(bad.filter(cell => !same.bad.includes(cell)))" /><path class="board-clash" data-on :d="strokes(bad.filter(cell => same.bad.includes(cell)))" />
+    <text v-for="sign in signs" v-show="!flickers.has(sign.cell) && !shaken.has(sign.cell)" :key="sign.cell" class="board-sign" :data-cell="sign.cell" :data-given="sign.given || undefined" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
+    <path class="board-clash" :d="strokes(bad.filter(cell => !shaken.has(cell) && !same.bad.includes(cell)))" /><path class="board-clash" data-on :d="strokes(bad.filter(cell => !shaken.has(cell) && same.bad.includes(cell)))" />
+    <!-- A digit that was just written and cannot stand there does the same. Afterwards it is one of the signs again, and red -->
+    <g v-for="sign in shaken.values()" :key="`${sign.cell} ${sign.text}`" class="board-wrong ink-shake" data-arrive :style="{ '--by': sway }">
+      <text class="board-sign" :data-cell="sign.cell" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
+      <path class="board-clash ink-stroke" pathLength="1" :data-on="sign.tone === 'on' || undefined" :d="strokes([sign.cell])" />
+    </g>
     <path class="board-fall" :d="falls" />
     <path class="board-next" :d="rings" />
     <path class="board-link" :d="links.strong" /><path class="board-link" data-weak :d="links.weak" /><path class="board-link" :d="links.groups" />
@@ -100,7 +105,7 @@ const lines = computed(() => (props.covered ? { thin: '', thick: '' } : linesOf(
 /** Finished rows and columns. Round a window that shows only a part they belong to Edge.vue. */
 const bars = computed(() => (props.play && props.plan.sight === 'whole' && !props.covered ? barsOf(shape.value, props.view.digits, props.plan) : ''))
 const bad = computed(() => cells.value.filter(cell => digitAt(cell) && (props.conflicts?.has(cell) || props.wrong?.has(cell))))
-/** The digits that rule out a note which is struck at this moment. They break no rule themselves, so no stroke goes through them. */
+/** The digits that rule out what is struck at this moment. Beside a note they break no rule themselves, so no stroke goes through them. */
 const barring = computed(() => new Set(barred.value.flatMap(({ by }) => by)))
 /** The other cells with the digit in question. A chosen cell keeps its ground, so that its frame shows where one is. */
 const same = computed(() => {
@@ -118,6 +123,8 @@ const signs = computed(() => {
     ...(marks.value.place ?? []).filter(({ cell }) => !digitAt(cell)).map(({ cell, digit }) => write(cell, digit, 'next')),
   ]
 })
+/** The digits that shake their heads at this moment, by their cells. */
+const shaken = computed(() => { const now = new Set(barred.value.map(mark => mark.cell)); return new Map(signs.value.filter(({ cell }) => digitAt(cell) && now.has(cell)).map(sign => [sign.cell, sign])) })
 /** A stroke through the whole cell of a digit that breaks a rule. */
 const strokes = (list: readonly number[]) => {
   const inset = Math.min(5, props.plan.cell / 6), long = props.plan.cell - 2 * inset
@@ -156,8 +163,8 @@ const laid = computed(() => {
   }
   return out
 })
-/** The notes that are struck at this moment are drawn one by one, over the others. */
-const barred = computed(() => (props.barred ?? []).filter(({ cell }) => laid.value.has(cell))), struck = computed(() => setOf(barred.value))
+/** What is struck at this moment is drawn one by one, over the rest. */
+const barred = computed(() => (props.barred ?? []).filter(({ cell, digit }) => digitAt(cell) === digit || laid.value.has(cell))), struck = computed(() => setOf(barred.value))
 interface Placed { cell: number; spot: Spot }
 interface Text { key: string; tone?: string; size: number; text: string; x: string; y: string }
 /** Several notes as one text: each sign has its own place. */
@@ -192,7 +199,9 @@ const squares = computed(() => carried.value.filter(mark => laid.value.get(mark.
 const strikeOf = ({ x, y, w, h }: Knot, size: number) => { const wide = Math.min(w, h) + (size ? 1 : 0); return `M${cut(x - wide)} ${cut(y + h)}L${cut(x + wide)} ${cut(y - h)}` }
 const falls = computed(() => (marks.value.drop ?? []).filter(({ cell }) => laid.value.has(cell)).map(({ cell, digit }) => strikeOf(knot(cell, digit), laid.value.get(cell)!.size)).join(''))
 const strikes = computed(() => barred.value.flatMap(({ cell, digit }) => {
-  const own = laid.value.get(cell)!, { size } = own
+  const own = laid.value.get(cell)
+  if (!own) return []
+  const { size } = own
   return [...own.corner, ...own.centre].filter(spot => spot.digit === digit).map((spot, i) => {
     const key = `${cell} ${digit} ${i}`, at = knotOf(own, spot)
     return { key, note: size ? textOf(key, size, [{ cell, spot }]) : null, dot: size ? '' : dotOf({ cell, spot }, 4), line: strikeOf({ ...at, x: at.x + left(cell), y: at.y + top(cell) }, size) }
