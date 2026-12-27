@@ -107,3 +107,4 @@ Players sign in with their account of the library at library.a-v-a-n-t-g-a-r-d-e
 The game contains fonts and code of others: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) names them with their licences. The game itself has no open-source licence.
 
 SUDOKU and 数独 are registered trademarks of Nikoli Co., Ltd. in Japan. This game is not affiliated with Nikoli.
+
