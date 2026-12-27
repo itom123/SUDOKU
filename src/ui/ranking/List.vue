@@ -1,24 +1,28 @@
 <template>
-  <!-- The players as tapes under one scale. They are printed once, when the player comes. In another span new tapes rise from their line, and whoever stands in
+  <!-- The players as tapes under one scale. They are printed once, when the player comes. In another view new tapes rise from their line, and whoever stands in
        both goes to his new place, with every mark to its new height. -->
-  <div class="ranking-scale"><Scale v-if="grid" :grid="grid" :par="day ? board.par : null" :stiff="stiff" /><i v-if="coming" class="ranking-coming ink-coming" aria-hidden="true" /></div>
+  <div class="ranking-scale"><Scale v-if="grid" :grid="grid" :day="Boolean(day)" :par="lone ? lines[0]!.asked.par : undefined" :stiff="stiff" /><i v-if="coming" class="ranking-coming ink-coming" aria-hidden="true" /></div>
   <TransitionGroup ref="group" tag="ol" class="ranking-list" :css="false" :move-class="stiff ? 'ranking-still' : 'ink-travel'" :aria-label="t('rank.title')" :aria-busy="coming" :style="{ '--ranks': ranks, '--scores': scores }" @keydown="walk" @scroll.passive="scrolls">
     <li v-for="(line, i) in drawn" :key="line.key" :data-me="(line.row?.me && !line.bare) || undefined" :style="{ '--wait': Math.min(i, 12) / 12, height: `${line.lone ? high : line.lead ? fit.row - fit.tape + fit.lead : fit.row}px` }">
       <component :is="line.href ? 'a' : 'div'" class="ranking-row" :class="{ 'ink-press': line.href }" :data-lone="line.lone || undefined" :href="line.href" :aria-label="line.href && line.spoken" :aria-hidden="!line.row || undefined">
-        <Row :row="line.row" :rank="line.rank" :plays="line.plays" :lone="line.lone" :bare="line.bare" :day="day" :board="board" :grid="grid" :long="long" :height="heightOf(line)" :comes="comes" :stiff="stiff" :near="i < near" />
+        <Row :row="line.row" :rank="line.rank" :rung="line.rung" :asked="line.asked" :plays="line.plays" :lone="line.lone" :bare="line.bare" :day="day" :grid="grid" :long="long" :height="heightOf(line)" :comes="comes" :stiff="stiff" :near="i < near" />
       </component>
       <p v-if="line.bare && notes.length" class="ranking-note"><span v-for="note in notes" :key="note">{{ note }}</span></p>
     </li>
   </TransitionGroup>
 </template>
 <script lang="ts">
-import type { RankRow, Span } from '../../net/ranking.ts'
+import type { RankRow } from '../../net/ranking.ts'
+import type { Asked } from './boards.ts'
 
 export interface Line {
   key: string
   rank: string
   /** Missing where nothing is known of the player. */
   row?: RankRow
+  /** On a day: how hard his board is, and what it asks for. Before he has played it is the one that the game has for him. */
+  rung?: number
+  asked: Asked
   /** The first in the ranking: his tape is twice as high. */
   lead?: boolean
   /** Where the row leads to, and its words for a screen reader. */
@@ -46,22 +50,20 @@ import type { Coming } from './moves.ts'
 import Row from './Row.vue'
 import Scale from './Scale.vue'
 import { WORDS, fitRows, gridFor, layTape, reachedBy, type Fit, type Marks } from './tape.ts'
-import { recall, remember } from './view.ts'
+import { dateIn, recall, remember, type View } from './view.ts'
 import { howOf, number } from './words.ts'
 
 const props = defineProps<{
   lines: readonly Line[]
-  /** What is counted. With another span the list begins at its top again. */
-  span: Span
-  /** The board of today: its par in seconds, and how many digits it asks for. */
-  board: { par: number; digits: number }
+  /** What is counted. With another view the list begins at its top again. */
+  view: View
   /** What was asked for is not here yet. */
   coming: boolean
   /** Why nobody stands here. */
   notes: readonly string[]
 }>()
 const group = useTemplateRef<{ $el: HTMLElement }>('group'), list = computed(() => group.value?.$el)
-const day = computed(() => props.span === 'day'), lone = computed(() => Boolean(props.lines[0]?.lone)), rows = computed(() => props.lines.flatMap(line => line.row ?? []))
+const day = computed(() => (dateIn(props.view) ? props.view : undefined)), lone = computed(() => Boolean(props.lines[0]?.lone)), rows = computed(() => props.lines.flatMap(line => line.row ?? []))
 /**
  * The rows that can be seen stand at once. The others follow a few in each frame, when nothing moves any more, or as soon as the player scrolls: a hundred
  * tapes are too much for one frame of a slow phone.
@@ -69,12 +71,12 @@ const day = computed(() => props.span === 'day'), lone = computed(() => Boolean(
 const count = ref(0), drawn = computed(() => props.lines.filter((line, i) => i < Math.max(count.value, near.value) || line.row?.me))
 let wait = 0, frame = 0
 const hurry = (): void => { clearTimeout(wait); cancelAnimationFrame(frame); if (count.value < props.lines.length) { count.value += STEP; frame = requestAnimationFrame(hurry) } }
-watch(() => [props.span, props.lines.length > 0], () => { clearTimeout(wait); cancelAnimationFrame(frame); count.value = 0; wait = window.setTimeout(hurry, timeOf('grow') + timeOf('spread')) }, { immediate: true, flush: 'sync' })
+watch(() => [props.view, props.lines.length > 0], () => { clearTimeout(wait); cancelAnimationFrame(frame); count.value = 0; wait = window.setTimeout(hurry, timeOf('grow') + timeOf('spread')) }, { immediate: true, flush: 'sync' })
 function scrolls(): void { if (list.value!.scrollTop > 0 && count.value < props.lines.length) hurry() }
 onBeforeUnmount(() => { clearTimeout(wait); cancelAnimationFrame(frame) })
 /** The widest rank and the highest score, in signs, and the longest line about somebody's play: the columns of every row are made for them. A usual score leaves them as they are. */
 const ranks = computed(() => Math.max(2, ...props.lines.map(line => line.rank.length))), scores = computed(() => Math.max(day.value ? 5 : 7, ...rows.value.map(row => number(row.score).length)))
-const long = computed(() => rows.value.map(row => howOf(row, day.value)).reduce((longest, one) => (one.length > longest.length ? one : longest), ''))
+const long = computed(() => rows.value.map(row => howOf(row, Boolean(day.value))).reduce((longest, one) => (one.length > longest.length ? one : longest), ''))
 
 /* ----- the room, in pixels of the page */
 const room = shallowRef<{ width: number; height: number; dpr: number } | null>(null), high = computed(() => room.value?.height ?? 0)
@@ -112,11 +114,11 @@ const grid = computed(() => room.value && gridFor(room.value.width, room.value.d
 
 /* ----- how the tapes come */
 const comes = shallowRef<Coming>(cameBack() ? undefined : 'ticks')
-watch(() => props.span, () => { comes.value = 'flood' })
+watch(() => props.view, () => { comes.value = 'flood' })
 watch(() => props.lines.length, (now, before) => { if (now && !before) comes.value = 'ticks' })
 watch(() => Boolean(drawn.value.length && grid.value) && comes.value, stands => { if (stands) comes.value = undefined }, { immediate: true, flush: 'post' })
 // The rows set out from where they are seen. So the list goes back to its beginning when the new places stand, and before the way there is measured.
-watch(() => props.span, () => { list.value!.scrollTop = 0 }, { flush: 'post' })
+watch(() => props.view, () => { list.value!.scrollTop = 0 }, { flush: 'post' })
 
 /* ----- with a row in focus the arrows lead to its neighbours; and the way to the card of a player and back */
 const links = (): HTMLElement[] => [...list.value!.querySelectorAll('a')], linkTo = (key: string) => links()[drawn.value.filter(line => line.href).findIndex(line => line.key === key)]

@@ -7,7 +7,7 @@
       <template #under><div v-if="aside" class="instrument-say" aria-hidden="true">{{ hub.line }}</div><slot name="under" /></template>
       <template #beside><slot name="beside" /></template>
     </Reading>
-    <div v-if="!wide" class="instrument-figure" data-part="figure" @click="rested() && !hub.off && $emit('press')"><slot name="figure" /></div>
+    <div v-if="!wide" class="instrument-figure" data-part="figure" @click="rested() && !hub.off && $emit('press', $event)"><slot name="figure" /></div>
     <div ref="slider" class="instrument-ring" role="slider" tabindex="0" :aria-label="label" aria-valuemin="1" :aria-valuemax="marks.length" :aria-valuenow="at + 1" :aria-valuetext="spoken" @keydown="key">
       <svg aria-hidden="true" :viewBox="`${-place.cx} ${-place.cy} ${place.w || 1} ${place.h || 1}`">
         <g :transform="`scale(${place.s})`">
@@ -23,7 +23,7 @@
         </g>
       </svg>
     </div>
-    <Hub ref="middle" v-slot="{ here }" :says="hub" :cap="!wide" :brief="aside" @click="rested() && $emit('press')"><span v-if="wide" class="instrument-hub-figure" :data-low="place.low || undefined" :data-part="here ? 'figure' : undefined"><slot name="figure" /></span></Hub>
+    <Hub ref="middle" v-slot="{ here }" :says="hub" :cap="!wide" :brief="aside" @click="rested() && $emit('press', $event)"><span v-if="wide" class="instrument-hub-figure" :data-low="place.low || undefined" :data-part="here ? 'figure' : undefined"><slot name="figure" /></span></Hub>
     <slot />
   </section>
 </template>
@@ -48,7 +48,7 @@ import Hub, { type HubWords } from './Hub.vue'
 import Marks from './Marks.vue'
 import { placeIn, styleOf } from './place.ts'
 import Reading, { type Readings } from './Reading.vue'
-import { BASE, HUB, LONG, groupsOf, shortWay, stepFor, type RingMark } from './ring.ts'
+import { BASE, HUB, LONG, groupsOf, pullOn, shortWay, stepFor, type RingMark } from './ring.ts'
 
 const props = withDefaults(defineProps<Readings & {
   marks: readonly RingMark[]
@@ -65,9 +65,10 @@ const props = withDefaults(defineProps<Readings & {
 }>(), { opens: undefined })
 /**
  * `turn`: another mark stands under the needle. `settle`: and now the figure and the hub may follow. A page keeps both numbers;
- * the reading, the name and the small words go by the first, the figure and the hub by the second.
+ * the reading, the name and the small words go by the first, the figure and the hub by the second. `press`: the hub or its figure, with the
+ * event where a pointer has pressed, because a figure can have places of its own.
  */
-const emit = defineEmits<{ turn: [index: number]; settle: [index: number]; press: []; name: []; beyond: [by: 1 | -1] }>()
+const emit = defineEmits<{ turn: [index: number]; settle: [index: number]; press: [event?: MouseEvent]; name: []; beyond: [by: 1 | -1] }>()
 
 const root = ref<HTMLElement | null>(null), wheel = ref<SVGGElement | null>(null), slider = ref<HTMLElement | null>(null), middle = useTemplateRef('middle'), ring = useTemplateRef('ring')
 
@@ -198,7 +199,8 @@ watch(() => props.at, index => {
 watch(() => [props.marks.length, step.value], () => { stop?.(); under = props.at; setTurn(props.at * step.value, true); tilt.value = turn; show() })
 
 /* ----- the finger */
-interface Hold { id: number; x: number; y: number; angle: number; from: number; moved: boolean; trail: { t: number; turn: number }[] }
+/** `x` and `angle`: where the finger was last. */
+interface Hold { id: number; x: number; y: number; angle: number; moved: boolean; trail: { t: number; turn: number }[] }
 let hold: Hold | null = null, lastMoved = 0
 /** A press counts, and not the end of a turn or a tap that has only stopped the ring: their click comes at once. */
 const rested = () => performance.now() - lastMoved > 80
@@ -223,25 +225,21 @@ function down(event: PointerEvent) {
   caught = free; free = false
   stop?.()
   if (!caught && (event.target as Element).closest('.instrument-figure')) press(true)
-  hold = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: polar(event).angle, from: turn, moved: false, trail: [{ t: event.timeStamp, turn }] }
+  hold = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: polar(event).angle, moved: false, trail: [{ t: event.timeStamp, turn }] }
 }
 function move(event: PointerEvent) {
   if (!hold || hold.id !== event.pointerId) return
   if (!hold.moved) {
     if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < 6) return
-    hold.moved = true; hold.angle = polar(event).angle
+    hold.moved = true; hold.angle = polar(event).angle; hold.x = event.clientX
     press(false)
     try { root.value!.setPointerCapture(event.pointerId) } catch { /* the pointer is gone */ }
   }
-  const { angle, far } = polar(event), { s } = place.value
-  // On the ring the mark stays under the finger; above it a sideways pull turns it by the same way.
-  let by = far > 60 && far < BASE + LONG + 40 ? ((hold.angle - angle + 540) % 360) - 180 : -(event.movementX / s) / BASE * 180 / Math.PI
-  if (far >= BASE + LONG + 40 && !wide.value) by = -((event.clientX - hold.x) / s) / BASE * 180 / Math.PI - (turn - hold.from)
-  hold.angle = angle
-  let to = turn + by
-  const end = (count() - 1) * step.value
-  if (!endless.value) to = to < 0 ? to * 0.4 : to > end ? end + (to - end) * 0.4 : to
-  setTurn(to)
+  const { angle, far } = polar(event)
+  // On the ring the mark stays under the finger; elsewhere a sideways pull turns it by the same way.
+  const by = far > 60 && far < BASE + LONG + 40 ? ((hold.angle - angle + 540) % 360) - 180 : -(event.clientX - hold.x) / place.value.s / BASE * 180 / Math.PI
+  hold.angle = angle; hold.x = event.clientX
+  setTurn(endless.value ? turn + by : pullOn(turn, by, (count() - 1) * step.value))
   hold.trail.push({ t: event.timeStamp, turn }); if (hold.trail.length > 6) hold.trail.shift()
   lastMoved = performance.now()
 }
@@ -342,7 +340,7 @@ defineExpose({ focus: () => slider.value?.focus({ preventScroll: true }) })
 .instrument-figure { position: absolute; left: 50%; bottom: calc(100% - var(--top) + 8px); translate: -50% 0; height: calc(var(--top) * 0.765 - 52px); aspect-ratio: 1; max-width: calc(100vw - 32px); display: grid; cursor: pointer; }
 /* On a wide window it stands in the hub. To another page it goes with its ground, which reaches a little further, so that no hair of paper shows round it. */
 .instrument-hub-figure { width: 55%; aspect-ratio: 1; background: var(--ground); box-shadow: 0 0 0 1px var(--ground); }
-.instrument-hub-figure[data-low] { width: 57%; }
+.instrument-hub-figure[data-low] { width: 57%; margin-top: 4px; }
 .instrument-hub-figure[data-low] ~ .instrument-hub-line { font-size: 11px; line-height: 13px; white-space: nowrap; }
 .instrument-say { margin-top: 8px; font-size: 14px; line-height: 20px; text-wrap: balance; }
 /* First the instrument unfolds, then ink runs into the numbers. */

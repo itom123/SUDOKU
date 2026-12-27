@@ -2,15 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dailyBoard, STAGES } from '../../src/data/boards.ts'
+import { STAGES } from '../../src/data/boards.ts'
 import { dateAt, isOpen, readDay, RUNGS } from '../../src/data/days.ts'
 import { rng } from '../../src/engine/rng.ts'
 import { conflictsOf } from '../../src/engine/shape.ts'
-import { FASTEST, GRACE, joinRun, LONGEST, newRun, packRun, slipsIn, unpackRun, type Entry } from '../../src/game/run.ts'
+import { FASTEST, GRACE, joinRun, LONGEST, packRun, slipsIn, unpackRun, type Entry } from '../../src/game/run.ts'
 import { pack } from '../../src/game/save.ts'
 import { MODES, parTime, scoreOf, type RunFacts } from '../../src/game/score.ts'
 import { createRankingApi } from '../../src/net/ranking.ts'
-import { makeServerBoards, textOf, type Campaign, type Daily } from '../../tools/make-server-boards.ts'
+import { makeServerBoards, textOf, type Campaign } from '../../tools/make-server-boards.ts'
 import { openBoards, readBoard } from '../src/boards.ts'
 import { mondayOf, nameOf, traceOf } from '../src/ranking.ts'
 import {
@@ -21,7 +21,7 @@ import { digest } from '../src/session.ts'
 import type { StageRecord } from '../src/wire.ts'
 import { browser, type Browser } from './local.ts'
 import { halfway, play, record, send, type Way } from './play.ts'
-import { boardOf, codeOf, DATES, DAY, idOf, judgeFile, openAssets, openWorld, ORIGIN, syncOf, type World } from './world.ts'
+import { boardOf, codeOf, DATES, DAY, idOf, judgeFile, openAssets, openWorld, ORIGIN, skillAt, syncOf, type World } from './world.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
 let world: World
@@ -49,8 +49,7 @@ const MONDAY = '2027-01-04', TODAY = `d-${MONDAY}-4`
 
 const signs = (digits: Uint8Array): string => Array.from(digits, digit => '.123456789ABCDEF'[digit]).join('')
 describe('boards.json', () => {
-  const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
-  const [campaign, daily] = [read('src/data/boards/campaign.json') as Campaign, read('src/data/boards/daily.json') as Daily]
+  const campaign = JSON.parse(readFileSync(new URL('../../src/data/boards/campaign.json', import.meta.url), 'utf8')) as Campaign
   const again = 'worker/src/boards.json is older than the board files: node tools/make-server-boards.ts'
 
   it('fits the boards of the game, each with its solution', () => {
@@ -62,31 +61,21 @@ describe('boards.json', () => {
     }
     expect(STAGES.map(({ id }) => boardOf(id).place)).toEqual(STAGES.map((_, i) => i + 1))
   })
-  // To remove with the bank of old daily boards.
-  it('has the same old board for each day as the game', async () => {
-    const storedOf = openBoards()
-    for (const [day, date] of Array.from({ length: 400 }, (_, i) => [i, dateAt(i)] as const)) {
-      const theirs = (await dailyBoard(date))!, ours = readBoard(`d-${date}`, (await storedOf(openAssets(), `d-${date}`))!)
-      expect([ours.effort, signs(ours.givens), ours.place], `${date}: ${again}`).toEqual([theirs.effort, theirs.givens, 1000 * (day + 1)])
-    }
-  })
   it('comes from the tool, always the same', () => {
-    const text = textOf(makeServerBoards(campaign, daily))
+    const text = textOf(makeServerBoards(campaign))
     expect(text === readFileSync(new URL('../src/boards.json', import.meta.url), 'utf8'), again).toBe(true)
-    expect(JSON.parse(text)).toEqual(makeServerBoards(campaign, daily))
+    expect(JSON.parse(text)).toEqual(makeServerBoards(campaign))
   })
-  it.each<[string, (campaign: Campaign, daily: Daily) => void, RegExp]>([
+  it.each<[string, (campaign: Campaign) => void, RegExp]>([
     ['a board with two solutions', ({ levels }) => { levels[0]!.stages[0]!.givens = `${'.'.repeat(80)}1` }, /1-1 has more than one solution/],
     ['a board without a solution', ({ levels }) => { levels[0]!.stages[1]!.givens = `11${'.'.repeat(79)}` }, /1-2 has no solution/],
     ['a board of another shape', ({ levels }) => { levels[9]!.stages[0]!.givens = levels[0]!.stages[0]!.givens }, /10-1 is no board of its shape/],
     ['a board without effort', ({ levels }) => { levels[0]!.stages[0]!.effort = 0 }, /1-1 has no effort/],
     ['a stage that is missing', ({ levels }) => { levels[3]!.stages.pop() }, /not 1-1 to 12-12/],
-    ['a week too few', (_, { days }) => { days[6]!.pop() }, /not 53 daily boards/],
-    ['a day with two solutions', (_, { days }) => { days[2]![5]!.givens = '.'.repeat(81) }, /day 3, week 6 has more than one solution/],
   ])('is not written with %s', (_name, spoil, message) => {
-    const [a, b] = [structuredClone(campaign), structuredClone(daily)]
-    spoil(a, b)
-    expect(() => makeServerBoards(a, b)).toThrow(message)
+    const copy = structuredClone(campaign)
+    spoil(copy)
+    expect(() => makeServerBoards(copy)).toThrow(message)
   })
   it('never gets into the browser', () => {
     const folder = new URL('../../src/', import.meta.url)
@@ -291,7 +280,7 @@ describe('a run does not count', () => {
     expect(said.size).toBe(1)
   })
   it.each<[string, object]>([
-    ['a stage that is none', { stage: '13-1' }], ['a day that is none', { stage: 'd-2027-02-30-1' }], ['a rung that is none', { stage: `d-${MONDAY}-13` }], ['a zone that is none', { zone: 900 }], ['a stage with more behind it', { stage: `1-1' OR '1'='1` }], ['no stage', { stage: undefined }],
+    ['a stage that is none', { stage: '13-1' }], ['a day that is none', { stage: 'd-2027-02-30-1' }], ['a rung that is none', { stage: `d-${MONDAY}-13` }], ['a day without a rung', { stage: `d-${MONDAY}` }], ['a zone that is none', { zone: 900 }], ['a stage with more behind it', { stage: `1-1' OR '1'='1` }], ['no stage', { stage: undefined }],
     ['a time below 0', { elapsed: -1 }], ['half a millisecond', { elapsed: 0.5 }], ['an endless time', { elapsed: 1e300 }], ['a time of a year', { elapsed: 365 * DAY }], ['a time as text', { elapsed: '5000' }], ['no time', { elapsed: null }],
     ['no run', { run: undefined }], ['an empty run', { run: '' }], ['a run as a list', { run: [1, 2] }], ['a player without a name', { player: '' }], ['a player as a number', { player: 5 }],
   ])('and is not even looked at with %s', async (_name, more) => {
@@ -404,16 +393,20 @@ describe('a board of a day', () => {
     await appear(ada, false)
     expect(await send(ada, play(TODAY).sent)).not.toHaveProperty('late')
   })
-  // To remove with the bank of old daily boards.
-  it('with the old form of its id is taken and scored, and stands in no ranking: its score follows the campaign, and would beat all others of its day', async () => {
-    const [ada, ben] = [await world.join('Ada'), await world.join('Ben')], sunday = '2027-01-03', stage = `d-${sunday}`, { givens, solution, effort } = readBoard(stage, (await openBoards()(openAssets(), stage))!)
-    const cells = [...givens.keys()].filter(cell => !givens[cell]), run = packRun({ ...newRun('strict', randomUUID()), log: cells.map((cell, i) => ({ at: 1000 * (i + 1), cell, digit: solution[cell]! })) })
-    const mine = await send(ada, { stage, elapsed: 1000 * cells.length, run }), theirs = await send(ben, play(`${stage}-4`, { pace: 1000, mode: 'strict', noted: false }).sent)
-    expect(mine).toEqual({ score: scoreOf({ effort, elapsed: 1000 * cells.length, slips: 0, hints: 0, mode: 'strict', bare: true, again: false }), rank: null, best: false })
-    expect(mine.score.total).toBeGreaterThan(theirs.score.total)
+  it('of the first hours, whose id had no rung, stands in no ranking and spoils no answer, but its run still tells how strong the player is', async () => {
+    const [ada, ben] = [await world.join('Ada'), await world.join('Ben')], gone = 'd-2027-01-03'
+    await send(ada, play(`${gone}-8`).sent); await syncOf(ada, { records: [record(`${gone}-8`, 200_000)], games: [{ stage: `${gone}-7`, state: halfway(`${gone}-7`, 20).state, elapsed: 5000, at: world.clock.now, base: 0 }] })
+    // As it lies in the database from then.
+    world.db.raw.exec(`UPDATE runs SET stage = '${gone}', place = 14000, best = 0; UPDATE records SET stage = '${gone}'; UPDATE games SET stage = '${gone}'; DELETE FROM standings`)
+    expect((await skillAt(ada))!.runs).toBe(1)
+    expect((await ranking(ben, 'span=day&day=2027-01-03')).rows.map(row => row.name)).toEqual(['Ben'])
     await appear(ada, false); await appear(ada, true) // the rankings are made from the runs again
-    expect(table(await ranking(ben, `span=day&day=${sunday}`))).toEqual([`1 Ben ${theirs.score.total}`])
-    expect(world.rows('SELECT count(*) AS n FROM runs')).toEqual([{ n: 2 }])
+    expect(world.rows('SELECT * FROM standings')).toEqual([])
+    // The day is open to her like any other, and there is no first board of it yet.
+    expect(await send(ada, play(`${gone}-4`).sent)).toMatchObject({ score: { again: 1 }, rank: { before: null, after: 1, of: 1 }, best: true })
+    const [row] = (await ranking(ben, 'span=day&day=2027-01-03')).rows
+    expect(row).toMatchObject({ name: 'Ada', rung: 4, now: { stage: gone, share: null } })
+    expect((await ada.get(`/api/player?id=${row!.id}`)).status).toBe(200)
   })
   it('of a day without a file is that of an earlier day, and has the ranking of its own day', async () => {
     world.env.ASSETS = openAssets(DATES.slice(0, 5))
@@ -432,6 +425,14 @@ describe('a board of a day', () => {
       const row = mineIn(await ranking(at, 'span=day'))!
       expect([row.slips, row.trace!.filter(([, kind]) => kind)], mode).toEqual([slips, slips ? [[3, 1]] : []])
     }
+  })
+  it('shows them on a board of 15 x 15 too, which has more digits than there is room for', async () => {
+    const stage = `d-${MONDAY}-12`, { sent, facts } = play(stage, { slips: 4 }), ada = await world.join('Ada')
+    expect(boardOf(stage).givens.filter(digit => !digit).length).toBeGreaterThan(TRACE)
+    await send(ada, sent)
+    const { slips, trace } = mineIn(await ranking(ada, 'span=day'))!
+    expect([slips, trace!.filter(([, kind]) => kind).length, trace!.length]).toEqual([4, 4, TRACE])
+    expect(trace!.at(-1)).toEqual([Math.floor(facts.elapsed / 1000), 0])
   })
   it('shows nobody where the digits went, and which they were', async () => {
     const [ada, ben] = [await world.join('Ada'), await world.join('Ben')], random = rng('order')
@@ -469,8 +470,11 @@ describe('the course of a run', () => {
       for (const mode of MODES) {
         const trace = traceOf({ log, mode }, right), slips = trace.filter(([, kind]) => kind).length, all = slipsIn(log, right, mode)
         expect(trace).toHaveLength(Math.min(TRACE, size + all))
-        expect(slips).toBe(Math.min(all, TRACE - Math.min(TRACE, size)))
+        // On a large board the digits make room for them, up to half of it.
+        expect(slips).toBe(Math.min(all, Math.max(TRACE / 2, TRACE - size)))
         expect(trace.map(([seconds]) => seconds)).toEqual(trace.map(([seconds]) => seconds).sort((a, b) => a - b))
+        // Whatever is left out, the last digit is there: it says how long the run has taken.
+        expect(trace.at(-1)![0]).toBe(Math.floor(at / 1000))
       }
     }
   })
@@ -741,7 +745,7 @@ describe('who plays now', () => {
   it.each([
     'x', '~', '1abc~', `1abc~~${'A'.repeat(9)}`, `1abc~1${'0'.repeat(32)}.`, `1abc~1${'f'.repeat(32)}.${'_'.repeat(1900)}`, `"},{"stage":"9-9","share":1}~\\"`, `1abc~1${'0'.repeat(32)}.${Buffer.from([0, 0, ...Array<number>(300).fill(255)]).toString('base64url')}`,
   ])('and a saved game that is none, %j, spoils no answer', async state => {
-    for (const [i, stage] of ['3-6', 'd-2026-12-21-1', 'd-2027-01-30-12', 'd-2027-01-30'].entries()) {
+    for (const [i, stage] of ['3-6', 'd-2026-12-21-1', 'd-2027-01-30-12'].entries()) {
       await save(stage, state, world.clock.now + i)
       expect(await now(ben)).toEqual({ stage, share: null })
       expect((await ben.get(`/api/player?id=${idOf('Ada')}`)).status).toBe(200)

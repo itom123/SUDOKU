@@ -7,22 +7,25 @@
  *   null              it waits, or nobody is signed in: the runs of a guest stay on the device (device.ts)
  *   result.line       it does not count, and this line says why
  *   result.score      what the server makes of it, with result.rank and result.best
+ *   result.late       the day of the board was over: it counts for the player, but in no ranking
  *
  * main.ts calls startOutbox() once. Whoever comes first, the ranking page or a finished board, does it as well.
  */
 import { ref, watch, type Ref } from 'vue'
-import { dateOf } from '../../game/campaign.ts'
+import { hasBegun, isOpen } from '../../data/days.ts'
+import { dayOf, placeOf } from '../../game/campaign.ts'
 import { packRun, type Run } from '../../game/run.ts'
 import type { Shelf } from '../../game/store.ts'
 import { t } from '../../i18n/index.ts'
-import { rankingApi, type RankChange, type RankingApi, type RunAnswer, type RunRequest, type Why } from '../../net/ranking.ts'
+import { rankingApi, type RankingApi, type RunAnswer, type RunRequest, type Why } from '../../net/ranking.ts'
 import { readRunRequest } from '../../../worker/src/ranking-wire.ts'
 import { isStage } from '../../../worker/src/wire.ts'
 import { session } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
+import { dayInWords } from '../level/days.ts'
 import { emptyDevice, keepOnDevice } from './device.ts'
 import { heardRank } from './standing.ts'
-import { followLeaving } from './view.ts'
+import { followLeaving, keepView, viewOf } from './view.ts'
 
 export interface FinishedRun { stage: string; elapsed: number; run: Run }
 export type RunResult = (RunAnswer & { line?: undefined; why?: undefined }) | { line: string; why: Why; score?: undefined; rank?: undefined; best?: undefined }
@@ -39,7 +42,8 @@ export interface OutboxWorld {
   player: () => string | null
   /** A run that nobody waits for any more does not count, and this is why. */
   say?: (line: string) => void
-  counted?: (stage: string, rank: RankChange | null) => void
+  /** The server has taken a run. `shown`: its finished board still stands there, and shows what the server says. */
+  counted?: (stage: string, answer: RunAnswer, shown: boolean) => void
 }
 export interface Outbox {
   /** Runs that still wait to be sent. */
@@ -55,16 +59,18 @@ export interface Outbox {
 
 /** By its id the server knows a run that it already has. packRun writes it in front of the point. */
 const idOf = ({ run }: { run: string }): string => run.split('.', 1)[0]!
-const DAY = 86_400_000
-/** Whether the board of a day counts now, by the clock of this device. The rule is that of the server: from 09:00 UTC of the day before to the end of the day after. */
-function opensHere(stage: string): boolean {
-  const date = dateOf(stage), day = date ? Date.parse(`${date}T00:00:00Z`) : NaN, now = Date.now()
-  return now >= day - 15 * 3_600_000 && now < day + 2 * DAY
-}
 function lineOf(why: Why, stage: string): string {
-  // The server says that the board is not open, and this device thinks it is: then one of the two clocks is wrong, and it is not the server's.
-  if (why === 'closed' && opensHere(stage)) return t('rank.fault.clock')
+  // The board of a day is closed only until its day begins. When it has begun by the clock of this device, one of the two clocks is wrong, and it is not that of the server.
+  if (why === 'closed' && hasBegun(dayOf(stage)?.date ?? '')) return t('rank.fault.clock')
   return t(why === 'fast' || why === 'long' || why === 'closed' || why === 'taken' ? `rank.fault.${why}` : 'rank.fault.log')
+}
+/**
+ * What is said of a run whose day was over, when no finished board says it any more: that a run which was finished in time has waited too
+ * long. Whoever has played a board of the archive knows that its day is over, and hears nothing. `finish`: when he finished it first.
+ */
+export function lineOfLate(stage: string, finish = NaN): string {
+  const date = dayOf(stage)?.date ?? ''
+  return isOpen(date, finish) ? t('rank.late', { day: dayInWords(date) }) : ''
 }
 
 export function createOutbox({ shelf = () => localStorage, api = rankingApi, player, say = () => {}, counted = () => {} }: OutboxWorld): Outbox {
@@ -123,7 +129,7 @@ export function createOutbox({ shelf = () => localStorage, api = rankingApi, pla
       if (player() !== who) return // somebody else plays here now; the run stays with its own player
       const done = answer.ok || answer.code === 'already_sent' || answer.code === 'not_counted'
       if (done) write(who, read(who).filter(run => idOf(run) !== id)) // others may have come in meanwhile
-      if (answer.ok) { counted(next.stage, answer.value.rank); tell(id, answer.value) }
+      if (answer.ok) { counted(next.stage, answer.value, listeners.has(id)); tell(id, answer.value) }
       else if (answer.code === 'already_sent') tell(id, null)
       else if (answer.code === 'not_counted') tell(id, { why: answer.why, line: lineOf(answer.why, next.stage) })
       else if (answer.code === 'signed_out') return // the next sign-in calls again
@@ -151,10 +157,16 @@ export function createOutbox({ shelf = () => localStorage, api = rankingApi, pla
   }
 }
 
+const say = (line: string): void => { if (line) toast(line, { ms: 6000 }) }
 const own = createOutbox({
-  player: () => session.player?.id ?? null,
-  say: line => toast(line, { ms: 6000 }),
-  counted: (stage, rank) => { if (rank && !stage.startsWith('d')) heardRank(rank.after) },
+  player: () => session.player?.id ?? null, say,
+  counted(stage, { rank, late }, shown) {
+    const view = viewOf(stage)
+    if (rank && placeOf(stage)) heardRank(rank.after)
+    // The finished board shows this rank, and leads to the ranking in which it is one.
+    if (rank && shown && view) keepView(view)
+    if (late && !shown) say(lineOfLate(stage, session.records.get(stage)?.first))
+  },
 })
 export const waiting = own.waiting
 export const sendWaiting = own.flush

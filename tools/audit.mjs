@@ -4,6 +4,7 @@
 // is one. It changes nothing. What may stand outside a gate is written with its reason in tools/audit-exceptions.json.
 // Sheets: the settings from every page that has their mark, and the sign-in from there; every other sheet from one page. With
 // --pages alone no sheet is opened. The sheets of a player who is signed in get answers that are made up here.
+// A page with a date behind it, as /daily@2027-01-01, is looked at as it stands on that day, and without the sheets.
 import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import { decode } from '../src/engine/codec.ts'
@@ -13,7 +14,8 @@ import { pack } from '../src/game/save.ts'
 const args = process.argv.slice(2)
 const option = (name, value) => { const at = args.indexOf(`--${name}`); return at < 0 ? value : args[at + 1] }
 const base = args[0]?.startsWith('http') ? args[0].replace(/\/$/, '') : 'http://localhost:5177'
-const PAGES = option('pages', '/,/level/3,/play/1-1,/daily,/lessons,/lessons/x-wing,/record,/ranking,/history,/about,/open,/certificate').split(',')
+/** The days are looked at on a first and on a second of a month as well: on the first the way to the last day not played stands beside the needle, and a number of one digit is the narrowest target. */
+const PAGES = option('pages', '/,/level/3,/play/1-1,/daily,/daily@2027-01-01,/daily@2027-01-02,/daily/months,/lessons,/lessons/x-wing,/record,/ranking,/history,/about,/open,/certificate').split(',')
 const SIZES = option('sizes', '320x568,390x844,768x1024,1280x800,1440x900,1920x1080').split(',').map(s => s.split('x').map(Number))
 const LANGS = option('langs', 'en,zh,ko').split(',')
 const THEMES = option('theme', 'light').split(',')
@@ -33,6 +35,7 @@ const settings = page => page.click('.top-marks button'), deeper = level => asyn
  */
 const WAYS = {
   board: { go: deeper('board') },
+  daily: { go: deeper('daily') },
   data: { go: deeper('data') },
   erase: { go: async page => { await deeper('data')(page); await page.locator('dialog button.sheet-line').last().click() } },
   account: { player: true, go: settings },
@@ -41,6 +44,7 @@ const WAYS = {
   copies: { player: true, other: true, go: page => page.waitForSelector('dialog .copies') },
   wrong: { go: async page => { await settings(page); await page.click('button.settings-account'); await page.click('dialog button[type=submit]') } },
   keys: { path: '/play/1-1', go: async page => { await page.locator('[role=gridcell]').first().waitFor(); await page.keyboard.press('?') } },
+  'day-keys': { path: '/daily', go: async page => { await page.locator('[role=slider]').first().waitFor(); await page.keyboard.press('?') } },
   closed: { path: '/level/3', go: page => page.locator('button.tile').first().click() },
 }
 const wanted = option('sheets', args.includes('--pages') ? 'none' : 'all'), ALL = ['settings', 'sign-in', ...Object.keys(WAYS)]
@@ -163,6 +167,8 @@ function centred({ except, large, near }) {
   const free = e => except.some(x => x.gate === 'centre' && e.closest(x.selector)), out = [], scope = document.querySelector('dialog[open]') ?? document
   let i = 0
   for (const e of scope.querySelectorAll('button:not([role=switch]), a[class], .btn, [role=radio], [data-copy] > *, [data-centre]')) {
+    // A button that only lies over words of the page holds nothing. What would be measured in it is whatever stands there.
+    if (!e.childNodes.length && ['::before', '::after'].every(part => /none|normal/.test(getComputedStyle(e, part).content))) continue
     const s = getComputedStyle(e), b = e.getBoundingClientRect()
     if (s.visibility !== 'visible' || b.width < 9 || b.height < 9 || e.closest('[role=grid], .sr-only') || free(e)) continue
     const middle = s.textAlign === 'center' && !/start|end|between/.test(s.justifyContent) || /center/.test(/flex/.test(s.display) ? s.justifyContent : /grid/.test(s.display) ? s.justifyContent + s.justifyItems : '')
@@ -212,7 +218,7 @@ const browser = await chromium.launch({ executablePath: installed() })
 const faults = new Map()
 let controls = 0, opened = 0
 const jobs = [
-  ...PAGES.map(path => ({ path, steps: [['', null], ...(SHEETS.has('settings') || SHEETS.has('sign-in') ? [['settings', settings], ['sign-in', page => page.click('button.settings-account')]] : [])] })),
+  ...PAGES.map(page => { const [path, day] = page.split('@'); return { path, day, steps: [['', null], ...(!day && (SHEETS.has('settings') || SHEETS.has('sign-in')) ? [['settings', settings], ['sign-in', page => page.click('button.settings-account')]] : [])] } }),
   ...Object.entries(WAYS).filter(([name]) => SHEETS.has(name)).map(([name, way]) => ({ path: way.path ?? '/', world: way, steps: [[name, way.go]] })),
 ].flatMap(job => LANGS.flatMap(lang => THEMES.map(theme => ({ ...job, lang, theme }))))
 async function look(page, lab, width, note) {
@@ -245,11 +251,12 @@ async function offCentre(page, lab) {
 }
 async function work() {
   for (let job; (job = jobs.shift());) {
-    const { path, lang, theme, world, steps } = job
+    const { path, day, lang, theme, world, steps } = job, name = day ? `${path}@${day}` : path
     const context = await browser.newContext({ deviceScaleFactor: POINTS, reducedMotion: 'reduce', colorScheme: theme, viewport: { width: SIZES[0][0], height: SIZES[0][1] }, serviceWorkers: 'block' })
     await context.addInitScript(l => { try { localStorage.setItem('ag-sudoku:locale', l) } catch { /* no storage */ } }, lang)
     // The development server loads a page anew when somebody saves a file. Not one that is being measured.
     await context.routeWebSocket(/.*/, () => {})
+    if (day) await context.clock.setFixedTime(new Date(`${day}T12:00:00`))
     if (world) await serve(context, world)
     const page = await context.newPage(), lab = await context.newPage()
     for (const [width, height] of SIZES) {
@@ -259,12 +266,12 @@ async function work() {
       await page.goto(base + path, { waitUntil: 'load' })
       // On a busy computer a page comes late. One that is not there yet has no faults, and must never pass for that.
       const stands = await page.locator('main').waitFor({ state: 'attached', timeout: 20_000 }).then(() => true, () => false)
-      if (!stands) { noteOn(path)('stands', 'page', 'it did not come within 20 seconds'); continue }
+      if (!stands) { noteOn(name)('stands', 'page', 'it did not come within 20 seconds'); continue }
       await page.waitForLoadState('networkidle')
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(200)
       for (const [sheet, go] of steps) {
-        const note = noteOn(sheet ? `${path} ${sheet}` : path)
+        const note = noteOn(sheet ? `${name} ${sheet}` : name)
         if (go) {
           // A page with a line of its own has no marks, and so no way to the settings.
           if (!world && !await page.locator('.top-marks button').count()) break
@@ -286,6 +293,6 @@ await browser.close()
 const list = [...faults.values()].sort((a, b) => a.gate.localeCompare(b.gate) || a.path.localeCompare(b.path) || b.at.length - a.at.length)
 const out = option('out', '')
 if (out) { fs.mkdirSync(out.replace(/[^/]*$/, '') || '.', { recursive: true }); fs.writeFileSync(out, JSON.stringify(list, null, 1)) }
-for (const f of list) console.log(`${f.gate.padEnd(7)} ${f.path.padEnd(15)} ${f.where.slice(0, 66).padEnd(67)} ${f.what.slice(0, 160)}  @${f.at.length > 4 ? `${f.at.slice(0, 3).join(', ')} and ${f.at.length - 3} more` : f.at.join(', ')}`)
+for (const f of list) console.log(`${f.gate.padEnd(7)} ${f.path.padEnd(17)} ${f.where.slice(0, 66).padEnd(67)} ${f.what.slice(0, 160)}  @${f.at.length > 4 ? `${f.at.slice(0, 3).join(', ')} and ${f.at.length - 3} more` : f.at.join(', ')}`)
 console.log(`${PAGES.length} pages, ${SIZES.length} sizes, ${LANGS.length} languages, ${opened} sheets opened, ${controls} controls looked at: ${list.length} faults` + (list.length ? ' (' + [...new Set(list.map(f => f.gate))].map(g => `${g} ${list.filter(f => f.gate === g).length}`).join(', ') + ')' : ''))
 process.exitCode = list.length ? 1 : 0

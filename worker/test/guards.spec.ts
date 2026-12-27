@@ -116,11 +116,11 @@ describe('addresses', () => {
   describe('of pages', () => {
     /** Addresses of every page that the router knows. A new page does not compile here until it has one. */
     const PAGES: Record<Exclude<Route['page'], 'missing'>, readonly string[]> = {
-      home: ['/'], level: ['/level/3', '/level/12', '/level/3/'], play: ['/play/1-1', '/play/12-12', '/play/d-2026-12-27', '/play/d-2020-01-01', '/play/d-2099-12-31'],
-      daily: ['/daily', '/daily/2026-12'], lessons: ['/lessons'], lesson: ['/lessons/x-wing'], history: ['/history'], ranking: ['/ranking', '/ranking?x=1'],
+      home: ['/'], level: ['/level/3', '/level/12', '/level/3/'], play: ['/play/1-1', '/play/12-12', '/play/d-2026-12-27-5', '/play/d-2020-01-01-1', '/play/d-2099-12-31-12'],
+      daily: ['/daily', '/daily/2026-12', '/daily/2026-12-27'], months: ['/daily/months', '/daily/months/2026-12'], lessons: ['/lessons'], lesson: ['/lessons/x-wing'], history: ['/history'], ranking: ['/ranking', '/ranking?x=1'],
       record: ['/record'], certificate: ['/certificate'], about: ['/about'], open: ['/open'],
     }
-    const NONE = ['/nonsense', '/level/99', '/level/0', '/level', '/play/13-1', '/play', '/daily/2026-13', '/about/us', '/lessons/x-wing/more', '/assets/']
+    const NONE = ['/nonsense', '/level/99', '/level/0', '/level', '/play/13-1', '/play', '/daily/2026-13', '/daily/2026-02-30', '/play/d-2026-12-27', '/play/d-2026-12-27-13', '/about/us', '/lessons/x-wing/more', '/assets/']
     beforeEach(() => {
       world.env.ASSETS = { fetch: async request => {
         if (new URL(request.url).pathname !== '/') return new Response(null, { status: 404 })

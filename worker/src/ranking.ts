@@ -4,10 +4,11 @@
  * so whoever looks at a ranking reads one row for each player, and never the runs.
  */
 import { beginOf, dayNumber, hasBegun, isOpen } from '../../src/data/days.ts'
+import { dayOf } from '../../src/game/campaign.ts'
 import { replay, slipsOf, unpackRun, type Fault, type Run } from '../../src/game/run.ts'
 import { MODES, parTime, scoreOf, type RunFacts, type Score } from '../../src/game/score.ts'
 import { fromFinish } from '../../src/game/skill.ts'
-import { dayIn, factsOf, openBoards, placesOf, readBoard, type ServerBoard } from './boards.ts'
+import { factsOf, openBoards, placesOf, readBoard, type ServerBoard } from './boards.ts'
 import type { Database, Env, Statement } from './env.ts'
 import { cookieOf, guard, json, readJson, refuse } from './http.ts'
 import {
@@ -24,15 +25,17 @@ export function mondayOf(now: number): number { const today = Math.floor(now / D
 
 // Judging a run
 
-/** So many of a list, spread evenly over it. */
-const thin = <T>(list: T[], most: number): T[] => (list.length <= most ? list : list.filter((_, i) => i * most % list.length < most))
+/** So many of a list, spread evenly over it. The last one always stays: the last digit says how long the run has taken. */
+const thin = <T>(list: T[], most: number): T[] => (list.length <= most ? list : list.filter((_, i) => (i + 1) * most % list.length < most))
 /**
  * The course of a run for everybody's eyes: when a digit was written that stayed, and when a slip was made. Never where, and
  * never which digit, because others may still have the board before them. The slips are those of the score, by the same rule.
+ * They come first, and may take half of the room: a board of 15 x 15 has more digits than there is room for, and with these
+ * alone its players would look flawless beside all others.
  */
 export function traceOf({ log, mode }: Pick<Run, 'log' | 'mode'>, solution: ArrayLike<number>): Trace {
-  const stayed = new Map(log.map(({ cell, at }) => [cell, at])), right = thin([...stayed.values()], TRACE)
-  const wrong = thin(slipsOf(log, solution, mode), TRACE - right.length)
+  const stayed = [...new Map(log.map(({ cell, at }) => [cell, at])).values()].sort((a, b) => a - b)
+  const wrong = thin(slipsOf(log, solution, mode), Math.max(TRACE / 2, TRACE - stayed.length)), right = thin(stayed, TRACE - wrong.length)
   const points = (times: number[], kind: 0 | 1): Trace => times.map(at => [Math.floor(at / 1000), kind])
   return [...points(right, 0), ...points(wrong.map(({ at }) => at), 1)].sort((a, b) => a[0] - b[0])
 }
@@ -241,11 +244,10 @@ export function rankingRoutes({ cookie, now }: { cookie: ReturnType<typeof cooki
     const who = await visitor(DB, request, hash)
     if (!who || (sent.player !== undefined && sent.player !== who.id)) return signedOut()
 
-    const { id: player, time, headers } = who, { stage, elapsed, zone = 0 } = sent, day = dayIn(stage)
+    const { id: player, time, headers } = who, { stage, elapsed, zone = 0 } = sent, day = dayOf(stage)
 
-    // Before its day has begun a board is nobody's to play. After its end the run still counts for the player, but for no ranking. Neither
-    // does one with the old form of the id, rung 0: its score follows the campaign, and would stand above all boards of its day.
-    const open = !day || (day.rung > 0 && isOpen(day.date, time)), stored = open || hasBegun(day.date, time) ? await storedOf(ASSETS, stage) : null
+    // Before its day has begun a board is nobody's to play. After its end the run still counts for the player, but for no ranking.
+    const open = !day || isOpen(day.date, time), stored = open || hasBegun(day.date, time) ? await storedOf(ASSETS, stage) : null
     if (!stored) return notCounted('closed')
     const board = readBoard(stage, stored), judged = judge(sent, board)
     if (typeof judged === 'string') return notCounted(judged)
@@ -256,7 +258,7 @@ export function rankingRoutes({ cookie, now }: { cookie: ReturnType<typeof cooki
     const today = dateIn(zone, time), played = playedAt(time, known.evidence.find(one => one.stage === stage && !one.run && !one.again)?.at)
     /** How well a board of a day fitted him on the day on which he finished it: by the rung that he was offered on that day. */
     function fitOn(date: string): number | undefined {
-      if (!day?.rung) return undefined
+      if (!day) return undefined
       const skill = date === today ? before : skillFrom(evidence.filter(one => one.day <= date))
       return fitOf(skill && asOffered(skill, offerOn(known, date)), day, date)
     }

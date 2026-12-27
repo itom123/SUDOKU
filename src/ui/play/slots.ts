@@ -2,13 +2,14 @@
 import { watch } from 'vue'
 import { isStage } from '../../../worker/src/wire.ts'
 import type { Pen } from '../../game/game.ts'
-import { clearGame, finishGame, loadGame, onReplaced, saveGame, session } from '../app/session.ts'
+import { clearGame, finishGame, fitFor, loadGame, onReplaced, saveGame, session } from '../app/session.ts'
 import type { Slot } from './table.ts'
 
 const stageSlot = (id: string): Slot => ({
   load: () => loadGame(id),
   save: (state, elapsed) => saveGame(id, state, elapsed),
   finish: result => finishGame(id, result),
+  fit: () => fitFor(id),
   clear: () => clearGame(id),
   onReplaced: then => onReplaced(other => { if (other === id) then() }),
 })

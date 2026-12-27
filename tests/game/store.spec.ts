@@ -184,7 +184,7 @@ describe('damaged and strange entries', () => {
   })
   it('keep what is good in them', () => {
     const drawer = new Drawer(), good = { records: [record('1-1')], games: [copy('1-2', 'AAA', 5)], settings: { value: { timer: false }, at: 5 }, notes: 'n' }
-    drawer.map.set(GUEST, JSON.stringify({ ...good, records: [record('13-1'), record('1-1'), record('1-3', { best: -1 }), { ...record('1-4'), clean: 1 }], later: true }))
+    drawer.map.set(GUEST, JSON.stringify({ ...good, records: [record('13-1'), record('d-2026-12-27'), record('1-1'), record('1-3', { best: -1 }), { ...record('1-4'), clean: 1 }], later: true }))
     expect(everything(page(drawer))).toEqual({ player: null, ...good, notes: null })
     drawer.map.set(GUEST, JSON.stringify({ ...good, games: [copy('1-2', 'AAA', 5), { ...copy('1-5', 'AAA', 5), state: null }, copy('1-6', 'with space', 5), copy('1-7', 'A'.repeat(20_000), 5)] }))
     expect(everything(page(drawer))).toEqual({ player: null, ...good, notes: null })
@@ -478,8 +478,8 @@ describe('a file', () => {
     // What stands there is what the next visit reads
     expect(two.open(begun)).toEqual(copy(begun, 'A1', 200))
   })
-  it('brings no board of a day that does not exist, nor a rung that is none', () => {
-    const store = page(new Drawer()), wrong = ['d-2027-02-29-1', 'd-2026-12-27-0', 'd-2026-12-27-13', 'd-2026-12-27-05']
+  it('brings no board of a day that does not exist, nor a rung that is none, nor one of the first hours, whose id had no rung', () => {
+    const store = page(new Drawer()), wrong = ['d-2026-12-27', 'd-2027-02-29-1', 'd-2026-12-27-0', 'd-2026-12-27-13', 'd-2026-12-27-05']
     expect(store.fromFile(JSON.stringify({ game: 'ag-sudoku', records: [...wrong, 'd-2026-12-27-5'].map(stage => record(stage)), games: wrong.map(stage => copy(stage, 'A1', 1)) }))).toBe(true)
     expect([store.records().map(({ stage }) => stage), store.games()]).toEqual([['d-2026-12-27-5'], []])
     for (const stage of wrong) { expect(store.saveGame(copy(stage, 'A1', 1)), stage).toBeNull(); store.finish({ stage, elapsed: 1, clean: true }, 1) }

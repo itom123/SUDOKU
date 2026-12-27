@@ -1,7 +1,6 @@
 /** The maker of the boards, its check, and the boards that ship. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { FIRST_DAY, dailyBoard } from '../../src/data/boards.ts'
 import { decode, encode } from '../../src/engine/codec.ts'
 import { dig, orbit, type Symmetry } from '../../src/engine/dig.ts'
 import { LADDER, RUNG } from '../../src/engine/logic/ladder.ts'
@@ -9,9 +8,9 @@ import type { TechniqueId } from '../../src/engine/logic/types.ts'
 import { rng, type Rng } from '../../src/engine/rng.ts'
 import { SHAPES, type Shape, type ShapeKey } from '../../src/engine/shape.ts'
 import { fill, isUnique, solverFor } from '../../src/engine/solver.ts'
-import { DAY_PLACES, PLACES, PLAN, WEEK, choose, chooseDays, fits, givensOf, kinOf, likeness, sorter, stagesOf, topOf, usesOf, type Candidate } from '../../tools/generate.ts'
+import { PLACES, PLAN, choose, fits, kinOf, likeness, sorter, stagesOf, topOf, type Candidate } from '../../tools/generate.ts'
 import { distance, measure, neighbour, solvesPlain } from '../../tools/generate-worker.ts'
-import { coversOf, faultsOf, hasFigure, judge, levelFaults, nameOf, readPlan, twinsIn, type Campaign, type Daily } from '../../tools/verify-boards.ts'
+import { coversOf, faultsOf, hasFigure, judge, levelFaults, nameOf, readPlan, twinsIn, type Campaign } from '../../tools/verify-boards.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -24,14 +23,11 @@ describe('the plan', () => {
   it('holds the numbers of docs/LEVEL-PLAN.md', () => {
     expect(PLAN.map(own => ({ level: own.level, n: SHAPES[own.shape].n, tiers: stagesOf(own).map(({ tiers }) => tiers), givens: own.givens, effort: own.effort })))
       .toEqual(plan.levels.map(({ level, n, tiers, givens, effort }) => ({ level, n, tiers, givens, effort })))
-    expect(WEEK.map(({ tier }) => tier)).toEqual(plan.days)
-    expect(WEEK[0]!.givens).toEqual(plan.monday)
   })
-  it('climbs in even steps from stage to stage, and from day to day', () => {
+  it('climbs in even steps from stage to stage', () => {
     const aims = stagesOf(PLAN[7]!).map(({ target }) => target), steps = aims.slice(1).map((aim, i) => aim / aims[i]!)
     expect([aims[0], aims[11]]).toEqual([135, 700])
     for (const step of steps) expect(step).toBeCloseTo((700 / 135) ** (1 / 11), 6)
-    for (let day = 1; day < 7; day++) expect(WEEK[day]!.effort[0]).toBeGreaterThan(WEEK[day - 1]!.effort[1])
   })
   it('lets the givens of level 1 fall, and asks of no board less than an easy single for each empty cell', () => {
     const stages = stagesOf(PLAN[0]!)
@@ -144,13 +140,6 @@ describe('the choice', () => {
     expect(() => choose(four, paper(900, rng('paper')).filter(({ effort }) => effort < 118), rng('choose'), 5)).toThrow('There is no board yet for 4-12')
     expect(() => choose(four, paper(900, rng('paper'), ['skyscraper']), rng('choose'), 5)).toThrow('no choice keeps every rule')
   })
-  it('gives each weekday 53 boards with the figures in turn and the rungs in equal parts', () => {
-    const boards = chooseDays(3, paper(4000, rng('days')), rng('thursday'))
-    expect(new Set(boards.map(({ kin }) => kin)).size).toBe(53)
-    expect(boards.every(board => fits(DAY_PLACES[3]!, board))).toBe(true)
-    expect(boards.slice(0, 6).map(({ symmetry }) => symmetry).sort()).toEqual(['left-right', 'quarter', 'turn', 'turn', 'turn', 'up-down'])
-    for (const id of NEW_AT_FOUR) expect(Math.abs(boards.filter(board => topOf(board) === id).length - 53 / 3)).toBeLessThan(3)
-  })
   it('takes for a place no more than thirty boards of a kind, and none with a solution that it has', () => {
     const stage = place('4-6'), wants = sorter([stage]), [board] = paper(900, rng('paper')).filter(one => fits(stage, one))
     expect(upTo(40).filter(i => wants({ ...board!, kin: `${i}` }))).toHaveLength(30)
@@ -160,7 +149,7 @@ describe('the choice', () => {
   })
 })
 
-const campaign = JSON.parse(read('src/data/boards/campaign.json')) as Campaign, daily = JSON.parse(read('src/data/boards/daily.json')) as Daily
+const campaign = JSON.parse(read('src/data/boards/campaign.json')) as Campaign
 const stage = (id: string) => campaign.levels.flatMap(({ stages }) => stages).find(board => board.id === id)!
 
 describe('the check', () => {
@@ -216,9 +205,27 @@ describe('the check', () => {
   })
 })
 
+describe('the whole file', () => {
+  /** Of two levels, because the others take their time. */
+  const levels = campaign.levels.slice(0, 2), faults = (change: (file: Campaign) => void) => { const file = structuredClone({ ...campaign, levels }); change(file); return faultsOf(file, { levels: plan.levels.slice(0, 2) }).join('; ') }
+  it('has to be the campaign of the plan, with the hardest board at its end', () => {
+    expect(faults(() => {})).toBe('')
+    expect(faults(file => { file.made = 'today' })).toBe('the file begins with {"version":1,"made":"today"}')
+    expect(faults(file => { file.version = 1.5 })).toContain('the file begins with {"version":1.5')
+    expect(faults(file => { file.levels.reverse() })).toBe('the campaign is not 1-1 to 12-12 on the boards of the plan')
+    // What is wrong with a board by itself, within its level, and beside all others.
+    const harder = faults(file => { file.levels[0]!.stages[11]!.effort = 105 })
+    for (const fault of ['1-12: is said to be', '1-12: effort 105 is more than 4 percent from 85.0', '2-12: is not the hardest of all']) expect(harder).toContain(fault)
+  })
+  it('has no board twice, in two levels either', () => {
+    const { shape, grid } = decode(stage('1-6').givens)!
+    expect(faults(file => { file.levels[1]!.stages[5]!.givens = encode(turned(shape, grid, 3, rng('file'))) })).toContain('2-6: has the solution of 1-6')
+  })
+})
+
 describe('the boards that ship', () => {
   it('keep every rule of the plan', () => {
-    expect(faultsOf(campaign, daily, plan)).toEqual([])
+    expect(faultsOf(campaign, plan)).toEqual([])
   })
   it('ask for every technique of the ladder as the hardest one of some stage', () => {
     const tops = new Set(campaign.levels.flatMap(({ stages }) => stages.map(topOf)))
@@ -226,13 +233,5 @@ describe('the boards that ship', () => {
   })
   it('can all be solved without a rung that counts on one solution', () => {
     for (const board of campaign.levels.flatMap(({ stages }) => stages.slice(-1))) { const { shape, grid } = decode(board.givens)!; expect(solvesPlain(shape, grid)).toBe(true) }
-  })
-  it('bring each weekday its strength', async () => {
-    for (let day = 0; day < 7 * 60; day++) {
-      const date = new Date(Date.parse(`${FIRST_DAY}T00:00:00Z`) + day * 86_400_000), board = (await dailyBoard(date.toISOString().slice(0, 10)))!
-      expect(board.tier).toBe(plan.days[(date.getUTCDay() + 6) % 7])
-      expect(givensOf(board)).toBeLessThanOrEqual(32)
-      expect(usesOf(board)).toBeGreaterThan(0)
-    }
   })
 })

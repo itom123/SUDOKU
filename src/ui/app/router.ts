@@ -1,19 +1,21 @@
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { parse, type Route } from './pages.ts'
 
 export { parse, type Route }
 
 /** How far a page lies from the marks on top. Those that have a mark stand side by side, in the order of the marks. */
-const DEPTH: Readonly<Record<Route['page'], number>> = { daily: 0, lessons: 0, home: 0, ranking: 0, record: 1, level: 1, lesson: 1, open: 1, about: 1, missing: 1, history: 2, certificate: 2, play: 3 }
+const DEPTH: Readonly<Record<Route['page'], number>> = { daily: 0, months: 0, lessons: 0, home: 0, ranking: 0, record: 1, level: 1, lesson: 1, open: 1, about: 1, missing: 1, history: 2, certificate: 2, play: 3 }
 const MARKS: readonly Route['page'][] = ['daily', 'lessons', 'home', 'ranking']
+/** The days and the months of the archive are one instrument, under one mark. */
+const isArchive = ({ page }: Route): boolean => page === 'daily' || page === 'months'
 /**
  * Whether a page lies deeper than the one before or on the way back. Side by side the place decides: the mark, the number of the level,
- * where 1 follows 12. Null: the same page goes on with something else, a board after a board, a month after a month.
+ * where 1 follows 12. Null: the same page goes on with something else, a board after a board, a month after a month, the months after the days.
  */
 export function wayOf(from: Route, to: Route): 'deeper' | 'back' | null {
-  if (from.page === to.page && (to.page === 'play' || to.page === 'daily')) return null
+  if ((from.page === 'play' && to.page === 'play') || (isArchive(from) && isArchive(to))) return null
   if (from.page === 'level' && to.page === 'level') return (to.level - from.level + 12) % 12 <= 6 ? 'deeper' : 'back'
-  const down = DEPTH[to.page] - DEPTH[from.page] || MARKS.indexOf(to.page) - MARKS.indexOf(from.page)
+  const markOf = (route: Route): number => MARKS.indexOf(isArchive(route) ? 'daily' : route.page), down = DEPTH[to.page] - DEPTH[from.page] || markOf(to) - markOf(from)
   return down < 0 ? 'back' : 'deeper'
 }
 
@@ -47,8 +49,11 @@ function keep(): void {
   if (state()) history.replaceState({ ...state(), y: Math.round(scrollY) }, '')
 }
 
+/** Goes up when a link leads to the very address at which the player is. What stands there may have moved on since: a page that listens goes back to what its address says. */
+export const recalled = ref(0)
+
 export function go(path: string, { replace = false, pressed = null as Element | null } = {}): void {
-  if (path === location.pathname + location.hash) return
+  if (path === location.pathname + location.hash) { recalled.value++; return }
   keep()
   if (!replace) at++
   history[replace ? 'replaceState' : 'pushState']({ at, y: 0 }, '', path)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rng, type Rng } from '../../src/engine/rng.ts'
-import { dailyId, dayId, stageId } from '../../src/game/campaign.ts'
+import { dayId, stageId } from '../../src/game/campaign.ts'
 import {
   addFinish, dateHere, dayAfter, daysInTime, daysPlayed, levelTotals, mergeRecord, mergeRecords, sameRecord, streakOf, totalsOf, type Records, type StageRecord,
 } from '../../src/game/records.ts'
@@ -74,7 +74,7 @@ describe('a finished board', () => {
     expect(addFinish(five, { stage: '1-9', elapsed: 1, clean: true }, 1).opened).toEqual([2])
     expect(addFinish(five, { stage: '8-1', elapsed: 1, clean: true }, 1).opened).toEqual([8])
     expect(addFinish(five, { stage: '1-5', elapsed: 1, clean: true }, 1).opened).toEqual([])
-    expect(addFinish(five, { stage: 'd-2026-12-27', elapsed: 1, clean: true }, 1).opened).toEqual([])
+    expect(addFinish(five, { stage: 'd-2026-12-27-5', elapsed: 1, clean: true }, 1).opened).toEqual([])
   })
 })
 
@@ -82,7 +82,7 @@ describe('figures', () => {
   const noon = new Date(2026, 11, 27, 12).getTime()
   const records = mapOf(
     record('1-1', { best: 60_000, clean: true, first: noon }), record('1-2', { best: 120_001, first: noon + HOUR }), record('4-1', { best: 30_000, clean: true, first: noon + DAY }),
-    record('d-2026-12-28', { best: 10_000, first: noon + DAY }),
+    record('d-2026-12-28-5', { best: 10_000, first: noon + DAY }),
   )
   it('count the campaign, the daily boards, the time and the days', () => {
     expect(totalsOf(records, [{ elapsed: 5_000 }, { elapsed: 1 }])).toEqual({ done: 3, clean: 2, daily: 1, time: 225_002, days: 2 })
@@ -117,7 +117,7 @@ describe('days', () => {
 
 describe('the streak', () => {
   /** Daily boards, each finished at noon UTC of its day unless `late` says otherwise. */
-  const played = (days: string[], late = 0): Records => mapOf(...days.map(day => record(dailyId(day), { first: Date.parse(`${day}T12:00:00Z`) + late })))
+  const played = (days: string[], late = 0): Records => mapOf(...days.map(day => record(dayId(day, 5), { first: Date.parse(`${day}T12:00:00Z`) + late })))
   const today = '2027-01-02'
   it('counts back from today', () => {
     expect(streakOf(played(['2026-12-31', '2027-01-01', '2027-01-02']), today)).toEqual({ now: 3, longest: 3, today: true })
@@ -142,7 +142,7 @@ describe('the streak', () => {
   it('survives a journey: a day counts while it is that day anywhere on Earth', () => {
     const day = '2027-01-01', start = Date.parse(`${day}T00:00:00Z`)
     for (const [first, counts] of [[start - 14 * HOUR, true], [start + 36 * HOUR - 1, true], [start + 36 * HOUR, false]] as const)
-      expect(daysInTime(mapOf(record(dailyId(day), { first }))).has(day)).toBe(counts)
+      expect(daysInTime(mapOf(record(dayId(day, 5), { first }))).has(day)).toBe(counts)
     // Tomorrow's board was finished in Seoul, then the plane landed in London, where it is still today
     expect(streakOf(played(['2027-01-01', '2027-01-02', '2027-01-03']), today)).toEqual({ now: 2, longest: 3, today: true })
   })

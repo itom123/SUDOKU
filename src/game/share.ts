@@ -2,7 +2,7 @@
 import { digitOf, encode } from '../engine/codec.ts'
 import { SHAPES, conflictsOf, type Shape, type ShapeKey } from '../engine/shape.ts'
 import { solverFor } from '../engine/solver.ts'
-import { dateOf, dayOf, placeOf } from './campaign.ts'
+import { dayOf, placeOf } from './campaign.ts'
 import { timeText } from './clock.ts'
 import { isFinished, type Board, type Game } from './game.ts'
 
@@ -44,6 +44,8 @@ export function boardFrom(text: string, stage = OWN, maxNodes = 200_000): Board 
 
 /** A link that opens this board. It stands behind the #, so no server hears of it. */
 export const linkTo = (origin: string, givens: ArrayLike<number>): string => `${origin.replace(/\/+$/, '')}/open#${toText(givens)}`
+/** The address under which others find a board. That of a day is open to everybody and counts for him; any other opens with its givens. */
+export const addressOf = (origin: string, stage: string, givens: ArrayLike<number>): string => (dayOf(stage) ? `${origin.replace(/\/+$/, '')}/play/${stage}` : linkTo(origin, givens))
 /** The text of the board in a link, or in the hash alone; null when there is none. */
 export function textIn(link: string): string | null {
   const [, hash = ''] = link.split('#')
@@ -57,21 +59,21 @@ export interface ResultWords {
   comma: string
   stage(level: number, stage: number): string
   /** With the rung, because not everybody has the same board on a day. */
-  daily(date: string, rung?: number): string
+  daily(date: string, rung: number): string
   /** Neither a hint nor a mistake. */
   clean: string
   hints(count: number): string
   mistakes(count: number): string
 }
 export const ENGLISH: ResultWords = {
-  game: 'AG_> Sudoku', comma: ', ', stage: (level, stage) => `level ${level}, stage ${stage}`, daily: (date, rung) => `daily board ${date}${rung ? `, level ${rung}` : ''}`,
+  game: 'AG_> Sudoku', comma: ', ', stage: (level, stage) => `level ${level}, stage ${stage}`, daily: (date, rung) => `daily board ${date}, level ${rung}`,
   clean: 'no hints, no mistakes', hints: count => `${count} ${count === 1 ? 'hint' : 'hints'}`, mistakes: count => `${count} ${count === 1 ? 'mistake' : 'mistakes'}`,
 }
 /** Three short lines: which board, how it went, and the link, if the player wants it. Help is always named. Null before the board is finished. */
 export function resultText(game: Game, link: string, words: ResultWords = ENGLISH): string | null {
   if (!isFinished(game)) return null
-  const { stage, shape: { n }, hints, mistakes, elapsed } = game, place = placeOf(stage), date = dateOf(stage)
-  const name = place ? words.stage(place.level, place.stage) : date ? words.daily(date, dayOf(stage)?.rung) : ''
+  const { stage, shape: { n }, hints, mistakes, elapsed } = game, place = placeOf(stage), day = dayOf(stage)
+  const name = place ? words.stage(place.level, place.stage) : day ? words.daily(day.date, day.rung) : ''
   const line = (...parts: (string | number)[]) => parts.filter(Boolean).join(words.comma)
   const help = line(hints && words.hints(hints), mistakes && words.mistakes(mistakes))
   return [line(words.game, name), line(`${n} x ${n}`, timeText(elapsed), help || words.clean), link].filter(Boolean).join('\n')

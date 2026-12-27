@@ -13,12 +13,10 @@ describe('stage ids', () => {
     for (const day of ['2026-12-27', '2028-02-29', '2027-01-01', '2099-12-31']) {
       const ids = Array.from({ length: 16 }, (_, rung) => `d-${day}-${rung}`)
       expect(ids.filter(isStage)).toEqual(ids.slice(1, 13))
-      for (const id of [`d-${day}-01`, `d-${day}-`, `d-${day}-1-1`, `d-${day}-1 `, `d-${day}--1`, `D-${day}-1`, `${day}-1`]) expect(isStage(id), id).toBe(false)
+      for (const id of [`d-${day}`, `d-${day}-01`, `d-${day}-`, `d-${day}-1-1`, `d-${day}-1 `, `d-${day}--1`, `D-${day}-1`, `${day}-1`]) expect(isStage(id), id).toBe(false)
     }
     for (const day of ['2027-02-29', '2027-13-01', '2027-00-10', '2027-04-31', '2027-1-1', '1999-01-01', '3000-01-01', '20270101', '2027-01-01T00']) expect(isStage(`d-${day}-1`), day).toBe(false)
   })
-  // To remove with the bank of old daily boards.
-  it('may still have the old form without a rung', () => { expect(['d-2026-12-27', 'd-2027-02-29', 'd-2027-01-01T00'].map(isStage)).toEqual([true, false, false]) })
   it('are nothing else', () => {
     for (const id of ['', '1', '1-', '-1', '01-1', '1-01', '1-1 ', ' 1-1', '1-1\n', '1-1-1', '１-１', '1–1', '13-1', '1-13', "1-1' OR '1'='1", '__proto__', null, undefined, 11, ['1-1'], { toString: () => '1-1' }])
       expect(isStage(id), String(id)).toBe(false)
@@ -78,6 +76,12 @@ describe('a sync request', () => {
     const real = Array.from({ length: 12 * (14 + 31) }, (_, index) => `d-${dateAt(Math.floor(index / 12))}-${index % 12 + 1}`)
     expect(kept.records).toEqual(real)
     expect(kept.games).toEqual(real)
+  })
+  it('loses the boards of the first hours, whose ids had no rung, and nothing else', () => {
+    const and = <T extends object>(list: readonly T[], one: T, ...stages: string[]) => [...stages.map(stage => ({ ...one, stage })), ...list]
+    expect(with_({ records: and(good.records, record, 'd-2026-12-27', 'd-2028-02-29', 'd-2026-12-27'), games: and(good.games, game, 'd-2026-12-27') })).toEqual(good)
+    for (const stage of ['7', 'd-2027-02-29', 'd-2026-12-27T00', 'd-2026-12-27 ', 'd-', 'D-2026-12-27', '2026-12-27', 'd-2026-12-27-0', 'd-2026-12-27-1-1'])
+      expect([with_({ records: and(good.records, record, stage) }), with_({ games: and(good.games, game, stage) })], stage).toEqual([null, null])
   })
   it('knows the clocks of all countries, and no others', () => {
     for (const zone of [-720, -570, 0, 330, 345, 840]) expect(isZone(zone)).toBe(true)

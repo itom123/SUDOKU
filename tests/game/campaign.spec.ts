@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SHAPES } from '../../src/engine/shape.ts'
 import { rng } from '../../src/engine/rng.ts'
 import {
-  CHOICE, ENOUGH, LEVEL_COUNT, STAGE_COUNT, countStates, dailyId, dateOf, dayId, dayOf, finishedIn, isLevelOpen, nextStage, openLevels, openStages, placeOf, playNext, shapeOfLevel, stageId, stageStates,
+  CHOICE, ENOUGH, LEVEL_COUNT, STAGE_COUNT, countStates, dateOf, dayId, dayOf, finishedIn, isLevelOpen, nextStage, openLevels, openStages, placeOf, playNext, shapeOfLevel, stageId, stageStates,
 } from '../../src/game/campaign.ts'
 import { addFinish, type Records } from '../../src/game/records.ts'
 
@@ -26,13 +26,7 @@ describe('ids', () => {
     }
     expect(dayId('2026-12-27', 12)).toBe('d-2026-12-27-12')
     const wrong = ['d-2026-12-27', 'd-2026-12-27-0', 'd-2026-12-27-13', 'd-2026-12-27-05', 'd-2026-12-27-5 ', 'd-2026-12-27-5-1', 'd-2027-02-29-1', 'd-2026-13-01-1', 'd-2026-1-1-1', 'd-1999-12-27-1', 'x-2026-12-27-5', '1-1', '', 'own']
-    for (const id of wrong) expect(dayOf(id), id).toBeNull()
-    for (const id of wrong.slice(1)) expect(dateOf(id), id).toBeNull()
-  })
-  it('of a day have an old form without a rung, as long as the pages use it', () => {
-    expect(dateOf(dailyId('2026-12-27'))).toBe('2026-12-27')
-    expect(dateOf('d-2028-02-29')).toBe('2028-02-29')
-    for (const id of ['d-2027-02-29', 'd-2026-13-01', 'd-2026-1-1', '2026-12-27', '1-1', 'd-', 'd-2026-12-27T00']) expect(dateOf(id)).toBeNull()
+    for (const id of wrong) expect([dayOf(id), dateOf(id)], id).toEqual([null, null])
   })
   it('belong to boards that grow', () => {
     expect(levels.map(level => SHAPES[shapeOfLevel(level)].n)).toEqual([9, 9, 9, 9, 9, 9, 9, 9, 9, 10, 12, 15])
@@ -152,7 +146,7 @@ describe('the next stage', () => {
     expect(nextStage(done(...stagesOf(1, 12)), '1-12')).toBe('2-1')
     expect(nextStage(done('9-1'), '9-1')).toBe('9-2')
     expect(nextStage(done(...stagesOf(12, 12)), '12-12')).toBe('1-1')
-    expect(nextStage(done(), 'd-2026-12-27')).toBe('1-1')
+    expect(nextStage(done(), 'd-2026-12-27-5')).toBe('1-1')
   })
   it('leads through all 144 from the first to the last', () => {
     const now = done(), way: string[] = []
@@ -173,7 +167,7 @@ describe('the next stage', () => {
     const game = (stage: string, moved: number): [string, { stage: string; at: number }] => [stage, { stage, at: moved }]
     expect(playNext(new Map(), new Map())).toBe('1-1')
     expect(playNext(recordsOf(['1-1', '7-1']), new Map())).toBe('7-2')
-    expect(playNext(recordsOf(['1-1', '7-1']), new Map([game('1-3', 5), game('2-1', 9), game('d-2026-12-27', 20)]))).toBe('2-1')
+    expect(playNext(recordsOf(['1-1', '7-1']), new Map([game('1-3', 5), game('2-1', 9), game('d-2026-12-27-5', 20)]))).toBe('2-1')
     expect(playNext(recordsOf(ALL), new Map())).toBeNull()
     expect(playNext(recordsOf(ALL), new Map([game('4-4', 1)]))).toBe('4-4')
   })

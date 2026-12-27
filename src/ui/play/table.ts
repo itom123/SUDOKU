@@ -12,21 +12,23 @@ import {
 import { EMPTY_HAND, alike, arm, choose, letGo, obey, pressSign, releasePen, stroke, takePen, type Command, type Hand, type Play } from '../../game/input.ts'
 import { follow, joinRun, newRun, packRun, replay, splitRun, stepDown, unpackRun, withHint, type Fault, type Run } from '../../game/run.ts'
 import { pack, unpack } from '../../game/save.ts'
-import { MODES, scoreOf, type Mode, type RunFacts, type Score } from '../../game/score.ts'
+import { MODES, parTime, scoreOf, type Mode, type RunFacts, type Score } from '../../game/score.ts'
 import { policyFor, type Finished, type Settings } from '../app/session.ts'
 import type { BoardMarks, BoardView } from '../board/contract.ts'
 import type { Brain, Lead } from './brain.ts'
 import { newsOf, type News } from './news.ts'
 
-/** A board as it is put on the table. `effort` is 0 while nobody knows how hard it is. */
-export interface Sheet { stage: string; shape: Shape; givens: Uint8Array; effort: number }
+/** A board as it is put on the table. `effort` is 0 while nobody knows how hard it is, and without `tier` its par is that of the formula. */
+export interface Sheet { stage: string; shape: Shape; givens: Uint8Array; effort: number; tier?: number }
 /** Where a board is kept between two visits. */
 export interface Slot {
   load(): { state: string; elapsed: number } | null
   /** What stands there afterwards: this state, a newer one from another tab, or null when the board was finished or cleared there. */
   save(state: string, elapsed: number): { state: string; elapsed: number } | null
   /** Null where no record is kept. */
-  finish(result: { elapsed: number; clean: boolean }): Finished | null
+  finish(result: { elapsed: number; clean: boolean; hints: number }): Finished | null
+  /** For a board of a day how well it fits the player. It is asked after `finish`. */
+  fit?(): number | undefined
   clear(): void
   /** Calls back when another copy has taken the place of this one. Returns the way to stop. */
   onReplaced(then: () => void): () => void
@@ -160,6 +162,8 @@ export function openTable(sheet: Sheet, world: World) {
 
   const mode = computed(() => run.value.mode), policy = computed(() => policyFor(run.value.mode, settings().instant && known.value))
   const tells = computed(() => policy.value !== 'off')
+  /** The time of a practised player, 0 as long as nobody knows how hard the board is. */
+  const par = computed(() => (effort.value ? parTime(effort.value, { size: shape.n, ...(sheet.tier && { tier: sheet.tier }) }) : 0))
   /** Before anything was done, every mode is open. */
   const free = computed(() => !isStarted(game.value) && !run.value.log.length)
   const opens = (to: Mode): boolean => free.value || MODES.indexOf(to) >= MODES.indexOf(run.value.mode)
@@ -202,9 +206,9 @@ export function openTable(sheet: Sheet, world: World) {
     const { game } = play.value, { solution: _, ...rest } = board, clean = isClean({ ...game, solution: game.digits })
     clearTimeout(waiting)
     waiting = undefined
-    const finished = world.slot.finish({ elapsed: game.elapsed, clean })
-    const replayed = !effort.value ? null : whole ? replay({ ...rest, solution: game.digits, effort: effort.value }, run.value, game.elapsed, finished ? !finished.firstTime : false) : 'part'
-    const facts = typeof replayed === 'string' ? null : replayed
+    const finished = world.slot.finish({ elapsed: game.elapsed, clean, hints: game.hints }), fit = world.slot.fit?.()
+    const replayed = !effort.value ? null : whole ? replay({ ...rest, solution: game.digits, effort: effort.value, ...(sheet.tier && { tier: sheet.tier }) }, run.value, game.elapsed, finished ? !finished.firstTime : false) : 'part'
+    const facts = typeof replayed === 'string' || !replayed ? null : { ...replayed, ...(fit !== undefined && { fit }) }
     result.value = {
       game, run: run.value, finished, facts, score: facts && scoreOf(facts), fault: typeof replayed === 'string' ? replayed : null,
       last: cell ?? run.value.log.at(-1)?.cell ?? givens.lastIndexOf(0),
@@ -456,7 +460,7 @@ export function openTable(sheet: Sheet, world: World) {
   if (getCurrentScope()) onScopeDispose(close)
 
   return {
-    sheet, shape, effort, known, ready,
+    sheet, shape, effort, par, known, ready,
     play, game, hand, run, mode, elapsed, still, paused, panel, hint, step, leadsOn, thinking, failed, result, steps,
     view, clashes, wrong, standing, missing, pen, held, marks, active, tells, free,
     opens, setMode, stepTo, sign, erase, touch, like, lock, command, out, dismiss, pause, resume, hold, keep, restore,

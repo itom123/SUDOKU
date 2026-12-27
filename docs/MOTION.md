@@ -44,7 +44,7 @@ Nothing fades in, bounces, floats or grows because it can. The interface is an i
 **Level wall.** Boards flip in, in reading order, 240 ms in all; done ones flood with ink from below. Pressing a closed one: its dots contract once and the line that says how to open it slides in.
 **Daily.** A new month: the marks of the old one sink into the ring, those of the new one rise, in the direction of time.
 **Lessons.** Links draw themselves along their way, notes that fall are struck by a line that is drawn, the step marks fill like a scale; the sentence changes with the glitch.
-**Ranking.** Tapes tick in from left to right, 400 ms, each row 20 ms after the one above; bars rise from their line. Changing the span: every bar moves from its old height to its new one, rows that change places travel there (150 to 240 ms). The own rank changes with glitch and flood. Who plays now: the zone square is still; it does not blink.
+**Ranking.** Tapes tick in from left to right, 400 ms, each row 20 ms after the one above; bars rise from their line. Changing the view: every bar moves from its old height to its new one, rows that change places travel there (150 to 240 ms). The runs of two days are two pictures, so the second one rises from its line, while the rows travel. The own rank changes with glitch and flood. Who plays now: the zone square is still; it does not blink.
 **A player's card** opens out of the row: the row's tape bends into the ring (or, where that is too dear, the ring ticks in from the needle). Compare: the second ring slides out from under the first.
 **Record.** Signs of the great board flip in along the level just finished. **History:** each year floods once when it comes into view; plates tick in. **Certificate:** none.
 **Finished screen** is part of the game and stays; its numbers may count up as they do.
@@ -62,7 +62,7 @@ From https://atlassian.design/foundations/motion and https://ant.design/docs/spe
 - **One leads.** In any moment one movement leads and at most one other follows. On arrival: the ring leads, the figure follows, everything else already stands. Never three things at once.
 - **Leaving is quicker** than entering, without stagger, as one piece.
 - **Take it away as a test.** If a movement can go without the player losing a hint of what happened, where he is or what he can do, it goes. The arrow of a menu moves only as far as it must.
-- **Nothing sweeps or flickers over large areas.** While the ring turns fast, the figure and the hub do not change with every mark: they hold still above 6 marks a second and settle when it slows down (review of 27 December: more than three flashes a second on the desktop). The large number may run, without noise.
+- **Nothing sweeps or flickers over large areas.** While the ring turns fast, the figure and the hub do not change with every mark: they hold still above 6 marks a second and settle when it slows down (review of 27 December: more than three flashes a second on the desktop). The figure keeps the same pace when the arrows of the level change it. The large number may run, without noise.
 - **Everything works without it.** Every end state is reached and readable with reduced motion.
 
 ## How to use it

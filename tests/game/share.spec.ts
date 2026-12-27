@@ -6,7 +6,7 @@ import { fill } from '../../src/engine/solver.ts'
 import { countHint, isFinished, newGame, tell, undo, withTime, write, type Board, type Game } from '../../src/game/game.ts'
 import type { Locale } from '../../src/i18n/area.ts'
 import { play } from '../../src/i18n/words/play.ts'
-import { ENGLISH, OWN, boardFrom, fromText, linkTo, resultText, textIn, toText } from '../../src/game/share.ts'
+import { ENGLISH, OWN, addressOf, boardFrom, fromText, linkTo, resultText, textIn, toText } from '../../src/game/share.ts'
 
 const ORIGIN = 'https://sudoku.a-v-a-n-t-g-a-r-d-e.com'
 const KNOWN = '53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79'
@@ -61,6 +61,11 @@ describe('a board as text', () => {
     expect(boardFrom(`12345678.........9${'.'.repeat(63)}`)).toEqual({ problem: 'none' })
     expect(boardFrom(KNOWN, OWN, 0)).toEqual({ problem: 'hard' })
   })
+  it('of a day has an address of its own, where it counts for whoever opens it; any other opens with its givens', () => {
+    const { givens } = good(KNOWN)
+    expect(addressOf(`${ORIGIN}/`, 'd-2026-12-27-5', givens)).toBe(`${ORIGIN}/play/d-2026-12-27-5`)
+    for (const stage of ['3-4', OWN]) expect(addressOf(ORIGIN, stage, givens)).toBe(linkTo(ORIGIN, givens))
+  })
   it('is not in every link', () => {
     expect(['#', '', '#%E0%A4%A', `${ORIGIN}/open#`, `${ORIGIN}/open`].map(textIn)).toEqual([null, null, null, null, null])
   })
@@ -70,7 +75,6 @@ describe('the words about a result', () => {
   const link = linkTo(ORIGIN, good(KNOWN).givens), played = (stage: string, before = (game: Game) => game) => withTime(solve(before(newGame(good(KNOWN, stage)))), 754_321)
   it('are three short lines', () => {
     expect(resultText(played('3-4'), link)).toBe(`AG_> Sudoku, level 3, stage 4\n9 x 9, 12:34, no hints, no mistakes\n${link}`)
-    expect(resultText(played('d-2026-12-27'), link)!.split('\n')[0]).toBe('AG_> Sudoku, daily board 2026-12-27')
     // Twelve boards for each day: without the rung nobody knows which one it was
     expect(resultText(played('d-2026-12-27-5'), link)!.split('\n')[0]).toBe('AG_> Sudoku, daily board 2026-12-27, level 5')
     expect(resultText(played(OWN), link)!.split('\n')[0]).toBe('AG_> Sudoku')

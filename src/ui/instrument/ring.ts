@@ -65,5 +65,10 @@ export function drawMarks(all: readonly Placed[], { out, ink, was }: Growth = {}
 export const groupsOf = (marks: readonly RingMark[], step: number): RingDrawing['groups'] => marks.flatMap(({ group }, i) =>
   (group === marks[i - 1]?.group ? [] : [{ group, at: (i + (marks.filter(mark => mark.group === group).length - 1) / 2) * step }]))
 export const drawRing = (marks: readonly RingMark[], step: number): RingDrawing => ({ ...drawMarks(placed(marks, step)), groups: groupsOf(marks, step) })
+/** Over an end the ring follows the finger by so much of its way. */
+const SLACK = 0.4
+const past = (angle: number, end: number, share: number): number => (angle < 0 ? angle * share : angle > end ? end + (angle - end) * share : angle)
+/** Where a ring with ends, 0 and `end`, stands when a finger pulls it on from `turn`. The whole pull counts and not its steps, so a slow one leads as far as a quick one. */
+export const pullOn = (turn: number, by: number, end: number): number => past(past(turn, end, 1 / SLACK) + by, end, SLACK)
 /** The same direction, written so that the ring takes the short way. */
 export const shortWay = (from: number, to: number): number => from + ((((to - from) % 360) + 540) % 360) - 180
