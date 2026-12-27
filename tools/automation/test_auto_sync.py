@@ -289,6 +289,9 @@ class GitHub:
             assert "viewerDefaultCommitEmail viewerPossibleCommitEmails" in words[words.index("-f") + 1] and "endswith(" in jq
             return json.dumps(self.address.endswith("@users.noreply.github.com"))
         path = path.removeprefix("repos/%s/" % base.REPO_SLUG)
+        found = re.fullmatch(r"git/trees/(\w+)\?recursive=1", path)
+        if found:
+            return run_git(self.origin, "ls-tree", "-r", "--name-only", found[1])
         found = re.fullmatch(r"commits/(\w+)/check-runs\?check_name=([\w-]+)&per_page=50", path)
         if found:
             state = self.checks.get(found.groups())

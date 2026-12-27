@@ -42,6 +42,7 @@ LEFT_ALONE = {"question", "wontfix", "invalid", "duplicate"}
 QUEUE_AFTER_SECONDS = 120
 SETTLE_SECONDS = 120
 NOTE_SECONDS = 24 * 3600
+STOCK_SECONDS = 6 * 3600
 
 MODEL = os.environ.get("SUDOKU_AGENT_MODEL") or "opus"
 BUDGET_USD = "5"
@@ -1160,7 +1161,21 @@ def advance(state: Row) -> str:
     if waiting:
         return "Nothing to do: PR #%d waits for CI" % waiting
     row = next(filter(eligible, mine), None)
-    return issue_step(state, row) if row else "Nothing to do: no issue waits"
+    return issue_step(state, row) if row else cover_missed_nights(state) or "Nothing to do: no issue waits"
+
+
+def cover_missed_nights(state: Row) -> str | None:
+    """The boards of the coming days are made by a nightly event of Claude. When that has not run for some days, because the PC was off or
+    the event was switched off, they are made here, so that the stock never runs out while nobody looks."""
+    if time.time() - state.get("stockSeen", 0) < STOCK_SECONDS:
+        return None
+    state["stockSeen"] = time.time()
+    write_state(state)
+    tool = Path(__file__).resolve().parent / "daily_event.py"
+    python = Path(sys.executable).with_name("python.exe") if sys.platform == "win32" else sys.executable  # The task runs pythonw.
+    proc = base.run([str(python), "-I", "-B", str(tool), "--live", str(base.ROOT), "--home", str(base.HOME), "--work", str(base.WORK), "cover"], timeout=3000, ok=(0, 1))
+    line = (proc.stdout.decode("utf-8", "replace").strip().splitlines() or ["no answer"])[-1]
+    return None if line.startswith("Nothing to cover") else "The boards of the coming days: " + line
 
 
 # ----- Notes about what is live
