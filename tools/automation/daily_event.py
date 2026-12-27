@@ -4,6 +4,8 @@
 begin     a fresh clone of main, the missing days, the calibration, the proof of every file, and a picture of each new day
 replace   another board for one rung of a coming day, for the case that its figure is no good
 finish    proves everything once more and opens the pull request, which merges by itself when CI is green
+cover     begin and finish in one, without a look at the pictures, but only when the stock runs low because nights were missed.
+          The fixing agent asks for it (issues.py)
 
 What happens in between, looking at the pictures, is the part of whoever runs the event (docs/DAILY.md, "The daily event").
 """
@@ -14,7 +16,7 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -22,6 +24,7 @@ import auto_sync as base
 import issues
 
 AHEAD = 14
+LOW = 10
 ENSURE_SECONDS = 25 * 60
 ONE_CALL_SECONDS = 180
 MORE_TO_DO = 2
@@ -122,6 +125,23 @@ def finish(note: str = "") -> str:
     return "Pull request #%d is open and merges when CI is green: https://github.com/%s/pull/%d" % (number, issues.REPO, number)
 
 
+def days_ahead() -> int:
+    """How many days after today main has boards for."""
+    names = issues.gh("api", "repos/%s/git/trees/%s?recursive=1" % (issues.REPO, base.MAIN_BRANCH), "--jq", ".tree[].path").splitlines()
+    last = days_in(names)[-1:]
+    return (date.fromisoformat(last[0]) - datetime.now(timezone.utc).date()).days if last else -1
+
+
+def cover() -> str:
+    ahead = days_ahead()
+    if ahead >= LOW:
+        return "Nothing to cover: boards for %d days ahead" % ahead
+    said = begin()
+    if waiting():
+        return said
+    return finish("The nightly event had not run for some days, so nobody has looked at these figures.")
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -130,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     base.add_places(parser)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("begin")
+    commands.add_parser("cover")
     other = commands.add_parser("replace")
     other.add_argument("day")
     other.add_argument("rung", type=int, choices=range(1, 13))
@@ -143,7 +164,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     with lock:
         try:
-            line = begin() if args.command == "begin" else replace(args.day, args.rung) if args.command == "replace" else finish(args.note)
+            line = {
+                "begin": begin, "cover": cover, "replace": lambda: replace(args.day, args.rung), "finish": lambda: finish(args.note),
+            }[args.command]()
         except (RuntimeError, OSError) as exc:
             base.log("Daily event: ERROR: %s" % str(exc)[:300])
             print("ERROR: %s" % exc)
