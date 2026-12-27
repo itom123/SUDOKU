@@ -23,7 +23,7 @@ watch(() => props.says, says => { said[shut.value ? 'paper' : 'ink'] = says })
 </script>
 <style>
 /* The one round thing, because it is the middle of a wheel. A closed board leaves it on paper. */
-.instrument-hub { position: absolute; left: calc(var(--cx) - var(--hub)); top: calc(var(--cy) - var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); border-radius: 50%; touch-action: none; color: var(--ag-paper); }
+.instrument-hub { position: absolute; left: calc(var(--cx) - var(--hub)); top: calc(var(--cy) - var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); border-radius: 50%; color: var(--ag-paper); }
 .instrument-hub[data-shut] { color: var(--ag-ink); }
 .instrument-hub:disabled { cursor: inherit; }
 .instrument-hub > .vessel { --deep: var(--seen); }

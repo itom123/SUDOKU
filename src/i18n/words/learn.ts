@@ -4,7 +4,7 @@ export const learn = area({
   en: {
     'family.singles': 'Singles', 'family.intersections': 'Intersections', 'family.subsets': 'Subsets', 'family.fish': 'Fish',
     'family.one-digit': 'One digit', 'family.wings': 'Wings', 'family.rectangles': 'Uniqueness', 'family.chains': 'Chains and sets',
-    lessonFrom: 'From level {n}', lessonNumber: 'Lesson {n}', lessonDone: 'Done', lessonLearn: 'Learn', lessonAgain: 'Again', lessonRating: 'rating', lessonsOf: 'of {all}', lessonExample: 'Example', lessonTurn: 'Your turn', lessonNext: 'Next step', lessonBack: 'Back',
+    lessonFrom: 'From level {n}', lessonNumber: 'Lesson {n}', lessonDone: 'Done', lessonLearn: 'Learn', lessonAgain: 'Again', lessonRating: 'rating', lessonsOf: 'of {all}', lessonExample: 'Example', lessonTurn: 'Your turn', lessonNext: 'Next step', lessonBack: 'Previous',
     lessonTapPlace: 'Tap the cell that is solved.', lessonTapDrop: 'Tap a cell that loses a note.', lessonFound: '{n} of {all} found',
     lessonNo: 'Not here. {see}', lessonShow: 'Show me', lessonNextBoard: 'Next board', lessonFinish: 'Finish', lessonAll: 'All lessons', lessonLoad: 'The boards of this lesson could not be loaded.',
     historyTitle: 'The number square',

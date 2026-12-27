@@ -37,7 +37,7 @@ function up() {
 /* 40 x 24 with a line of 1 round it. The knob is a square of 16 with a rim of 3 in the colour of the ground that it brings along: so it is
    one whole square in every frame, on paper, on ink and between them, and the ink runs in or out behind it. Held, it is 4 wider towards
    the side where it will go. */
-.switch { --ink: var(--ag-ink); --ground: var(--ag-paper); --held: 0; --left: calc(var(--at) * (16px - var(--held) * 4px)); flex: none; position: relative; display: block; width: 40px; height: 24px; padding: 0; border: 1px solid var(--ink); background: var(--ground); touch-action: pan-y; }
+.switch { --ink: var(--ag-ink); --ground: var(--ag-paper); --held: 0; --left: calc(var(--at) * (16px - var(--held) * 4px)); flex: none; position: relative; display: block; width: 40px; height: 24px; padding: 0; border: 1px solid var(--ink); background: var(--ground); }
 /* The target is 56 x 44. */
 .switch::before { content: ''; position: absolute; inset: -11px -9px; }
 .switch > i { position: absolute; pointer-events: none; transform-origin: 0 50%; transition: transform var(--ink-small) var(--ag-ease); }

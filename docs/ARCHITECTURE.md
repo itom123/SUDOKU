@@ -115,6 +115,14 @@ interface LogicState { shape: Shape; grid: Uint8Array; cand: Uint16Array }
 - `skill.ts`: how strong a player is, for browser and server. `daily.ts`: which of the twelve boards of a day he gets, the archive, the boards by their ids. The pages read both through the session: `rungFor(date)`, `session.fit`, `session.archive`.
 - Time counts only while the board is visible and not paused.
 
+## A page and an icon
+
+The same build runs in a browser and with an icon of its own on the home screen ([PHONE.md](PHONE.md)). The service worker (`src/sw/`) keeps every file of a release on the device.
+
+- **A new release never takes a page away from a player.** In a browser it comes with the next start. A game with an icon may not be started anew for days, so there it comes with the next change of page: between two boards, never on one, and not in full screen.
+- A game with an icon goes on where it was left within a day. `public/theme.js` does that before the first picture.
+- Beside the progress the browser keeps `ag-sudoku:left` (the page that was left, only with an icon; signing out removes it), `ag-sudoku:full` (this phone shall show the whole screen) and `ag-sudoku:offered` (it has been offered). They are never sent.
+
 ## Writing
 
 Interface text is short, concrete and polite. British English. No em dashes. No emoji. No label where the layout already says it.

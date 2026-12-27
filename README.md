@@ -92,7 +92,7 @@ These files are made, not written by hand. Run the tool again when its source ha
 |---|---|---|
 | `npm run fonts` | `public/fonts/ag-*.woff2`, `src/styles/fonts.css` | Every text in `src/`. Run it after any change of a Chinese or Korean text |
 | `npm run boards` | `worker/src/boards.json` | The board files. Every build runs it |
-| `node tools/make-icons.mjs` | The icons and `public/share.png` | The mark in `src/ui/brand/agMark.ts` and the page in `tools/share/` |
+| `node tools/make-icons.mjs` | The icons, `public/share.png`, the pictures in `public/splash/` with which an iPhone starts the game, and their list in `index.html` | The mark in `src/ui/brand/agMark.ts` and the page in `tools/share/` |
 | `node tools/generate.ts` | `src/data/boards/` | The plan in `docs/LEVEL-PLAN.md` |
 | `node tools/daily.ts ensure` | `daily/`, twelve boards for each day | The date and the days before it, by the rules in `docs/DAILY.md` |
 

@@ -20,8 +20,8 @@ export interface Release {
   later: Files
 }
 
-/** Read by servers and by robots, never by the game. */
-const NEVER = /^\/(?:_headers|share\.png|.*\.(?:txt|xml|map))$/
+/** Read by servers, by robots and by a phone that puts the game on its home screen, never by the game. */
+const NEVER = /^\/(?:_headers|share\.png|splash\/.*|.*\.(?:txt|xml|map))$/
 /** The boards of the days and what the server judges them with. A new day is no new release, so they are as good as not there: days.ts keeps the boards. */
 const DAYS = /^\/(?:daily|judge)\//
 /** The fonts of one language and the icons for a home screen: most players need few of them or none. The names in other scripts are small and stand on pages of every language. */

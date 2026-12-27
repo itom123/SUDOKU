@@ -3,6 +3,7 @@
   <SignOut v-else-if="sheet === 'sign-out'" @close="sheet = null" />
   <Erase v-else-if="sheet === 'erase'" @close="sheet = null" />
   <SettingsSheet v-else-if="sheet === 'settings'" @close="sheet = null" />
+  <IconSheet v-else-if="sheet === 'icon'" @close="sheet = null" />
   <Copies v-else-if="conflict" :key="conflict.stage" :conflict="conflict" />
 </template>
 <script setup lang="ts">
@@ -10,6 +11,7 @@ import { computed } from 'vue'
 import { session, sheet } from '../app/session.ts'
 import Copies from './Copies.vue'
 import Erase from './Erase.vue'
+import IconSheet from './IconSheet.vue'
 import SettingsSheet from './SettingsSheet.vue'
 import SignIn from './SignIn.vue'
 import SignOut from './SignOut.vue'

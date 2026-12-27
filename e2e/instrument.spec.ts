@@ -85,6 +85,7 @@ test('the hub answers a press on it and on the figure, and a pull is no press', 
   await expect(page).toHaveURL(/\/$/)
   if (!isMobile) return // on a wide window the figure lies in the hub
   await rest(page) // a finger that meets a ring on its way only stops it
+  await page.waitForTimeout(100) // and what comes at once after a pull still belongs to it
   const figure = (await page.locator('.instrument-figure').boundingBox())!
   await page.mouse.move(figure.x + 40, figure.y + 40)
   await page.mouse.down()

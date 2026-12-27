@@ -15,7 +15,7 @@ export function useHold(ms = 400) {
     },
     move(event: PointerEvent) { if (Math.hypot(event.clientX - x, event.clientY - y) > 10) rest() },
     rest,
-    /** The click at the end of a long press is none. To be called while the event is on its way down. */
-    click(event: MouseEvent) { if (held && event.detail) event.stopImmediatePropagation(); held = false },
+    /** The click at the end of a long press is none. One that comes while the finger is still there (app/touch.ts) ends the waiting. To be called while the event is on its way down. */
+    click(event: MouseEvent) { rest(); if (held && event.detail) event.stopImmediatePropagation(); held = false },
   }
 }

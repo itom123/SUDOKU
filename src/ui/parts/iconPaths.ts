@@ -60,6 +60,12 @@ export const iconPaths = {
   soundOff: 'M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4ZM15.5 9.5L20 14.5M20 9.5L15.5 14.5',
   print: 'M7 9V4H17V9M7 16H4V9H20V16H17M7 13.5H17V20H7Z',
   zoom: 'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
+  expand: 'M14 4H20V10M20 4L13.5 10.5M10 20H4V14M4 20L10.5 13.5',
+  shrink: 'M13.5 4.5V10.5H19.5M13.5 10.5L20 4M10.5 19.5V13.5H4.5M10.5 13.5L4 20',
+  // As Safari draws them on an iPhone: its menu from version 27 on (in 26 it is `more`), share, and add to the home screen.
+  pageMenu: 'M4 6.5H20M4 12H20M4 17.5H13',
+  share: 'M9 9.5H5.5V20H18.5V9.5H15M12 14V3.5M8 7L12 3L16 7',
+  addSquare: 'M4 4H20V20H4ZM12 8V16M8 12H16',
   flame: 'M12 3.5L17.5 10V16L14 20H10L6.5 16V11L9.5 12.5Z',
 } as const
 export type IconName = keyof typeof iconPaths

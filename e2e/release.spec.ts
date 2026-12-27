@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { writeWorker } from '../src/sw/plugin.ts'
 import { startDev } from '../worker/test/dev.ts'
 import { freePort } from './port.ts'
-import { expect, kept, open, stands, test as base } from './stand.ts'
+import { expect, kept, open, solve, stands, test as base } from './stand.ts'
 
 const DIST = process.env.E2E_DIST ?? 'dist'
 
@@ -63,6 +63,28 @@ test('a new release comes with the next start and leaves an open page alone', as
   expect(await releaseOf(page)).toBe('1')
   await open(page, `${site.origin}/daily`)
   expect(await releaseOf(page)).toBe('2')
+})
+
+test('a game with an icon of its own is not closed for days: it gets the new release between two boards, and never on one', async ({ page, site }) => {
+  test.slow()
+  await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }) })
+  await open(page, site.origin)
+  await kept(page)
+  await open(page, `${site.origin}/play/1-1`)
+  await site.publish(2)
+  await fetchRelease(page, ['1', '2'])
+  await solve(page, '1-1')
+  await expect(page.locator('.play-done')).toBeVisible()
+  expect(await releaseOf(page)).toBe('1')
+  await page.locator('.play-done-next').click()
+  await expect.poll(() => releaseOf(page).catch(() => null)).toBe('2')
+  await expect(page).toHaveURL(/\/play\/1-2$/)
+  await stands(page)
+  // That was all: the next page comes as always, and the board that was done is kept.
+  await page.evaluate(() => { document.documentElement.id = 'same' })
+  await page.locator('.play-head-back').click()
+  await expect(page.locator('.level-title strong')).toHaveText('1 / 12')
+  await expect(page.locator('html#same')).toHaveCount(1)
 })
 
 test('after a step of the calibration only the factors and the list of the files are loaded again', async ({ page, site, browserName }) => {

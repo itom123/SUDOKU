@@ -61,6 +61,8 @@ export interface Settings {
   sound: boolean
   /** A short vibration on entry, where the device has it. */
   touch: boolean
+  /** Two fingers enlarge the page, as in a browser. Else they do not, because most who do it did not mean to (docs/PHONE.md). */
+  pinch: boolean
   /** Lessons that were done to the end, by technique id. */
   lessons: readonly string[]
   /** The name on the certificate; empty stands for the display name of the account. */
@@ -70,7 +72,7 @@ export interface Settings {
 }
 export const DEFAULTS: Readonly<Settings> = {
   mode: 'classic', instant: false, notes: true, timer: true, sameDigit: true, peers: true, counts: true, large: false,
-  shortcuts: true, swapped: false, briefSpeech: false, sound: false, touch: false, lessons: [], signature: '', daily: 0,
+  shortcuts: true, swapped: false, briefSpeech: false, sound: false, touch: false, pinch: false, lessons: [], signature: '', daily: 0,
 }
 /** What the game says unasked about wrong digits. It follows from the mode of the run. */
 export const policyFor = (mode: Mode, instant: boolean): Policy => (mode === 'strict' ? 'off' : mode === 'guided' && instant ? 'instant' : 'conflicts')
@@ -112,8 +114,8 @@ export interface Session {
 /** `record`; `firstTime`; `best`: no time was better so far; `opened`: the levels that this board has opened. */
 export type Finished = Omit<Finish, 'records'>
 
-/** What the game page remembers beside the progress (src/ui/play/slots.ts): a board opened by hand, the pen and the chosen cells, the view of the large boards. */
-const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view']
+/** What the pages remember beside the progress: a board opened by hand, the pen and the chosen cells, the view of the large boards (src/ui/play/slots.ts), and the page that was left (left.ts). */
+const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view', 'ag-sudoku:left']
 /** The player who has just signed in for the first time in this browser, as long as his account has not answered. */
 const NEWCOMER = 'ag-sudoku:newcomer'
 
@@ -313,6 +315,8 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
      * sent, and nothing has happened yet; `anyway` gives it up. Any other code: the server was not reached and the player is still signed in.
      */
     signOut: async (anyway = false): Promise<Refusal | 'unsaved' | null> => (await running()).signOut(anyway),
+    /** Whether something here has not reached the account yet. */
+    isBehind: (): boolean => engine?.isBehind() ?? false,
     /** Deletes everything stored for the player here, on the server and in this browser. Null when it worked. The library account stays. */
     async erase(): Promise<Refusal | null> {
       if (player.value) return (await running()).erase()
@@ -337,7 +341,7 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
 }
 
 const own = createSession()
-export const { session, stateOf, rungFor, changeRung, fitFor, loadGame, saveGame, finishGame, clearGame, onReplaced, setSetting, signIn, signOut, erase, chooseCopy, exportFile, importFile } = own
+export const { session, stateOf, rungFor, changeRung, fitFor, loadGame, saveGame, finishGame, clearGame, onReplaced, setSetting, signIn, signOut, isBehind, erase, chooseCopy, exportFile, importFile } = own
 
 /** main.ts calls it once: asks the server who is here, and follows the other tabs. */
 export function startSession(): void {
@@ -352,11 +356,13 @@ export function startSession(): void {
 
 // The sheets of the account. App.vue shows them on every page.
 
-export type Sheet = 'sign-in' | 'sign-out' | 'erase' | 'settings'
+export type Sheet = 'sign-in' | 'sign-out' | 'erase' | 'settings' | 'icon'
 export const sheet = ref<Sheet | null>(null)
 /** Opens the sign-in sheet from anywhere: the header, the first result of a guest, the record page. */
 export const askSignIn = (): void => { sheet.value = 'sign-in' }
 /** Opens the settings from anywhere. */
 export const askSettings = (): void => { sheet.value = 'settings' }
+/** Shows how the game gets an icon of its own, where a browser gives no page the whole screen. */
+export const askIcon = (): void => { sheet.value = 'icon' }
 /** Asks before all data of the player is deleted. */
 export const askErase = (): void => { sheet.value = 'erase' }

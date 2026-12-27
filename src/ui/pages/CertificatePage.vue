@@ -63,7 +63,7 @@ const signs = computed(() => STAGES.filter(stage => isDone(stage.id)).map(({ id,
 const dots = computed(() => STAGES.filter(stage => !isDone(stage.id)).map(({ level, stage }) => `M${at(stage) - 1} ${at(level) - 1}h2v2h-2z`).join(''))
 </script>
 <style>
-.certificate { container-type: size; position: relative; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+.certificate { container-type: size; position: relative; }
 /* --tools: what stands under the sheet, with the air round it. */
 .certificate > * { --sheet-w: 210mm; --sheet-h: 297mm; --ratio: calc(210 / 297); --tools: 216px; --shown: min(100cqw - 32px, (100cqh - var(--tools)) * var(--ratio), var(--sheet-w)); }
 .certificate[data-paper='letter'] > * { --sheet-w: 8.5in; --sheet-h: 11in; --ratio: calc(8.5 / 11); }

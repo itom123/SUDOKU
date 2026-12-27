@@ -91,6 +91,8 @@ export interface Sync {
   changed(): void
   /** Sends now what is left. True when the account has everything. */
   flush(): Promise<boolean>
+  /** Whether something here is not in the account of the player yet. Signing out would lose it. */
+  isBehind(): boolean
   /** Null when it worked. What a guest has here is merged into the account. */
   signIn(request: LoginRequest): Promise<Refusal | null>
   /**
@@ -427,8 +429,9 @@ export function createSync({ store, onState = () => {}, onConflicts = () => {}, 
   async function flush(): Promise<boolean> {
     if (!store.player()) return true
     if (active()) await run()
-    return !open.size && isEmpty(pending())
+    return !isBehind()
   }
+  const isBehind = (): boolean => open.size > 0 || !isEmpty(pending())
   const isEmpty = ({ records, games, settings }: ReturnType<typeof pending>): boolean => !records.length && !games.length && !settings
 
   return {
@@ -444,6 +447,7 @@ export function createSync({ store, onState = () => {}, onConflicts = () => {}, 
     },
     changed,
     flush,
+    isBehind,
     async signIn(request) {
       const answer = await api.login(request)
       if (!answer.ok) return answer.code

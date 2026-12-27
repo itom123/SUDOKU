@@ -20,6 +20,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
 import { notice } from '../app/toast.ts'
+import { isForPage } from '../app/touch.ts'
 import { halt, lowered, push, rise, settle, sink } from '../motion/sheets.ts'
 import Icon from '../parts/Icon.vue'
 
@@ -90,6 +91,8 @@ function grab(event: PointerEvent) {
 /** The first movement decides: straight down pulls the sheet, everything else is left to what lies under the finger. */
 function touch(event: TouchEvent) {
   if (event.type === 'touchend' || event.type === 'touchcancel') { drop(event.type === 'touchcancel'); return }
+  // Whoever enlarges the page, or moves it when it is enlarged, does so over a sheet as well.
+  if (isForPage(event)) { asked = false; drop(true); return }
   const { clientX: x, clientY: y } = event.touches[0]!, list = (event.target as Element).closest('.sheet-body')
   if (event.type === 'touchstart') { asked = !props.fixed && event.touches.length === 1; rolls = list !== null && list.scrollHeight > list.clientHeight; start = { x, y }; return }
   // What does not scroll here must not scroll the page behind it.
@@ -104,7 +107,6 @@ function touch(event: TouchEvent) {
 </script>
 <style>
 .sheet-room { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ag-ink); overflow: hidden; overflow: clip; }
-.sheet-shade { touch-action: none; }
 .sheet-room::backdrop { background: none; }
 /* The picture of a sheet that is gone already stands in nobody's way. */
 .sheet-room[popover] { pointer-events: none; }
@@ -113,14 +115,16 @@ function touch(event: TouchEvent) {
 /* Not in WebKit: there the window must never change whether it can scroll (motion/transition.ts), and touch() holds the page. */
 :root[data-sheet]:not([data-brittle]) { overflow: hidden; }
 :root[data-sheet='bar'] { scrollbar-gutter: stable; }
-.sheet { position: absolute; isolation: isolate; inset: auto 0 0; display: flex; flex-direction: column; max-height: 100%; border-top: 2px solid var(--ag-ink); background: var(--ag-paper); }
+/* It ends under the bar of a phone. --aside: what its notch takes beyond the margin of 16. The words keep free of it, on both sides alike, so
+   that they stay on the axis. */
+.sheet { --aside: max(0px, env(safe-area-inset-left) - 16px, env(safe-area-inset-right) - 16px); position: absolute; isolation: isolate; inset: auto 0 0; display: flex; flex-direction: column; max-height: calc(100% - env(safe-area-inset-top)); border-top: 2px solid var(--ag-ink); background: var(--ag-paper); }
 /* While it stands higher than its place, there is paper under it too. */
 .sheet::after { content: ''; position: absolute; z-index: -1; inset: 100% 0 auto; height: 100vh; background: var(--ag-paper); }
 .sheet:not([data-foot]) { padding-bottom: env(safe-area-inset-bottom); }
 /* What it held a moment ago lies in it at the same place, under its line. */
 .sheet > .sheet[data-picture] { inset: 0 0 auto; max-height: 100vh; border: 0; background: none; }
 .sheet > .sheet[data-picture]::after { content: none; }
-.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: 100%; max-width: 560px; margin-inline: auto; touch-action: none; }
+.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: calc(100% - 2 * var(--aside)); max-width: 560px; margin-inline: auto; }
 /* Nothing stands beside the title. */
 .sheet-head[data-free] { --side: 16px; }
 /* A name is never cut: a long one takes a second line. */
@@ -131,7 +135,7 @@ function touch(event: TouchEvent) {
 .sheet-head > h2:focus { outline: none; }
 .sheet-head > button:focus-visible { outline-offset: -8px; }
 @media (hover: hover) { .sheet-head > button:hover > .icon { stroke-width: 2.5; } }
-.sheet-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body { flex: 0 1 auto; min-height: 0; padding-inline: var(--aside); overflow-y: auto; }
 .sheet-body > * { width: 100%; max-width: 560px; margin-inline: auto; }
 /* One line: a name at the left edge, what it is or does at the right one. 48 and its hairline, so that everything in it stands on whole pixels. */
 .sheet-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 49px; padding: 4px 16px; border-top: 1px solid var(--ag-wall); font-size: 16px; line-height: 24px; text-align: left; }
@@ -147,15 +151,17 @@ function touch(event: TouchEvent) {
 .sheet-line > .segments .segments-field { padding-inline: 4px; }
 .sheet-line > :first-child:has(~ .segments) { flex: none; }
 @media (max-width: 359px) { .sheet-line > .segments { flex-basis: 203px; } }
+/* In the narrow columns of a small phone on its side only smaller words have room at both sides. */
+@media (max-height: 480px) and (min-width: 640px) and (max-width: 759px) { .sheet-line > .segments .segments-field { font-size: 12px; line-height: 16px; } }
 .sheet-text { padding: 8px 16px 24px; font-size: 16px; line-height: 24px; text-align: center; text-wrap: balance; }
 /* The acts from wall to wall. The one that does it is ink. */
 .sheet-foot { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--ag-wall); }
 /* In an even line the font stands a pixel too high at 16px, by the rounding of its measures; in an odd one it is in the middle. */
 @media (max-width: 359px) { .sheet-foot > button { font-size: 16px; line-height: 23px; } }
-/* A phone on its side has room for two columns of lines. */
+/* A phone on its side has room for two columns of lines. Each is as high as its words, also when the sheet has to scroll. */
 @media (max-height: 480px) and (min-width: 640px) {
   .sheet-head { max-width: 760px; }
-  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; width: 100%; max-width: 760px; margin-inline: auto; }
+  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; width: calc(100% - 2 * var(--aside)); max-width: 760px; margin-inline: auto; padding: 0; }
   .sheet-foot > button { --high: 52px; }
 }
 @media (forced-colors: active) { .sheet-shade { forced-color-adjust: none; background: Canvas; opacity: 0.72; } }

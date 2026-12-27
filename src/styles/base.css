@@ -1,14 +1,17 @@
 /*
  * The shared parts. Every number of a size, a space or a colour comes from tokens.css. One axis; space, hairlines and ticks divide, never boxes.
  */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--ag-paper); }
+html { background: var(--ag-paper); }
+/* Some apps with a browser in them, as WeChat, let the reader change the size of the words. Then the words alone would grow, out of a page that is exactly as large as its window. */
+html, body { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; }
+/* A finished board is ink up to the edge, and so is what a phone draws over the page (ui/app/theme.ts). */
+html[data-ink] { background: var(--ag-ink); }
 body { min-width: 320px; min-height: 100dvh; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
-button { padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-label { -webkit-tap-highlight-color: transparent; }
-a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
 svg { display: block; }
 [hidden] { display: none !important; }
 :focus { outline: none; }
@@ -57,11 +60,13 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; 
 
 /* ----- the frame of the app: a column as high as the window; a page fills it or grows past it */
 .app { display: flex; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); }
-.app:has(> .screen) { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+.app:has(> .screen) { height: 100dvh; overflow: hidden; }
 /* A window can be lower than any phone, as when the page is enlarged to 300 or 400 percent. Then the screen keeps a height in
    which everything can be read, and the window scrolls over it. The game sees to that itself. */
 @media (max-height: 439px) and (max-width: 559px) { .app:has(> .screen:not(.play)) { height: 480px; } }
 @media (max-height: 299px) and (min-width: 560px) { .app:has(> .screen:not(.play)) { height: 320px; } }
 .screen { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* A phone on its side has its camera at one edge, and no word may stand there. The game sees to that itself, because its board is measured by the window. */
+.screen:not(.play) { margin-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 
 @keyframes fade-in { from { opacity: 0; } }

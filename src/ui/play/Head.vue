@@ -76,6 +76,8 @@ const boxes = computed(() => {
 /* A long name takes a second line rather than losing its end. */
 .play-head:not([data-wide]) .play-head-id > h1 > span:last-child { white-space: normal; text-wrap: balance; line-height: 14px; }
 .play-head-time { display: grid; align-content: center; justify-items: center; min-width: 88px; height: 100%; min-height: 48px; }
+/* Safari forgets a press when the words under the mouse are replaced before it ends, and these are every second. So the button alone takes it. */
+.play-head-time > * { pointer-events: none; }
 .play-head-time > b { margin-bottom: -2px; font-size: 20px; line-height: 20px; }
 @media (min-width: 600px) { .play-head-time > b { margin: 0; line-height: 22px; } }
 .play-head-mode { display: flex; align-items: baseline; gap: 4px; }

@@ -156,8 +156,6 @@ if (import.meta.env.PROD && !(navigator as { connection?: { saveData?: boolean }
 <style>
 /* The frame itself stands in base.css. One screen has no scroll bar, so no room is kept for one. */
 html:has(.app > .screen) { scrollbar-gutter: auto; }
-/* A finger that comes down while such a page is still on its way can turn its ring (motion/transition.ts hands it on), and does not pull at the window. */
-html[data-way]:has(.app > .screen) { touch-action: none; }
 @media (max-height: 360px) { .app > .play { overflow-y: auto; } }
 /* On paper a page is without its marks. The game and the certificate have a sheet of their own; any other screen keeps the height of one sheet. */
 @media print {

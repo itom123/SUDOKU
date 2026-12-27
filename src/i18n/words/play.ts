@@ -31,7 +31,7 @@ export const play = area({
     // The finished board
     'done.spoken': '{board}. Solved in {time}.', 'done.points': '{n} points.', 'done.clean': 'Clean', 'done.alone': 'No help', 'done.helped': 'With help',
     'done.best': 'Best {time}', 'done.first': 'first finish', 'done.newBest': 'new best time', 'done.oldBest': 'best time', 'done.boards': 'boards', 'done.level': 'level {n}', 'done.own': 'own board',
-    'done.rank': 'Rank {before}, now {after}.', 'done.rankOf': 'rank of {n}', 'done.next': 'Next', 'done.again': 'Play again', 'done.other': 'Open a board', 'done.opened': 'Level {n} is open', 'done.hear': 'Hear this board', 'done.keepSound': 'Keep the sound on?', 'done.yes': 'Yes', 'done.no': 'No',
+    'done.rank': 'Rank {before}, now {after}.', 'done.rankOf': 'rank of {n}', 'done.next': 'Next', 'done.again': 'Play again', 'done.other': 'Open a board', 'done.opened': 'Level {n} is open', 'done.hear': 'Hear this board', 'done.keepSound': 'Keep the sound on?', 'done.againAsk': 'Play it again?', 'done.yes': 'Yes', 'done.no': 'No',
     'sum.board': 'board', 'sum.tempo': 'tempo', 'sum.noSlip': 'no slip', 'sum.slips': '{n} slip|{n} slips', 'sum.hints': '{n} hint|{n} hints', 'sum.bare': 'no notes', 'sum.again': 'again',
     'sum.unranked': 'This run was not kept from its first digit, so it has no score.',
     // Settings of the game
@@ -74,7 +74,7 @@ export const play = area({
     'play.opens': '这一题将于{day}开放', 'play.noDay': '这一天没有题目', 'play.toDay': '今日题目', 'play.loadFailed': '题目加载失败',
     'done.spoken': '{board}。已解出，用时 {time}。', 'done.points': '{n} 分。', 'done.clean': '独立完成', 'done.alone': '未用帮助', 'done.helped': '辅助完成',
     'done.best': '最快 {time}', 'done.first': '首次完成', 'done.newBest': '新纪录', 'done.oldBest': '此前纪录', 'done.boards': '题', 'done.level': '第 {n} 关', 'done.own': '导入的题目',
-    'done.rank': '名次由第 {before} 名变为第 {after} 名。', 'done.rankOf': '名次，共 {n} 人', 'done.next': '下一题', 'done.again': '再玩一次', 'done.other': '导入题目', 'done.opened': '第 {n} 关已解锁', 'done.hear': '听这一盘', 'done.keepSound': '以后也开启声音？', 'done.yes': '是', 'done.no': '否',
+    'done.rank': '名次由第 {before} 名变为第 {after} 名。', 'done.rankOf': '名次，共 {n} 人', 'done.next': '下一题', 'done.again': '再玩一次', 'done.other': '导入题目', 'done.opened': '第 {n} 关已解锁', 'done.hear': '听这一盘', 'done.keepSound': '以后也开启声音？', 'done.againAsk': '再玩一次这一题？', 'done.yes': '是', 'done.no': '否',
     'sum.board': '题目', 'sum.tempo': '速度', 'sum.noSlip': '零失误', 'sum.slips': '{n} 次失误', 'sum.hints': '{n} 次提示', 'sum.bare': '未用候选数', 'sum.again': '重玩',
     'sum.unranked': '本局没有从第一个数字开始记录，因此没有得分。',
     'set.mode': '模式', 'set.instant': '立即标出错误数字', 'set.instantSays': '仅限辅助模式', 'set.notes': '候选数', 'set.notesSays': '关闭后不用候选数，得分 × 1.1',
@@ -114,7 +114,7 @@ export const play = area({
     'play.opens': '이 판은 {day}에 열립니다', 'play.noDay': '이 날짜에는 판이 없습니다', 'play.toDay': '오늘의 판', 'play.loadFailed': '판을 불러오지 못했습니다',
     'done.spoken': '{board}. 완성. 시간 {time}.', 'done.points': '{n}점.', 'done.clean': '도움 없이', 'done.alone': '도움 없이', 'done.helped': '도움 받음',
     'done.best': '{time}', 'done.first': '첫 완성', 'done.newBest': '새 최고 기록', 'done.oldBest': '최고 기록', 'done.boards': '판', 'done.level': '레벨 {n}', 'done.own': '내 판',
-    'done.rank': '{before}위에서 {after}위로 바뀌었습니다.', 'done.rankOf': '{n}명 중 순위', 'done.next': '다음 판', 'done.again': '다시 하기', 'done.other': '판 불러오기', 'done.opened': '레벨 {n} 열림', 'done.hear': '이 판 듣기', 'done.keepSound': '소리를 계속 켜 둘까요?', 'done.yes': '예', 'done.no': '아니요',
+    'done.rank': '{before}위에서 {after}위로 바뀌었습니다.', 'done.rankOf': '{n}명 중 순위', 'done.next': '다음 판', 'done.again': '다시 하기', 'done.other': '판 불러오기', 'done.opened': '레벨 {n} 열림', 'done.hear': '이 판 듣기', 'done.keepSound': '소리를 계속 켜 둘까요?', 'done.againAsk': '이 판을 다시 할까요?', 'done.yes': '예', 'done.no': '아니요',
     'sum.board': '기본', 'sum.tempo': '속도', 'sum.noSlip': '실수 없음', 'sum.slips': '실수 {n}회', 'sum.hints': '힌트 {n}회', 'sum.bare': '메모 없음', 'sum.again': '재도전',
     'sum.unranked': '첫 숫자부터 기록되지 않아 이 판에는 점수가 없습니다.',
     'set.mode': '모드', 'set.instant': '틀린 숫자 바로 표시', 'set.instantSays': '도움 모드에서만', 'set.notes': '모서리 메모', 'set.notesSays': '끄면 메모 없이 플레이, 점수 1.1배',

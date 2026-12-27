@@ -2,7 +2,7 @@
   <!-- The instrument of docs/DESIGN.md. A ring of marks turns under a fixed needle; above it stands the reading, in it the hub. On a wide
        window the whole ring is seen, with the figure in its hub, and the reading stands on both sides. -->
   <section ref="root" class="instrument" :data-ready="place.w > 0 || undefined" :data-arrive="arriving || undefined" :style="styleOf(place)"
-    @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="roll">
+    @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @touchstart="guardEdge" @wheel="roll">
     <Reading v-bind="reads" :place="place" :runs="running" :landed="landed" @name="rested() && $emit('name')">
       <template #under><div v-if="aside" class="instrument-say" aria-hidden="true">{{ hub.line }}</div><slot name="under" /></template>
       <template #beside><slot name="beside" /></template>
@@ -39,6 +39,7 @@ let stood = null as Before | null
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { cameBack } from '../app/router.ts'
+import { guardEdge } from '../app/touch.ts'
 import { widthOf } from '../level/lines.ts'
 import { land } from '../motion/feel.ts'
 import { still, timeOf } from '../motion/still.ts'
@@ -222,6 +223,7 @@ function down(event: PointerEvent) {
   if (event.button || (event.target as Element).closest('[data-free]')) return
   caught = free; free = false
   stop?.()
+  began = turn
   if (!caught && (event.target as Element).closest('.instrument-figure')) press(true)
   hold = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: polar(event).angle, from: turn, moved: false, trail: [{ t: event.timeStamp, turn }] }
 }
@@ -245,6 +247,8 @@ function move(event: PointerEvent) {
   hold.trail.push({ t: event.timeStamp, turn }); if (hold.trail.length > 6) hold.trail.shift()
   lastMoved = performance.now()
 }
+/** How the ring stood when the finger came. */
+let began = 0
 /** The way into a group: its board under way, else the first one that is open. */
 const entryOf = (group: number) => (['started', 'open', undefined] as const).map(state => props.marks.findIndex(mark => mark.group === group && (!state || mark.state === state))).find(index => index >= 0) ?? props.at
 function up(event: PointerEvent) {
@@ -260,6 +264,8 @@ function up(event: PointerEvent) {
     return
   }
   lastMoved = performance.now()
+  // The browser has taken the finger to move a page that is longer or larger than its window. What the ring did before that was not meant.
+  if (event.type === 'pointercancel') { glide(began, timeOf('slide')); return }
   const first = was.trail[0]!, speed = (turn - first.turn) / Math.max(1, event.timeStamp - first.t)
   const end = (count() - 1) * step.value
   if (!endless.value && (turn < -step.value * 0.9 || turn > end + step.value * 0.9)) emit('beyond', turn < 0 ? -1 : 1)
@@ -316,7 +322,7 @@ function pageKey(event: KeyboardEvent) {
 defineExpose({ focus: () => slider.value?.focus({ preventScroll: true }) })
 </script>
 <style>
-.instrument { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; overflow: clip; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; visibility: hidden; }
+.instrument { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; overflow: clip; cursor: grab; visibility: hidden; }
 .instrument[data-ready] { visibility: visible; }
 .instrument:active { cursor: grabbing; }
 .instrument-ring { position: absolute; inset: 0; pointer-events: none; }

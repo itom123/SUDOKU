@@ -52,6 +52,7 @@ import { parTime } from '../../game/score.ts'
 import { linkTo } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
 import { go } from '../app/router.ts'
+import { isFull, turnFull } from '../app/screen.ts'
 import { askSettings, session, setSetting, sheet } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
 import Board from '../board/Board.vue'
@@ -65,6 +66,7 @@ import { useOnce } from '../motion/useOnce.ts'
 import { sendRun, type RunResult } from '../ranking/outbox.ts'
 import { answerer } from './answer.ts'
 import { askedOn, type Asked } from './asked.ts'
+import { useAwake } from './awake.ts'
 import { brain } from './brain.ts'
 import Finished from './Finished.vue'
 import Head from './Head.vue'
@@ -118,6 +120,7 @@ const table = openTable({ stage: props.slot, shape, givens: given, effort: props
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
 })
+useAwake(() => !table.still.value)
 /** The board shows its figure and no digit. */
 const covered = computed(() => table.paused.value || turning.value)
 function heard(act: Act): void {
@@ -212,7 +215,7 @@ watch(() => [paper.value !== null && !turning.value, table.panel.value?.is, tabl
   else if (!open && before && !inside && !shown.value) void nextTick(() => board.value?.focus())
 }, { flush: 'post' })
 const toggle = () => { if (table.paused.value) table.resume(); else table.pause() }
-const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), share: () => void share(), settings: askSettings }
+const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), full: () => void turnFull(!isFull.value), share: () => void share(), settings: askSettings }
 async function share(): Promise<void> {
   const how = await passOn({ url: linkTo(location.origin, given) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.link' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
@@ -291,7 +294,6 @@ onMounted(() => {
   // Before anyone else hears that the page is left: the sync sends what stands in the store, and the clock has to be in it
   addEventListener('visibilitychange', visible, true)
   addEventListener('pagehide', hide)
-  document.documentElement.classList.add('playing')
   if (turning.value) turned = setTimeout(arrive, timeOf('grow')); else void nextTick(ready)
   if (!session.lasts) toast(t('play.lost'), { ms: 8000 })
 })
@@ -300,12 +302,10 @@ onBeforeUnmount(() => {
   clearTimeout(turned)
   removeEventListener('visibilitychange', visible, true)
   removeEventListener('pagehide', hide)
-  document.documentElement.classList.remove('playing')
 })
 </script>
 <style>
 html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env(safe-area-inset-bottom, 0px); }
-html.playing, html.playing body { overscroll-behavior: none; }
 /* A figure on the wall may be blended with its ground. On its way it is a board on paper, or it would travel as its own negative. */
 ::view-transition-group(ink-figure) { mix-blend-mode: normal; }
 /* The picture of a finished board is no square. It fills the place on the wall, and nothing of its paper is seen beside it. */
@@ -314,7 +314,7 @@ html.playing, html.playing body { overscroll-behavior: none; }
 .play[data-pointed] :focus-visible, .play[data-pointed] .board-window[data-keyed] .board-cell:focus { outline: none; }
 /* All small words round the board have one size: --word on a line of --lead. Where one stands under a sign, both together are a pixel lower
    than their boxes, because letters leave the foot of their line empty. Chinese and Korean signs fill it when it is a low one. */
-.play { --word: 12px; --lead: 16px; --sink: 2px; position: relative; height: 100%; background: var(--ag-paper); touch-action: manipulation; }
+.play { --word: 12px; --lead: 16px; --sink: 2px; position: relative; height: 100%; background: var(--ag-paper); }
 .play:is(:lang(zh), :lang(ko)) { --sink: calc((var(--lead) - 16px) / 2); }
 /* What lies over the board and under it has the edges of the board. The lens stands on the axis, whatever its room is. */
 .play > :is(.play-head, .play-ruler), .play-lower > :not(.play-over, .play-lens) { width: var(--board, calc(100% - 16px)); margin-inline: auto; }

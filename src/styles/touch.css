@@ -1,0 +1,42 @@
+/*
+ * What a finger may do by itself, for the whole game (docs/PHONE.md says why). Only this file speaks of touch-action, user-select,
+ * -webkit-touch-callout, -webkit-user-drag, the tap highlight and overscroll-behavior. What a style cannot say is in src/ui/app/touch.ts.
+ *
+ * --pinch: there only when the player has asked for the zoom with two fingers.
+ * --marks: whether words can be marked. A finger marks none; the mouse marks them as on any page.
+ */
+:root { -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y var(--pinch,); }
+:root[data-pinch] { --pinch: pinch-zoom; }
+:root[data-finger] { --marks: none; -webkit-touch-callout: none; }
+/* Nothing lies behind the end of a page. A page to read keeps the swipe of a computer that goes back; on a page of one screen the same two
+   fingers on the pad turn the ring. This stands on the root: on a box in it, it would keep a low window from scrolling. */
+:root:is([data-finger], :has(.screen)) { overscroll-behavior: none; }
+/* A box that scrolls forgets in WebKit what the parts around it allow. So every part says it again. `revert` is what the browser itself says:
+   its own rule alone lets the mouse mark words in an open sheet, while the page round it is out of reach. */
+*, ::before, ::after { touch-action: inherit; -webkit-user-select: var(--marks, revert); user-select: var(--marks, revert); }
+:root[data-finger] :is(a, img, svg) { -webkit-user-drag: none; }
+
+/* What is written in, and what somebody may want to take along: the sources of the history. */
+input, textarea, .history-sources { --marks: text; -webkit-touch-callout: default; }
+
+/* What turns, slides or is drawn on takes the whole finger, and is no text for the mouse either. */
+.instrument, .board-grid, .lens-window, .pad, .play-tools { --marks: none; }
+.instrument, .board-grid, .lens-window, .sheet-shade, .sheet-head { touch-action: var(--pinch, none); }
+/* In a window that is lower than its dial (base.css), as when two apps share the screen, a finger scrolls it up and down, and turns the ring
+   to the side. */
+@media (max-height: 439px) and (max-width: 559px), (max-height: 299px) { .instrument { touch-action: pan-y var(--pinch,); } }
+/* A part of the enlarged page is out of sight, and one finger moves it. */
+:root[data-near] :is(.instrument, .sheet-shade, .sheet-head) { touch-action: inherit; }
+.play-tape, .switch { touch-action: pan-y var(--pinch,); }
+/* Two fingers open the close view of a large board. The close view itself, and a page that is longer than its window, are moved by the browser. */
+.board-grid[data-opens] { touch-action: none; }
+.board-grid:is([data-gesture='pan'], [data-gesture='page']) { touch-action: inherit; }
+/* A finger that comes down while such a page is still on its way can turn its ring (motion/transition.ts hands it on), and does not pull at the window. */
+:root[data-way]:has(.app > .screen) { touch-action: none; }
+
+/* The end of a list is not a pull at what lies behind it. */
+.sheet-body, .ranking-list, .board-scroll[data-close] { overscroll-behavior: contain; }
+
+/* An iPhone with larger words has a page of another width than its own, and then Safari enlarges it where somebody taps twice, unless this
+   word forbids it. It lets two fingers through, and touch.ts stops those. */
+@supports (-webkit-touch-callout: none) { :root[data-larger]:not([data-pinch]) :is(button, a, label) { touch-action: manipulation; } }

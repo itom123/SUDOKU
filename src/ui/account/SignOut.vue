@@ -1,11 +1,11 @@
 <template>
   <Sheet :title="t('signOut')" @close="$emit('close')">
-    <p class="sheet-text" aria-live="polite">{{ t(stayed === 'unsaved' ? 'signOutLoses' : 'signOutFailed') }}</p>
+    <p class="sheet-text" aria-live="polite">{{ t(stayed === 'unsaved' ? 'signOutLoses' : stayed ? 'signOutFailed' : sending ? 'syncSaving' : 'signOutAsk') }}</p>
     <template #foot>
       <div class="sheet-foot">
         <button type="button" @click="$emit('close')">{{ t('cancel') }}</button>
         <button v-if="stayed === 'unsaved'" type="button" data-crit :aria-disabled="leaving || undefined" @click="leave(true)"><Icon name="logout" />{{ t('signOut') }}</button>
-        <button v-else type="button" data-ink :aria-disabled="leaving || undefined" @click="leave(true)">{{ t('retry') }}</button>
+        <button v-else type="button" data-ink :aria-disabled="leaving || undefined" @click="leave(stayed !== null)">{{ t(stayed ? 'retry' : 'signOut') }}</button>
       </div>
     </template>
   </Sheet>
@@ -13,7 +13,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/index.ts'
 import Icon from '../parts/Icon.vue'
-import { leave, leaving, stayed } from './leave.ts'
+import { leave, leaving, sending, stayed } from './leave.ts'
 import Sheet from './Sheet.vue'
 
 defineEmits<{ close: [] }>()

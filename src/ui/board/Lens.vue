@@ -3,7 +3,7 @@
     <!-- The box of the chosen cell, as large as the room allows: on a phone it shows the notes of a 12 x 12 or 15 x 15 board, and a
          finger meets its cells exactly. It says and does nothing that the board itself does not, so ears and keys pass it by. -->
     <div v-if="plan" ref="sight" class="lens-window" :style="{ left: `${seat.left}px`, top: `${seat.top}px`, width: `${plan.seenWidth}px`, height: `${plan.seenHeight}px` }"
-      @pointerdown="hand.down" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @contextmenu="hand.menu" @mousedown.prevent>
+      @pointerdown="hand.down" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @mousedown.prevent>
       <div class="lens-sight"><div ref="ground" class="lens-ground" :style="{ transform: `translate(${-plan.x[at.col]!}px, ${-plan.y[at.row]!}px)` }">
         <Picture v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, peers: false, covered: false, large: false, play: false, aimed: -1 }" />
       </div></div>
@@ -12,12 +12,12 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BoardMarks, BoardView } from './contract.ts'
 import Edge from './Edge.vue'
 import { planOf } from './geometry.ts'
 import Picture from './Picture.vue'
-import { pointerOn } from './pointer.ts'
+import { onBeside, pointerOn } from './pointer.ts'
 import { useRoom } from './room.ts'
 
 /** The same as for Board.vue; `cell` is the cursor, whose box is shown. All of a box sees the cursor, so there is no halftone. */
@@ -41,12 +41,14 @@ const hand = pointerOn({
   },
   choose: (cells, how) => emit('choose', cells, how), press: cell => emit('press', cell), hold: cell => emit('hold', cell), aim() {}, open() {},
 })
-onBeforeUnmount(hand.end)
+let deaf = () => {}
+onMounted(() => { deaf = onBeside(() => sight.value, hand.beside) })
+onBeforeUnmount(() => { deaf(); hand.end() })
 </script>
 <style>
 .lens { position: relative; min-width: 0; }
 :where(.lens) { width: 100%; height: 100%; }
-.lens-window { position: absolute; cursor: pointer; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.lens-window { position: absolute; cursor: pointer; }
 .lens-sight { position: absolute; inset: 0; overflow: hidden; }
 .lens-ground { position: absolute; top: 0; left: 0; }
 </style>

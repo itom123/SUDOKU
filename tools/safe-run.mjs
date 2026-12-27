@@ -1,5 +1,5 @@
 // Runs a tool on the first eight logical processors at low priority. Core 5 (logical 10 and 11) of the build PC is faulty under load.
-// Others work on this PC too. So all heavy runs of a checkout share few places: one for a browser, two for everything else. Whoever
+// Others work on this PC too. So all heavy runs of a checkout share few places: one for a browser, one for everything else. Whoever
 // comes later waits. What a run starts itself belongs to it and does not wait again. On other machines the tool just runs.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -7,10 +7,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const args = process.argv.slice(2), here = process.platform === 'win32', line = args.join(' ')
-const PLACES = { browser: 1, work: 2 }, WORKERS = 2, HOUR = 3_600_000
+const PLACES = { browser: 1, work: 1 }, WORKERS = 2, HOUR = 3_600_000
 const lane = /playwright|audit|shot|gates|film|look/i.test(line) ? 'browser' : 'work'
 const stays = /serve|proxy|worker[\\/]test[\\/]dev|vite\.js(?!.* build)/i.test(line) && !/ test\b/.test(line) // a server would keep its place for ever
-const folder = path.join(fileURLToPath(import.meta.url).split(/[\\/]scratch[\\/]/)[0].replace(/[\\/]tools[\\/][^\\/]*$/, ''), 'scratch', '.queue')
+/** All worktrees share the places of the checkout that they came from: a worktree has a file .git that names it. */
+function home() {
+  const root = fileURLToPath(import.meta.url).split(/[\\/]scratch[\\/]/)[0].replace(/[\\/]tools[\\/][^\\/]*$/, '')
+  try { return /^gitdir: (.+?)[\\/]\.git[\\/]worktrees[\\/]/.exec(fs.readFileSync(path.join(root, '.git'), 'utf8'))?.[1] ?? root } catch { return root }
+}
+const folder = path.join(home(), 'scratch', '.queue')
 
 const isAlive = pid => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
 /** Takes a free place, or one that a run left behind when it was stopped. */

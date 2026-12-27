@@ -47,7 +47,7 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
 /* The keys share the height that the page gives, 44 to 76px each. No frame: only hairlines between the columns. */
 .pad { --pad-least: calc(var(--ag-size-md) + var(--ag-space-02)); --pad-most: calc(var(--ag-size-xl) + var(--ag-space-04));
   display: grid; grid-template-columns: repeat(var(--pad-across), minmax(0, 1fr)); grid-template-rows: repeat(var(--pad-down), minmax(calc(var(--pad-share) * var(--pad-least)), calc(var(--pad-share) * var(--pad-most))));
-  max-height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  max-height: 100%; }
 .pad-line { grid-row: 1 / -1; width: var(--ag-line); margin-block: var(--ag-space-03); background: var(--ag-wall); }
 .pad-key { display: grid; place-items: center; min-width: 0; container-type: size; }
 .pad-face { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); }

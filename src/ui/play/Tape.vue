@@ -61,7 +61,7 @@ function up(event: PointerEvent) { if (from?.id !== event.pointerId) return; sli
 function press(event: MouseEvent) { if (slid) { slid = false; event.stopPropagation() } }
 </script>
 <style>
-.play-tape { container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); min-width: 0; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.play-tape { container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); min-width: 0; }
 /* The drawing has the line of the signs beside it, and the words that of their words. */
 .play-tape-drawing { position: absolute; top: calc(4px + var(--sink) / 2); left: 0; width: 100%; height: 24px; pointer-events: none; overflow: hidden; fill: var(--ag-ink); shape-rendering: crispEdges; }
 .play-tape-drawing > .play-tape-rest { fill: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }

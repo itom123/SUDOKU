@@ -11,7 +11,9 @@ import { cellAt, passed, type Plan, type Point } from './geometry.ts'
  *   pan     the browser moves the close view, and a tap chooses.
  *   page    the browser moves the page, and a tap chooses.
  * In the last three a finger that rests gathers cells from then on. Two fingers that spread open the close view where there
- * is one; elsewhere they are the zoom of the browser.
+ * is one; elsewhere they do nothing, unless the player has asked for the zoom of the browser (docs/PHONE.md).
+ * Two hands: a second finger on the board chooses when it lifts and has not moved, because the first one may only hold the phone. And
+ * when a finger comes down beside the board, as on a key, the cell under the one on the board is chosen at that moment.
  */
 export type Gesture = 'gather' | 'aim' | 'pan' | 'page'
 export interface Board {
@@ -33,12 +35,21 @@ export interface Board {
 }
 const DOUBLE_MS = 400, REST_MS = 400, HOLD_MS = 500, SLOP = 10, SPREAD = 1.2
 
+/** Calls back when a finger comes down anywhere but on this part, before anything else hears of it. Returns the way to stop. */
+export function onBeside(part: () => Element | null, then: () => void): () => void {
+  const hear = ({ pointerType, target }: PointerEvent): void => { if (pointerType === 'touch' && !part()?.contains(target as Node)) then() }
+  addEventListener('pointerdown', hear, true)
+  return () => removeEventListener('pointerdown', hear, true)
+}
+
 interface Stroke {
   id: number; touch: boolean; from: Point; last: Point
   /** The finger chooses when it lifts, and it may look for its cell first. */
   waits: boolean; aims: boolean
   /** The cells touched so far, in order. */
   cells: number[]
+  /** The cell under a finger that aims, and the one that was chosen for it before it lifted, because of another finger; else -1. */
+  under: number; early: number
   /** What was chosen before; the stroke adds to it, or takes away when it began on one of these cells. */
   before: readonly number[]; add: boolean; take: boolean
   /** `held`: the finger has rested on one cell, and that has been said. */
@@ -76,17 +87,20 @@ export function pointerOn(board: Board) {
     const touch = event.pointerType === 'touch', at = board.place(event), gesture = board.gesture()
     if (!at) return
     if (touch) fingers.set(event.pointerId, at)
+    const cell = cellOf(at)
     if (fingers.size > 1) {
       // The first finger was not meant to choose
-      if (stroke?.mode === 'gather' && stroke.cells.length === 1) board.choose([...stroke.before], 'one')
+      let before = board.chosen()
+      if (stroke?.mode === 'gather' && stroke.cells.length === 1) board.choose([...(before = stroke.before)], 'one')
       end()
       apart = fingers.size === 2 && board.opens() ? distance(...pair()) : 0
+      if (cell >= 0) stroke = { id: event.pointerId, touch, waits: true, aims: false, from: at, last: at, cells: [cell], under: cell, early: -1, before, add: false, take: false, mode: 'wait' }
       return
     }
     if (stroke || (!touch && event.button)) return
-    const cell = cellOf(at), add = !touch && (event.shiftKey || event.metaKey || (event.ctrlKey && !mac)), before = board.chosen(), waits = touch && gesture !== 'gather'
+    const add = !touch && (event.shiftKey || event.metaKey || (event.ctrlKey && !mac)), before = board.chosen(), waits = touch && gesture !== 'gather'
     if (cell < 0) return
-    stroke = { id: event.pointerId, touch, waits, aims: touch && gesture === 'aim', from: at, last: at, cells: [cell], before, add, take: add && before.includes(cell), mode: waits ? 'wait' : 'gather' }
+    stroke = { id: event.pointerId, touch, waits, aims: touch && gesture === 'aim', from: at, last: at, cells: [cell], under: cell, early: -1, before, add, take: add && before.includes(cell), mode: waits ? 'wait' : 'gather' }
     if (stroke.aims) board.aim(cell)
     if (waits) stroke.rest = setTimeout(() => { if (stroke) { stroke.mode = 'gather'; board.aim(-1); board.choose([cell], 'one') } }, REST_MS)
     else {
@@ -101,8 +115,7 @@ export function pointerOn(board: Board) {
     if (fingers.has(event.pointerId)) fingers.set(event.pointerId, at)
     if (apart) {
       const [a, b] = pair(), now = distance(a, b)
-      if (now > apart * SPREAD && now - apart > 2 * SLOP) { apart = 0; board.open(cellOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) }
-      return
+      if (now > apart * SPREAD && now - apart > 2 * SLOP) { apart = 0; end(); board.open(cellOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) }
     }
     if (!plan || stroke?.id !== event.pointerId) return
     if (stroke.mode === 'gather' || stroke.mode === 'held') {
@@ -113,27 +126,35 @@ export function pointerOn(board: Board) {
     }
     const cell = cellOf(at)
     if (distance(at, stroke.from) > SLOP || (stroke.aims && cell !== stroke.cells[0])) { stroke.mode = 'moved'; clearTimeout(stroke.rest) }
-    if (stroke.aims) board.aim(cell)
+    if (stroke.aims) { stroke.under = cell; board.aim(cell) }
   }
   function up(event: PointerEvent) {
     fingers.delete(event.pointerId)
     if (fingers.size < 2) apart = 0
     if (stroke?.id !== event.pointerId) return
-    const { waits, aims, mode, cells, before, add } = stroke, cell = mode === 'moved' && aims ? cellOf(board.place(event)) : cells[0]!
+    const { waits, aims, mode, cells, before, add, early } = stroke, cell = mode === 'moved' && aims ? cellOf(board.place(event)) : cells[0]!
     end()
     acted = performance.now()
-    if (mode === 'gather') {
-      if (cells.length > 1 || add) return
-      if (waits) board.hold(cell); else tap(cell, before, false)
-    } else if (cell >= 0 && (mode === 'wait' || (mode === 'moved' && aims))) tap(cell, before, true)
+    if (mode === 'held' || cell < 0 || (mode === 'gather' ? cells.length > 1 || add : mode === 'moved' && !aims)) return
+    if (cell === early) board.press(cell)
+    else if (mode === 'gather' && waits) board.hold(cell)
+    else tap(cell, before, mode !== 'gather')
   }
   return {
     down, move, up,
     cancel(event: PointerEvent) { fingers.delete(event.pointerId); apart = 0; if (stroke?.id === event.pointerId) end() },
+    /** Another finger comes down beside the board. The cell under the one on the board is chosen now, and stays so when that one lifts. By resting it asks for nothing any more. */
+    beside() {
+      if (!stroke?.touch || stroke.mode === 'held') return
+      const { aims, mode, cells, under } = stroke, cell = aims ? under : cells[0]!
+      clearTimeout(stroke.rest)
+      if (cell < 0 || (mode === 'moved' && !aims)) return
+      stroke.early = cell
+      stroke.before = [cell]
+      if (mode !== 'gather') board.choose([cell], 'one')
+    },
     /** A finger that gathers cells must not move the view. */
     hold(event: TouchEvent) { if ((stroke?.mode === 'gather' || stroke?.mode === 'held') && event.cancelable) event.preventDefault() },
-    /** Long press on Android would open a menu. */
-    menu(event: Event) { if (stroke?.touch) event.preventDefault() },
     /** Screen readers and switches press without a pointer. */
     click(event: MouseEvent) {
       const cell = Number((event.target as HTMLElement).dataset.cell ?? -1)

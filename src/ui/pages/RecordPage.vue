@@ -71,10 +71,10 @@ const readings = computed(() => {
 })
 </script>
 <style>
-/* Twelve rows of 24px and what stands round them need so much. In a lower window, as when the page is enlarged, it scrolls over that. */
-@media (max-height: 567px) and (max-width: 559px) { .app:has(> .screen.record:not(.play)) { height: 568px; } }
-@media (max-height: 357px) and (min-width: 560px) { .app:has(> .screen.record:not(.play)) { height: 358px; } }
-.record { container-type: size; position: relative; justify-content: space-between; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); font-size: 12px; line-height: 16px; }
+/* Twelve rows of 24px and what stands round them need so much, over the bar of a phone. In a lower window, as when the page is enlarged, it scrolls over that. */
+@media (max-height: 567px) and (max-width: 559px) { .app:has(> .screen.record:not(.play)) { height: calc(568px + env(safe-area-inset-bottom)); } }
+@media (max-height: 357px) and (min-width: 560px) { .app:has(> .screen.record:not(.play)) { height: calc(358px + env(safe-area-inset-bottom)); } }
+.record { container-type: size; position: relative; justify-content: space-between; padding-bottom: env(safe-area-inset-bottom); font-size: 12px; line-height: 16px; }
 /* A cell is as wide as the page allows, and a row is a target: never lower than 24px where there is any room for it. --side: beside the
    board, for the number of a row at the one edge of the page and its count at the other. --rest: what all but the large number needs, with more air in a higher window. */
 .record > * { flex: none; --edge: var(--ag-margin); --ticks: 16px; --cell: round(down, min((100cqw - 2 * var(--edge) - 44px) / 12, (100cqh - max(250px, 45cqh)) / 12, 52px), 1px); --row: max(24px, var(--cell)); --side: calc((100cqw - 12 * var(--cell)) / 2 - var(--edge)); --rest: calc(12 * var(--row) + 2 * var(--ticks) + 196px + clamp(0px, (100cqh - 604px) * 0.58, 50px)); }
@@ -142,7 +142,7 @@ const readings = computed(() => {
   .record-board > li { width: calc(12 * var(--cell) + 2 * var(--beside)); margin-inline: auto; padding: 0; }
   .record-board a { grid-template-columns: calc(var(--beside) - 8px) auto calc(var(--beside) - 8px); }
   .record-ruler { width: calc(12 * var(--cell)); margin: 0 auto auto; }
-  .record-acts { position: absolute; inset: auto 0 0; }
+  .record-acts { position: absolute; inset: auto 0 env(safe-area-inset-bottom); }
 }
 @container (min-aspect-ratio: 6 / 5) and (min-width: 1200px) { .record > * { --beside: 144px; } .record-level { display: flex; flex-direction: row-reverse; gap: 8px; } .record-level > em { display: inline; } }
 /* Low, as on a phone on its side: the board takes the whole height, and the ruler stands under the number. */
@@ -150,7 +150,7 @@ const readings = computed(() => {
   .record > * { --cell: round(down, min((100cqw - clamp(240px, 42cqw, 420px)) / 12, (100cqh - 32px) / 12), 1px); --row: max(min(24px, (100cqh - 24px) / 12), var(--cell)); }
   .record-big { top: 36%; row-gap: 12px; }
   .record > .record-board { margin-block: auto; padding-bottom: 0; }
-  .record-ruler { position: absolute; left: var(--edge); bottom: 48px; width: calc(var(--side) - 48px); margin: 0; }
+  .record-ruler { position: absolute; left: var(--edge); bottom: calc(48px + env(safe-area-inset-bottom)); width: calc(var(--side) - 48px); margin: 0; }
   .record-twins { row-gap: 8px; }
   .record-top > .record-twins { bottom: calc(56% + 4px); }
   .record-time > .record-twins { top: calc(44% + 4px); }

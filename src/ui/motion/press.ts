@@ -3,7 +3,7 @@
  * touched point stands in --press-x, --press-y and --press-r, the way to its farthest corner. motion.css says which controls are
  * flooded from there; any other part can go by data-pressed as well.
  */
-const CONTROL = 'button, a[href], label, .ink-press'
+export const CONTROL = 'button, a[href], label, .ink-press'
 /** A short tap is seen for so long. In a list that scrolls, the finger may be about to pull it: there the answer waits a moment. */
 const LEAST = 90, PULL = 70
 

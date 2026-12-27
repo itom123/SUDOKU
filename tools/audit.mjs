@@ -4,9 +4,10 @@
 // is one. It changes nothing. What may stand outside a gate is written with its reason in tools/audit-exceptions.json.
 // Sheets: the settings from every page that has their mark, and the sign-in from there; every other sheet from one page. With
 // --pages alone no sheet is opened. The sheets of a player who is signed in get answers that are made up here.
-import { chromium } from '@playwright/test'
+import { chromium, devices } from '@playwright/test'
 import fs from 'node:fs'
 import { decode } from '../src/engine/codec.ts'
+import { solverFor } from '../src/engine/solver.ts'
 import { newGame, write } from '../src/game/game.ts'
 import { pack } from '../src/game/save.ts'
 
@@ -19,17 +20,23 @@ const LANGS = option('langs', 'en,zh,ko').split(',')
 const THEMES = option('theme', 'light').split(',')
 
 const PLAYER = { id: 'audit', username: 'mira', displayName: 'Mira Featherstone' }
-/** Board 1-1 with so many digits of the player's own in it. */
-function copyOf(digits, elapsed, at) {
-  const { levels } = JSON.parse(fs.readFileSync(new URL('../src/data/boards/campaign.json', import.meta.url), 'utf8')), { shape, grid } = decode(levels[0].stages[0].givens)
-  const free = [...grid.keys()].filter(cell => !grid[cell]).slice(0, digits)
-  const game = free.reduce((all, cell, i) => write(all, [cell], i % shape.n + 1), newGame({ stage: '1-1', shape, givens: grid, solution: new Uint8Array(shape.size) }))
+const { shape, grid } = decode(JSON.parse(fs.readFileSync(new URL('../src/data/boards/campaign.json', import.meta.url), 'utf8')).levels[0].stages[0].givens)
+const free = [...grid.keys()].filter(cell => !grid[cell]), { solution } = solverFor(shape)(grid), last = free.at(-1)
+/** Board 1-1 with so many digits of the player's own in it, right or wrong. */
+function copyOf(digits, elapsed, at, right = false) {
+  const game = free.slice(0, digits).reduce((all, cell, i) => write(all, [cell], right ? solution[cell] : i % shape.n + 1), newGame({ stage: '1-1', shape, givens: grid, solution: new Uint8Array(shape.size) }))
   return { stage: '1-1', state: pack(game), elapsed, at }
 }
 const settings = page => page.click('.top-marks button'), deeper = level => async page => { await settings(page); await page.click(`[data-level=${level}]`) }
+const leave = async page => { await settings(page); await page.click('.settings-act') }
+/** Writes the last digit of a board that is nearly done. */
+const finish = async page => { await page.locator(`[role=gridcell][data-cell="${last}"]`).click({ force: true }); await page.keyboard.press(String(solution[last])); await page.locator('.play-done').waitFor() }
+const FINGER = { hasTouch: true, isMobile: true }, UPRIGHT_AND_ASIDE = [[320, 568], [390, 844], [568, 320], [844, 390]]
 /**
  * The ways to the sheets that are opened from one page. `player`: somebody is signed in. `other`: his account has another copy of a
- * board that he has here. `cut`: nothing that he has done reaches his account.
+ * board that he has here. `cut`: nothing that he has done reaches his account. `guest`: somebody who is not signed in has done a board;
+ * `nearly`: and another one but for its last digit. `phone`: the browser, where it is not the one of a computer. `bare`: no sheet opens, the
+ * page itself has something else to show. `sizes`: where this can be seen, if that is not everywhere.
  */
 const WAYS = {
   board: { go: deeper('board') },
@@ -37,16 +44,26 @@ const WAYS = {
   erase: { go: async page => { await deeper('data')(page); await page.locator('dialog button.sheet-line').last().click() } },
   account: { player: true, go: settings },
   ranking: { player: true, go: deeper('ranking') },
-  'sign-out': { player: true, cut: true, go: async page => { await settings(page); await page.click('.settings-act') } },
+  'sign-out': { player: true, go: leave },
+  'sign-out-loses': { player: true, cut: true, go: async page => { await leave(page); await page.locator('.sheet-foot > [data-crit]').waitFor() } },
   copies: { player: true, other: true, go: page => page.waitForSelector('dialog .copies') },
   wrong: { go: async page => { await settings(page); await page.click('button.settings-account'); await page.click('dialog button[type=submit]') } },
   keys: { path: '/play/1-1', go: async page => { await page.locator('[role=gridcell]').first().waitFor(); await page.keyboard.press('?') } },
   closed: { path: '/level/3', go: page => page.locator('button.tile').first().click() },
+  licence: { path: '/about', go: page => page.locator('.about-text li button').first().click() },
+  // A finger has lines of its own in the settings, and an iPhone is shown how the game gets an icon.
+  finger: { phone: FINGER, go: settings },
+  'finger-board': { phone: FINGER, go: deeper('board') },
+  icon: { phone: { userAgent: devices['iPhone 15'].userAgent }, guest: true, go: async page => { await settings(page); await page.click('[data-level=board] + .sheet-line') } },
+  // On a phone the pause has the whole screen among its acts, and the finished board offers it, or asks before it begins the board anew.
+  pause: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, path: '/play/1-1', go: async page => { await page.locator('.play-head-time').click(); await page.locator('.play-pause').waitFor() } },
+  offer: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-hear').waitFor() } },
+  again: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-top > button').nth(1).click(); await page.locator('.play-done-hear > button').nth(1).waitFor() } },
 }
 const wanted = option('sheets', args.includes('--pages') ? 'none' : 'all'), ALL = ['settings', 'sign-in', ...Object.keys(WAYS)]
 const SHEETS = new Set(wanted === 'all' ? ALL : wanted === 'none' ? [] : wanted.split(','))
 for (const name of SHEETS) if (!ALL.includes(name)) throw new Error(`there is no sheet ${name}: ${ALL.join(', ')}`)
-async function serve(context, { player, other, cut }) {
+async function serve(context, { player, other, cut, guest, nearly }) {
   const json = body => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }), now = Date.now()
   await context.route('**/api/**', route => {
     const url = new URL(route.request().url()), path = url.pathname.slice(5)
@@ -59,6 +76,7 @@ async function serve(context, { player, other, cut }) {
     localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(who))
     localStorage.setItem(`ag-sudoku:v1:p${who.id}`, JSON.stringify({ records: [], games, settings: null }))
   }, [PLAYER, other || cut ? [copyOf(6, 321_000, now - 3_600_000)] : []])
+  if (guest || nearly) await context.addInitScript(kept => { localStorage.setItem('ag-sudoku:v1:guest', kept); localStorage.removeItem('ag-sudoku:offered') }, JSON.stringify({ records: [{ stage: nearly ? '1-2' : '1-1', first: now, best: 321_000, clean: true, plays: 1 }], games: nearly ? [copyOf(free.length - 1, 321_000, now - 3_600_000, true)] : [], settings: null }))
 }
 const GATES = new Set(option('gates', 'centre,twins,space,edges,type,target').split(','))
 const RULES = {
@@ -246,13 +264,13 @@ async function offCentre(page, lab) {
 async function work() {
   for (let job; (job = jobs.shift());) {
     const { path, lang, theme, world, steps } = job
-    const context = await browser.newContext({ deviceScaleFactor: POINTS, reducedMotion: 'reduce', colorScheme: theme, viewport: { width: SIZES[0][0], height: SIZES[0][1] }, serviceWorkers: 'block' })
+    const context = await browser.newContext({ deviceScaleFactor: POINTS, reducedMotion: 'reduce', colorScheme: theme, viewport: { width: SIZES[0][0], height: SIZES[0][1] }, serviceWorkers: 'block', ...world?.phone })
     await context.addInitScript(l => { try { localStorage.setItem('ag-sudoku:locale', l) } catch { /* no storage */ } }, lang)
     // The development server loads a page anew when somebody saves a file. Not one that is being measured.
     await context.routeWebSocket(/.*/, () => {})
     if (world) await serve(context, world)
     const page = await context.newPage(), lab = await context.newPage()
-    for (const [width, height] of SIZES) {
+    for (const [width, height] of world?.sizes ?? SIZES) {
       await page.setViewportSize({ width, height })
       const at = `${width}${lang === 'en' ? '' : ' ' + lang}${theme === 'light' ? '' : ' ' + theme}`
       const noteOn = where => (gate, what, fault) => { const key = `${gate}|${where}|${what}|${fault}`, f = faults.get(key) ?? { gate, path: where, where: what, what: fault, at: [] }; if (!f.at.includes(at)) f.at.push(at); faults.set(key, f) }
@@ -269,7 +287,7 @@ async function work() {
           // A page with a line of its own has no marks, and so no way to the settings.
           if (!world && !await page.locator('.top-marks button').count()) break
           await go(page)
-          await page.locator('dialog[open]').waitFor()
+          if (!world?.bare) await page.locator('dialog[open]').waitFor()
           await page.mouse.move(0, 0)
           await page.waitForTimeout(120)
           opened++

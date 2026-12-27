@@ -5,18 +5,19 @@
       <template #default="{ option }"><span class="play-mode"><span><b>{{ option.label }}</b><i>× {{ MODE_FACTOR[option.value] }}</i></span><small>{{ option.says }}</small></span></template>
     </Segments>
     <div class="play-pause-acts">
-      <Tool v-for="act in acts" :key="act.id" :word="act.word" @click="$emit('act', act.id)"><Icon v-if="act.icon" :name="act.icon" :size="24" /><svg v-else class="play-pause-sliders" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h22M1 12h22M1 19h22" /><path d="M6 1.5h4v7h-4zM15 8.5h4v7h-4zM4 15.5h4v7h-4z" /></svg></Tool>
+      <Tool v-for="act in acts" :key="act.id" :word="act.word" :aria-pressed="act.on" @click="$emit('act', act.id)"><Icon v-if="act.icon" :name="act.icon" :size="24" /><svg v-else class="play-pause-sliders" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h22M1 12h22M1 19h22" /><path d="M6 1.5h4v7h-4zM15 8.5h4v7h-4zM4 15.5h4v7h-4z" /></svg></Tool>
     </div>
     <button ref="main" type="button" class="ink-button" data-foot @click="$emit('on')">{{ t('hub.continue') }}</button>
   </section>
 </template>
 <script lang="ts">
-export type PauseAct = 'fill' | 'check' | 'again' | 'print' | 'share' | 'settings'
+export type PauseAct = 'fill' | 'check' | 'again' | 'print' | 'full' | 'share' | 'settings'
 </script>
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { MODES, MODE_FACTOR, type Mode } from '../../game/score.ts'
 import { t } from '../../i18n/index.ts'
+import { isFull, wayToFull } from '../app/screen.ts'
 import Segments from '../motion/Segments.vue'
 import Icon from '../parts/Icon.vue'
 import type { IconName } from '../parts/iconPaths.ts'
@@ -26,10 +27,12 @@ const props = defineProps<{ mode: Mode; opens: (mode: Mode) => boolean; notes: b
 defineEmits<{ mode: [mode: Mode]; on: []; act: [act: PauseAct] }>()
 const main = ref<HTMLButtonElement | null>(null)
 const modes = computed(() => MODES.map(value => { const closed = !props.opens(value); return { value, closed, label: t(`mode.${value}`), says: t(closed ? 'mode.closed' : `mode.${value}.says`) } }))
+/** A phone that gives the game the whole screen has more use for that than for a printer. */
+const whole = matchMedia('(pointer: coarse)').matches && wayToFull() === 'full'
 /** What is rare comes first, what helps last. The notes can be switched off: then the very last place is empty, and no other act moves. */
 const acts = computed(() => {
-  const all: { id: PauseAct; icon?: IconName; word: string }[] = [
-    { id: 'share', icon: 'link', word: t('pause.share') }, { id: 'print', icon: 'print', word: t('pause.print') }, { id: 'settings', word: t('settings') },
+  const all: { id: PauseAct; icon?: IconName; word: string; on?: boolean }[] = [
+    { id: 'share', icon: 'link', word: t('pause.share') }, whole ? { id: 'full', icon: isFull.value ? 'shrink' : 'expand', word: t('set.full'), on: isFull.value } : { id: 'print', icon: 'print', word: t('pause.print') }, { id: 'settings', word: t('settings') },
     { id: 'again', icon: 'refresh', word: t('pause.again') }, { id: 'check', icon: 'check', word: t('pause.check') }, { id: 'fill', icon: 'notes', word: t('pause.fill') },
   ]
   return props.notes ? all : all.slice(0, -1)

@@ -84,7 +84,7 @@ const way = computed(() => wayTo(asked.value!))
 </script>
 <style>
 /* The page hangs on the columns of its wall: the parts of the head begin in their columns where the numbers of the boards begin in theirs. */
-.level { --edge: 16px; --columns: 3; --digit: 192px; --head: 168px; --plate: 64px; --lines: 4; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); font-size: 12px; line-height: 16px; }
+.level { --edge: 16px; --columns: 3; --digit: 192px; --head: 168px; --plate: 64px; --lines: 4; font-size: 12px; line-height: 16px; }
 .level-line { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); height: 48px; }
 .level-line > a { display: flex; align-items: center; min-width: 0; padding-inline: var(--edge) 0; }
 .level-line > a:last-child { justify-content: flex-end; padding-inline: 0 var(--edge); text-align: right; }
@@ -139,7 +139,7 @@ const way = computed(() => wayTo(asked.value!))
 /* There the count stands on the line of the number, over the right end of the wall. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (min-height: 560px) { .level-title strong { position: absolute; right: var(--edge); bottom: 24px; font-size: 28px; line-height: 0.73; } }
 @media (max-height: 559px) and (min-width: 560px) {
-  .level { --digit: 112px; --head: auto; --lines: 6; display: grid; grid-template: 44px minmax(0, 1fr) 44px / minmax(200px, 30%) minmax(0, 1fr); }
+  .level { --digit: 112px; --head: auto; --lines: 6; display: grid; grid-template: 44px minmax(0, 1fr) auto / minmax(200px, 30%) minmax(0, 1fr); }
   .level-line, .level-foot { grid-column: 1 / -1; }
   .level-line { height: 44px; }
   .level-head { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); padding: 0 var(--edge) 8px; overflow: hidden; }

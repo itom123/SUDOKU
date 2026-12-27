@@ -60,7 +60,7 @@ watch(choosing, open => { pens.value = open ? 'lie' : 'sink' })
 defineExpose({ /** Whether there was something to close. */ close: () => { const open = choosing.value; choosing.value = false; return open } })
 </script>
 <style>
-.play-tools { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); height: 52px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.play-tools { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); height: 52px; }
 .play-tools[data-pens='lie'] > :not(.shutter) { visibility: hidden; transition: visibility 0s var(--ink-slide); }
 /* A pen that was chosen stands at once, here and on the paper: only the paper moves. */
 .play-tools[data-pens='sink'] :is(.segments-block, .play-tool-ink) { transition: none; }

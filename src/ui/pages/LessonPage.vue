@@ -1,7 +1,7 @@
 <template>
   <main v-if="known" class="screen lesson" :data-zone="zoneOf(levelOf(known))"><div class="lesson-room">
     <header class="lesson-top" :style="{ '--widest': widest }">
-      <a class="lesson-back ink-press" href="/lessons" :aria-label="t('lessonAll')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span aria-hidden="true">{{ t('lessons') }}</span></a>
+      <a class="lesson-back ink-press" href="/lessons" :aria-label="t('back')" @click.prevent="back('/lessons')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span aria-hidden="true">{{ t('back') }}</span></a>
       <h1 tabindex="-1">{{ t(`technique.${known}`) }}</h1>
       <p><b>{{ t(`family.${FAMILIES.find(f => (f.lessons as readonly string[]).includes(known!))!.id}`) }}</b><span>{{ t('lessonNumber', { n: ORDER.indexOf(known) + 1 }) }}</span></p>
     </header>
@@ -29,7 +29,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch }
 import { FAMILIES, ORDER, isLesson, levelOf, positionsOf, type Position } from '../../data/lessons.ts'
 import type { Mark } from '../../engine/logic/types.ts'
 import { t } from '../../i18n/index.ts'
-import { go } from '../app/router.ts'
+import { back, go } from '../app/router.ts'
 import { session, setSetting } from '../app/session.ts'
 import Board from '../board/Board.vue'
 import type { BoardMarks, BoardView } from '../board/contract.ts'

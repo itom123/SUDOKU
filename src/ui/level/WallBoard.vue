@@ -71,6 +71,8 @@ const spoken = computed(() => listed(props.stage.id, t(`state.${state.value}`), 
 .tile-foot i[data-clean] { border-width: 4px; }
 /* A narrow board has no room for the ring beside a time with hours. */
 @container (max-width: 125px) { .tile-foot[data-long] i { display: none; } }
+/* Nor has one on a small phone that lies on its side, between its camera and its other edge. */
+@container (max-width: 79px) { .tile-face { --inset: 4px; } .tile-foot i { display: none; } }
 @media (hover: hover) { .tile:hover > .tile-face { --ground: var(--ag-hover); --filled: var(--ag-ink-hover); } }
 /* The flood of a press is ink on paper, paper on ink, and on a board that is both each where it belongs. */
 .tile[data-state='started']::after { background: #fff; mix-blend-mode: difference; }
