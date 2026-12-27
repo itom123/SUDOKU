@@ -21,7 +21,7 @@ const unitWords = (shape: Shape, unit: number, keys: typeof KIND | typeof UNIT):
 
 /** After an act of the player. `tells`: the game may speak of broken rules. Empty when there is nothing to say. */
 export function newsInWords(news: News, game: Game, tells: boolean): string {
-  const { came, went, noted, unnoted, painted, unpainted, units, clash } = news, { shape } = game, [first] = came
+  const { came, went, noted, unnoted, painted, unpainted, units, clash, barred: [bar] } = news, { shape } = game, [first] = came
   const complete = units.map(unit => unitWords(shape, unit, KIND))
   if (first) {
     const sign = symbol(first.digit), left = remaining(game)[first.digit]!
@@ -30,6 +30,7 @@ export function newsInWords(news: News, game: Game, tells: boolean): string {
     return together(left ? t('say.placed', { sign, n: left }) : t('say.placedLast', { sign }), ...complete)
   }
   if (went.length) return t('say.erased')
+  if (tells && bar) return t('say.noteClash', { sign: symbol(bar.digit), place: placeOf(shape, bar.by[0]!) })
   if (popcount(noted) > 1) return t('fill.done')
   if (noted) return t('say.noteOn', { sign: signs(noted) })
   if (unnoted) return popcount(unnoted) > 1 ? t('say.erased') : t('say.noteOff', { sign: signs(unnoted) })

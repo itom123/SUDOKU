@@ -12,13 +12,13 @@
         <p v-else-if="beginner && table.free.value" class="play-says">{{ rule[0] }}<i v-if="shape.n > 9">{{ signs }}</i><template v-else>{{ signs }}</template>{{ rule[1] }}<span v-if="layout.name !== 'stack'">{{ t('first.how') }}</span></p>
       </div>
       <div ref="place" class="play-board" data-part="figure">
-        <Board ref="board" :view="table.view.value" :marks="table.marks.value" :chosen="table.hand.value.cells" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :peers="settings.peers" :covered="covered"
+        <Board ref="board" :view="table.view.value" :marks="table.marks.value" :chosen="table.hand.value.cells" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :barred="barred" :peers="settings.peers" :covered="covered"
           :zoom="covered ? 'fit' : zoom" :large="settings.large" :label="boardLabel(shape)" :brief="settings.briefSpeech" about="board-keys" @choose="(cells, how) => table.touch(cells, how, keyed)" @hold="table.like" @aim="aimed = $event" @update:zoom="see" @views="measured" />
       </div>
       <div class="play-lower">
-        <Lens v-if="under === 'lens'" class="play-lens" :inert="paper !== null" :view="table.view.value" :cell="aimed < 0 ? cellOf(table) : aimed" :marks="table.marks.value" :chosen="aimed < 0 ? table.hand.value.cells : [aimed]" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value"
+        <Lens v-if="under === 'lens'" class="play-lens" :inert="paper !== null" :view="table.view.value" :cell="aimed < 0 ? cellOf(table) : aimed" :marks="table.marks.value" :chosen="aimed < 0 ? table.hand.value.cells : [aimed]" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :barred="barred"
           @choose="(cells, how) => table.touch(cells, how, false)" @hold="table.like" />
-        <NoteLine v-else-if="under === 'line'" :inert="paper !== null" :shape="shape" :notes="cursorNotes" />
+        <NoteLine v-else-if="under === 'line'" :inert="paper !== null" :shape="shape" :notes="cursorNotes" :barred="cursorBarred" />
         <Tools ref="tools" :data-arrive="arriving || undefined" v-bind="{ shape, note, zoom: zooms ? zoom ?? 'fit' : undefined }" :wide="wide" :begin="beginner && table.free.value && layout.name === 'stack' ? t('first.how') : undefined" :past="table.steps.value.past" :future="table.steps.value.future" :pen="table.hand.value.pen" :notes="settings.notes" :hinted="table.hint.value !== null || table.panel.value?.is === 'hint'"
           :style="{ '--tools': 3 + Number(zooms) }" :inert="wide ? covered : paper !== null" @turn="turn" @erase="erase" @notes="toNotes" @pen="takeUp" @hint="table.askHint()" @zoom="turnView" @keys="listed = true" />
         <Keys v-bind="{ shape, digits: table.game.value.digits }" :inert="paper !== null" :left="table.missing.value" :armed="table.hand.value.armed" :held="table.held.value" :pen="table.pen.value" :chosen="table.hand.value.pen" :pens="wide" :notes="settings.notes" :maps="settings.counts"
@@ -46,6 +46,7 @@ const way: { gone: { last: string; next: string; fills: boolean } | null } = { g
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { isStage } from '../../../worker/src/wire.ts'
 import { decode, symbol } from '../../engine/codec.ts'
+import { bit } from '../../engine/shape.ts'
 import { nextStage, placeOf } from '../../game/campaign.ts'
 import { notePenOf, type Pen } from '../../game/game.ts'
 import { parTime } from '../../game/score.ts'
@@ -65,6 +66,7 @@ import { useOnce } from '../motion/useOnce.ts'
 import { sendRun, type RunResult } from '../ranking/outbox.ts'
 import { answerer } from './answer.ts'
 import { askedOn, type Asked } from './asked.ts'
+import { useBarred } from './barred.ts'
 import { brain } from './brain.ts'
 import Finished from './Finished.vue'
 import Head from './Head.vue'
@@ -118,6 +120,7 @@ const table = openTable({ stage: props.slot, shape, givens: given, effort: props
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
 })
+const { barred, bar } = useBarred(() => table.game.value)
 /** The board shows its figure and no digit. */
 const covered = computed(() => table.paused.value || turning.value)
 function heard(act: Act): void {
@@ -126,6 +129,7 @@ function heard(act: Act): void {
   // Notes that the game has written can be changed at once: the tool holds the pen that belongs to them
   if ((by === 'fill' || by === 'hint') && news.noted) { note.value = notePenOf(game); if (isNotePen(table.hand.value.pen)) takeUp(note.value) }
   if (by === 'again') void nextTick(ready)
+  if (by === 'write' && tells) bar(news.barred)
   answers.act(act)
 }
 /** Where there is a keyboard one can type at once: the first digit goes into the cell with the frame. */
@@ -169,6 +173,7 @@ const isNotePen = (pen: Pen) => pen === 'corner' || pen === 'centre'
 const note = ref<Exclude<Pen, 'digit'>>('corner')
 /** The notes of the chosen cell, for the line under a large board. */
 const cursorNotes = computed(() => { const { digits, corner, centre } = table.view.value, cell = cellOf(table); return digits[cell] ? 0 : corner![cell]! | centre![cell]! })
+const cursorBarred = computed(() => { const cell = cellOf(table); return barred.value.reduce((all, mark) => (mark.cell === cell ? all | bit(mark.digit) : all), 0) })
 function takeUp(pen: Pen): void { table.command({ do: 'pen', pen }); table.release() }
 let before: Pen = 'digit'
 watch(() => table.hand.value.pen, (_, pen) => { before = pen }, { flush: 'sync' })

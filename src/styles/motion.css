@@ -82,6 +82,9 @@
   [data-wait]:is(.ink-rise, .ink-flip, .ink-out), [data-wait] :is(.ink-rise, .ink-flip, .ink-out) { transform: scale(0); }
   [data-wait].ink-gauge, [data-wait] .ink-gauge { --share: 0 !important; transition: none; }
 }
+/* What breaks a rule shakes its head, by --by, and stands again. */
+.ink-shake { animation: ink-shake var(--ink-shut) var(--ag-ease); }
+@keyframes ink-shake { 20%, 60% { transform: translateX(calc(-1 * var(--by, 2px))); } 40%, 80% { transform: translateX(var(--by, 2px)); } }
 /* What travels to another place because the data say so: a row that changes its rank (move-class of TransitionGroup), a bar that changes its height. */
 .ink-travel { transition: transform var(--ink-shut) var(--ag-ease); }
 /* Something is not here after a moment: ticks run along the scale that is about to be filled, until it stands. */
