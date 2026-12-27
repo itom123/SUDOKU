@@ -205,12 +205,19 @@ def live_folder(root: Path) -> Path:
     return Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent
 
 
+def own_checkout() -> Path:
+    """The checkout that this file lies in: a worktree is checked itself, and not the live folder that it came from. The copy in the
+    release folder lies in none, so it reads the live folder."""
+    here = Path(__file__).resolve().parents[2]
+    return here if (here / ".git").exists() else base.ROOT
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__ + " Without an option it reads the files that git would add.")
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--tree", metavar="COMMIT", help="read the files of one commit")
     which.add_argument("--range", nargs=2, metavar=("BASE", "HEAD"), help="read every version of a file in these commits, their messages, and what they change")
-    parser.add_argument("--root", type=Path, default=base.ROOT, help="another checkout")
+    parser.add_argument("--root", type=Path, default=own_checkout(), help="another checkout than the one that this file lies in")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
