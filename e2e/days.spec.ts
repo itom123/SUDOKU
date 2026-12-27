@@ -282,8 +282,8 @@ test('a certain day of last year is found through the months', async ({ page, al
   await expect(needle(page)).toHaveAttribute('aria-valuetext', 'March 2027, 30 of 31 days played')
   await expect(hub(page)).toContainText('one day to play')
   await expect(page.locator('.month-figure:visible [data-is=open]')).toHaveCount(1)
-  // The month opens on the one day that is left in it.
-  await hub(page).click()
+  // The month opens on the one day that is left in it. On a wide window the calendar stands in the hub, and a press on a day would open that one.
+  await hub(page).locator('.instrument-hub-word').click()
   await expect(needle(page)).toHaveAttribute('aria-valuetext', /^14 March, Sunday/)
   await expect(page.locator('main')).toHaveCount(1)
   await page.goBack()
