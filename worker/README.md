@@ -71,7 +71,7 @@ A board is stored when it grew from the stored copy (`base` equals its `rev`) or
 
 Whoever takes turns with two devices is never asked, as long as he needs more than two or three seconds from one to the other (`tests/net/turns.spec.ts`). A move is sent after two seconds, and at once when the page is left. A browser asks for news when its page is seen again, when its window gets the focus, and when mouse, finger or keyboard come back after five seconds: the window may have been in sight all the time.
 
-One account can hold the 144 boards and the twelve of each day from the first one to a month from now, with 16 kB each at most. Boards of other days are left out without a word, because nobody can have played them. Honest play comes to some kilobytes for each board under way. Somebody who wants to do harm could fill 75 MB in the first year. A database holds 500 MB on the free plan and 10 GB on the paid one.
+One account can hold the 144 boards and the twelve of each day from the first one to a month from now, with 16 kB each at most. Boards of other days are left out without a word, because nobody can have played them, and so are those of the first hours, whose ids had no rung ([DAILY.md](../docs/DAILY.md#ids)). Honest play comes to some kilobytes for each board under way. Somebody who wants to do harm could fill 75 MB in the first year. A database holds 500 MB on the free plan and 10 GB on the paid one.
 
 Every request may name the player it is meant for. If somebody else has signed in meanwhile in another tab, the answer is `signed_out` and nothing is mixed up.
 

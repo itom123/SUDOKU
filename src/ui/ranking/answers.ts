@@ -3,37 +3,43 @@
  * the last answer stays in sight while the next one is asked for or cannot be had.
  */
 import { ref, shallowReactive, watch } from 'vue'
-import { rankingApi, type PlayerCard, type Ranking, type RankingRefusal, type Span } from '../../net/ranking.ts'
+import { dayAfter } from '../../game/records.ts'
+import { rankingApi, type PlayerCard, type Ranking, type RankingRefusal } from '../../net/ranking.ts'
 import { session } from '../app/session.ts'
 import { today } from '../level/days.ts'
 import { heardRank } from './standing.ts'
+import { dateIn, type View } from './view.ts'
 
 /** `at`: when it came, ms epoch. */
 export interface Heard { value: Ranking; at: number }
-export const heard = shallowReactive<Partial<Record<Span, Heard>>>({})
+export const heard = shallowReactive<Partial<Record<View, Heard>>>({})
 export const cards = shallowReactive(new Map<string, PlayerCard>())
 /** Why the last question had no answer. */
 export const trouble = ref<RankingRefusal | null>(null)
 
 export function forgetAll(): void {
-  for (const span of Object.keys(heard) as Span[]) delete heard[span]
+  for (const view of Object.keys(heard) as View[]) delete heard[view]
   cards.clear()
   trouble.value = null
   rankingApi.forget()
 }
 watch(() => session.player?.id, forgetAll)
-// At midnight there is another board, and nobody has played it yet.
-watch(today, () => { delete heard.day })
+// At midnight the ranking of today becomes that of yesterday, and nobody has played the new boards yet.
+watch(today, (now, before) => {
+  const last = heard.day
+  delete heard.day
+  if (last && dayAfter(before) === now) heard.yesterday = last; else delete heard.yesterday
+})
 
-export async function ask(span: Span): Promise<void> {
-  const who = session.player?.id, day = today.value
+export async function ask(view: View): Promise<void> {
+  const who = session.player?.id, date = dateIn(view)
   if (!who) return
-  const answer = await rankingApi.ranking(span, day)
-  if (session.player?.id !== who || today.value !== day) return
+  const answer = await rankingApi.ranking(view === 'yesterday' ? 'day' : view, date)
+  if (session.player?.id !== who || dateIn(view) !== date) return
   trouble.value = answer.ok ? null : answer.code
   if (!answer.ok) return
-  heard[span] = { value: answer.value, at: Date.now() }
-  if (span !== 'all') return
+  heard[view] = { value: answer.value, at: Date.now() }
+  if (view !== 'all') return
   const mine = answer.value.rows.find(row => row.me)
   heardRank(mine?.boards ? mine.rank : null)
 }

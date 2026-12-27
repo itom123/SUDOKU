@@ -1,7 +1,7 @@
 import type { Database, Statement } from './env.ts'
 import { PLAYER, RENEW } from './session.ts'
 import { dateIn, numberOf, tellSkill } from './skill.ts'
-import { LIMITS, type SavedGame, type Settings, type StageRecord, type SyncAnswer, type SyncRequest } from './wire.ts'
+import { isStage, LIMITS, type SavedGame, type Settings, type StageRecord, type SyncAnswer, type SyncRequest } from './wire.ts'
 
 /*
  * One request is one transaction. All reading, comparing and writing happens inside it, so two requests of one player run
@@ -74,10 +74,12 @@ export async function sync(db: Database, hash: string, now: number, { since, rec
   }
   const names = Object.keys(steps), results = await db.batch(Object.values(steps))
   const rows = <Row>(name: string) => (results[names.indexOf(name)]?.results ?? []) as Row[]
+  /** Without the boards that are gone (wire.ts). Their rows stay, but a browser cannot keep them, and would compare everything again at each start. */
+  const boards = <Row extends { stage: string }>(name: string) => rows<Row>(name).filter(({ stage }) => isStage(stage))
 
   const [player] = rows<PlayerRow>('player'), [renewal] = rows<{ until: number }>('renewal')
   if (!player) return null
-  const conflicts = rows<SavedGame>('conflicts'), refused = new Set(conflicts.map(game => game.stage)), finished = rows<RecordRow>('records')
+  const conflicts = rows<SavedGame>('conflicts'), refused = new Set(conflicts.map(game => game.stage)), finished = boards<RecordRow>('records')
   // The first word on each of his days settles the rung of that day. A request that is full is not all that his browser has: then the next one does it.
   const today = dateIn(zone, now), isFirst = player.offered < numberOf(today), isWhole = records.length < LIMITS.records && games.length < LIMITS.games
   // Of what this browser has just finished itself the answer to the run tells more. But of a finish on an earlier day, without a network, the run may have come in first, and only this record knows the day.
@@ -87,7 +89,7 @@ export async function sync(db: Database, hash: string, now: number, { since, rec
     answer: {
       cursor: player.cursor,
       records: finished.map(({ hints, clean, ...record }) => ({ ...record, clean: clean === 1, ...(hints !== null && { hints }) })),
-      games: rows<SavedGame>('games').filter(game => !refused.has(game.stage)),
+      games: boards<SavedGame>('games').filter(game => !refused.has(game.stage)),
       conflicts,
       ...(newer && { settings: newer }),
       ...(tells && { skill: await tellSkill(db, player.id, zone, now, isFirst && isWhole) }),

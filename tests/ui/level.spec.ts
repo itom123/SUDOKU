@@ -65,7 +65,7 @@ describe('what goes along when the page of a level changes', () => {
   it('is the figure of the board that is played on the other page', async () => {
     const { passageWith } = await start()
     expect(passageWith({ page: 'play', stage: '3-6' }, 3)).toEqual({ figure: '3-6', beside: false })
-    expect([passageWith({ page: 'play', stage: '4-6' }, 3), passageWith({ page: 'play', stage: 'd-2026-12-27' }, 3)]).toEqual([{ figure: null, beside: false }, { figure: null, beside: false }])
+    expect([passageWith({ page: 'play', stage: '4-6' }, 3), passageWith({ page: 'play', stage: 'd-2026-12-27-5' }, 3)]).toEqual([{ figure: null, beside: false }, { figure: null, beside: false }])
   })
   it('is on the way to the dial the one that stands there under the needle, or the one that is next', async () => {
     const { passageWith, onDial } = await start({ games: [game('1-2', copyOf('1-2', 1), 1000, 1)] })

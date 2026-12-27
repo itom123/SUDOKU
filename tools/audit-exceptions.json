@@ -85,6 +85,11 @@
     "reason": "The sheet is the picture of a page of A4 or Letter, made as small as the window asks for. Its distances are measured on the paper, where they stand on the scale."
   },
   {
+    "gate": "edges",
+    "selector": ".rank-level",
+    "reason": "The level of a player's board follows his name as the next word of one line of writing, so its edge depends on the length of the name. A column of its own would take its room from the names, which are the first to be cut."
+  },
+  {
     "gate": "centre",
     "selector": ".ranking-act:lang(zh)",
     "reason": "The box of the words stands in the middle to a hundredth. A Chinese sign fills its square unevenly: the last one of 登录后参与排名 leaves 0.14 of its size free on the right, the first one 0.02 on the left, so the ink of the line lies 1.1 px beside. In English and Korean the same field is measured."

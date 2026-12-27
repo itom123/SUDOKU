@@ -22,11 +22,12 @@ function ended({ propertyName }: TransitionEvent): void { if (propertyName === '
 /* It fills its control and has its form. --deep: as much of it as is seen, and so far the ink sinks. */
 .vessel { --deep: 100%; position: absolute; inset: 0; display: grid; border-radius: inherit; }
 .vessel-room { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: inherit; background: var(--ground); }
-/* The ink lies over the paper. What is covered whole, or has run dry, is not there. */
+/* The ink lies over the paper. What is covered whole, or has run dry, is not there. Its cut lies a pixel outside: it falls on whole pixels, and would take
+   the edge off a round control that begins between two of them. */
 .vessel-room[data-on='paper'] { --ground: var(--ag-paper); color: var(--ag-ink); visibility: hidden; transition: background-color var(--ink-press) var(--ag-ease), visibility 0s var(--ink-shut); }
-.vessel-room[data-on='ink'] { --ground: var(--ag-ink); color: var(--ag-paper); clip-path: inset(0); transition: background-color var(--ink-press) var(--ag-ease), clip-path var(--ink-shut) var(--ag-ease), visibility 0s; }
+.vessel-room[data-on='ink'] { --ground: var(--ag-ink); color: var(--ag-paper); clip-path: inset(-1px); transition: background-color var(--ink-press) var(--ag-ease), clip-path var(--ink-shut) var(--ag-ease), visibility 0s; }
 .vessel[data-dry] > [data-on='paper'] { visibility: visible; transition: background-color var(--ink-press) var(--ag-ease), visibility 0s; }
-.vessel[data-dry] > [data-on='ink'] { clip-path: inset(var(--deep) 0 0 0); visibility: hidden; transition: background-color var(--ink-press) var(--ag-ease), clip-path var(--ink-shut) var(--ag-ease), visibility 0s var(--ink-shut); }
+.vessel[data-dry] > [data-on='ink'] { clip-path: inset(var(--deep) -1px -1px); visibility: hidden; transition: background-color var(--ink-press) var(--ag-ease), clip-path var(--ink-shut) var(--ag-ease), visibility 0s var(--ink-shut); }
 .vessel[data-unseen] > .vessel-room { transition: none; }
 /* The line of the focus lies in it: it covers that of its control. */
 :focus-visible > .vessel > .vessel-room { outline: var(--ag-focus) solid; outline-offset: -8px; }

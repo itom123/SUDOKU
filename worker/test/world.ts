@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { indexOf, pathOf, readDay, sourceOf } from '../../src/data/days.ts'
+import { dayOf } from '../../src/game/campaign.ts'
 import type { Skill } from '../../src/game/skill.ts'
 import { judgeOf } from '../../tools/make-server-boards.ts'
 import { createApp, type AppOptions } from '../src/app.ts'
-import { dayIn, readBoard, type ServerBoard, type Stored } from '../src/boards.ts'
+import { readBoard, type ServerBoard, type Stored } from '../src/boards.ts'
 import type { Assets, Env } from '../src/env.ts'
 import { digest } from '../src/session.ts'
 import type { MeAnswer, Player, SyncAnswer, SyncRequest } from '../src/wire.ts'
@@ -43,7 +44,7 @@ export function openAssets(dates: readonly string[] = DATES): Assets & { asked: 
 const { stages } = read('worker/src/boards.json') as { stages: { [id: string]: Stored } }
 /** The board that the server judges by. */
 export function boardOf(stage: string): ServerBoard {
-  const day = dayIn(stage)
+  const day = dayOf(stage)
   return readBoard(stage, day ? judgeFile(sourceOf(day.date, indexOf(DATES)))[day.rung - 1]! : stages[stage]!)
 }
 

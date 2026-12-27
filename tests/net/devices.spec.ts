@@ -15,7 +15,7 @@ let world: World
 beforeEach(async () => { devices.length = 0; world = await openWorld({ now: () => Date.now() }) })
 afterEach(async () => { vi.useRealTimers(); await world.close() })
 
-const STAGES = ['1-1', '1-2', '3-7', '12-12', 'd-2027-01-04']
+const STAGES = ['1-1', '1-2', '3-7', '12-12', 'd-2027-01-04-5']
 const grownFrom = (copy: string, older: string) => copy === older || copy.startsWith(`${older}.`)
 const sorted = <T extends { stage: string }>(list: Iterable<T>) => [...list].sort((a, b) => a.stage.localeCompare(b.stage))
 

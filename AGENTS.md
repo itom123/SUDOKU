@@ -51,7 +51,8 @@ If your change makes one of them wrong, correct it in the same pull request.
 | `npm run typecheck`, `npx tsc --noEmit -p worker` | Types of the game and of the server |
 | `npm test` | Logic, rules, server and parts |
 | `npm run build`, then `npx playwright test` | The built game in Chromium and WebKit |
-| `node tools/verify-boards.ts` | Every board: one solution, by logic, as the plan says |
+| `node tools/verify-boards.ts` | The boards of the campaign: one solution, by logic, as the plan says |
+| `node tools/daily.ts check` | The same for the boards of the days |
 | `python tools/automation/run_tests.py` | The automation |
 
 - Every fix brings a test that fails without it. Never skip, weaken or delete a test to get CI to pass.

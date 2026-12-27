@@ -76,7 +76,7 @@ interface SyncAnswer { cursor: number; records: Record[]; games: SavedGame[]; co
 ```
 
 - A sent game is stored when `base` equals the stored `rev` (or none is stored). Otherwise the stored copy comes back in `conflicts`, and the player chooses "This device" or "Other device". Equal `state` is no conflict.
-- Stage ids: `"<level>-<stage>"` (`1-1` to `12-12`) and `"d-YYYY-MM-DD-R"` for the boards of a day, with the rung R from 1 to 12 (docs/DAILY.md). The server accepts only these forms, at most 64 games and 200 records in one request, `state` at most 16 kB, body at most 256 kB.
+- Stage ids: `"<level>-<stage>"` (`1-1` to `12-12`) and `"d-YYYY-MM-DD-R"` for the boards of a day, with the rung R from 1 to 12 (docs/DAILY.md). The server accepts only these forms, and leaves out those of the first hours, which had no rung. It takes at most 64 games and 200 records in one request, `state` at most 16 kB, body at most 256 kB.
 - `cursor` counts up per player with every change; `since` returns only what changed after it.
 - `skill` holds the rung that the player is offered today, in `day`, `rung` and `was`. The first answer on each of his days settles it, and it stays for that day ([DAILY.md](DAILY.md#wiring)).
 
@@ -141,7 +141,7 @@ interface RankRow { id: string /* opaque, not the library's */; name: string; me
   slips: number /* mis-attempts per board, one decimal */; tempo: number /* mean of par / time */; modes: [number, number, number] /* runs that count, by mode */
   tape: string /* 144 signs, one for each board: 0 none; else base36 of 1 to 27 = mode * 9 + strength 1..9 (share of the best possible score of the board) */
   now: { stage: string; share: number } | null /* a board touched in the last 3 minutes and how full it is */; last: number
-  rung?: number; trace?: [seconds: number, slip: 0 | 1][] /* only for a day: which of its boards, and the course of the run */ }
+  rung?: number; trace?: [seconds: number, slip: 0 | 1][] /* only for a day: which of its boards, and the course of the run. 120 moments at most: the slips come first and may take half, and the last digit is always there */ }
 interface Ranking { span: string; of: number; rows: RankRow[] /* the first 100, and my own row if it is lower */; until: number | null }
 interface PlayerCard extends RankRow { best: { stage: string; score: Score; elapsed: number; slips: number; mode: Mode; at: number }[] /* the 12 best */ }
 ```

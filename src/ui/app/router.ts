@@ -1,42 +1,21 @@
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
+import { parse, type Route } from './pages.ts'
 
-export type Route =
-  | { page: 'home' }
-  | { page: 'level'; level: number }
-  | { page: 'play'; stage: string }
-  | { page: 'daily'; month?: string }
-  | { page: 'lessons' } | { page: 'lesson'; id: string }
-  | { page: 'history' } | { page: 'ranking' } | { page: 'record' } | { page: 'certificate' } | { page: 'about' }
-  | { page: 'open'; board?: string }
-  | { page: 'missing' }
-
-/** A damaged address is read as it stands. */
-function plain(text: string): string { try { return decodeURIComponent(text) } catch { return text } }
-export function parse(path: string, hash = ''): Route {
-  const [head = '', tail = '', more = ''] = path.replace(/^\/+|\/+$/g, '').split('/')
-  const level = /^([1-9]|1[0-2])$/
-  if (!head) return { page: 'home' }
-  if (more) return { page: 'missing' }
-  if (head === 'level' && level.test(tail)) return { page: 'level', level: Number(tail) }
-  if (head === 'play' && (/^([1-9]|1[0-2])-([1-9]|1[0-2])$/.test(tail) || /^d-\d{4}-\d{2}-\d{2}$/.test(tail))) return { page: 'play', stage: tail }
-  if (head === 'daily' && (!tail || /^\d{4}-(0[1-9]|1[0-2])$/.test(tail))) return { page: 'daily', ...(tail ? { month: tail } : {}) }
-  if (head === 'lessons') return tail ? { page: 'lesson', id: tail } : { page: 'lessons' }
-  if (head === 'open' && !tail) return { page: 'open', ...(hash.length > 1 ? { board: plain(hash.slice(1)) } : {}) }
-  if (!tail && (head === 'history' || head === 'ranking' || head === 'record' || head === 'certificate' || head === 'about')) return { page: head }
-  return { page: 'missing' }
-}
+export { parse, type Route }
 
 /** How far a page lies from the marks on top. Those that have a mark stand side by side, in the order of the marks. */
-const DEPTH: Readonly<Record<Route['page'], number>> = { daily: 0, lessons: 0, home: 0, ranking: 0, record: 1, level: 1, lesson: 1, open: 1, about: 1, missing: 1, history: 2, certificate: 2, play: 3 }
+const DEPTH: Readonly<Record<Route['page'], number>> = { daily: 0, months: 0, lessons: 0, home: 0, ranking: 0, record: 1, level: 1, lesson: 1, open: 1, about: 1, missing: 1, history: 2, certificate: 2, play: 3 }
 const MARKS: readonly Route['page'][] = ['daily', 'lessons', 'home', 'ranking']
+/** The days and the months of the archive are one instrument, under one mark. */
+const isArchive = ({ page }: Route): boolean => page === 'daily' || page === 'months'
 /**
  * Whether a page lies deeper than the one before or on the way back. Side by side the place decides: the mark, the number of the level,
- * where 1 follows 12. Null: the same page goes on with something else, a board after a board, a month after a month.
+ * where 1 follows 12. Null: the same page goes on with something else, a board after a board, a month after a month, the months after the days.
  */
 export function wayOf(from: Route, to: Route): 'deeper' | 'back' | null {
-  if (from.page === to.page && (to.page === 'play' || to.page === 'daily')) return null
+  if ((from.page === 'play' && to.page === 'play') || (isArchive(from) && isArchive(to))) return null
   if (from.page === 'level' && to.page === 'level') return (to.level - from.level + 12) % 12 <= 6 ? 'deeper' : 'back'
-  const down = DEPTH[to.page] - DEPTH[from.page] || MARKS.indexOf(to.page) - MARKS.indexOf(from.page)
+  const markOf = (route: Route): number => MARKS.indexOf(isArchive(route) ? 'daily' : route.page), down = DEPTH[to.page] - DEPTH[from.page] || markOf(to) - markOf(from)
   return down < 0 ? 'back' : 'deeper'
 }
 
@@ -70,8 +49,11 @@ function keep(): void {
   if (state()) history.replaceState({ ...state(), y: Math.round(scrollY) }, '')
 }
 
+/** Goes up when a link leads to the very address at which the player is. What stands there may have moved on since: a page that listens goes back to what its address says. */
+export const recalled = ref(0)
+
 export function go(path: string, { replace = false, pressed = null as Element | null } = {}): void {
-  if (path === location.pathname + location.hash) return
+  if (path === location.pathname + location.hash) { recalled.value++; return }
   keep()
   if (!replace) at++
   history[replace ? 'replaceState' : 'pushState']({ at, y: 0 }, '', path)

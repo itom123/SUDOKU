@@ -4,9 +4,9 @@
     :style="{ '--rows': shape.r, '--columns': shape.c, '--floor': large ? '240px' : '276px', '--over': `${Math.round(views?.rest[0] ?? 0)}px`, '--under': `${Math.round(views?.rest[1] ?? 0)}px`, '--board': wide || layout.name === 'low' || !boardWide ? undefined : `${boardWide}px` }" @pointerdown="outside">
     <Finished v-if="shown" :table="table" :result="table.result.value!" :id="id" :name="below" :answer="answer" :next="next" :layout="layout.name" @next="goOn" @leave="leave" />
     <template v-else>
-      <Head v-bind="{ id: wide ? names.big : id, name: wide ? name : below, rank, size: names.size, home: names.home, shares, shape, wide }" :elapsed="table.elapsed.value" :timed="settings.timer" :mode="table.mode.value" :paused="table.paused.value" :free="table.free.value" :left="table.missing.value[0]!" :digits="table.game.value.digits" @pause="toggle" @leave="leave" />
+      <Head v-bind="{ id: wide ? names.big : id, name: wide ? name : below, title, rank, size: names.size, home: names.home, shares, shape, wide }" :elapsed="table.elapsed.value" :timed="settings.timer" :mode="table.mode.value" :paused="table.paused.value" :free="table.free.value" :left="table.missing.value[0]!" :digits="table.game.value.digits" @pause="toggle" @leave="leave" />
       <div class="play-ruler" :data-arrive="arriving || undefined">
-        <Tempo :elapsed="table.elapsed.value" :par="settings.timer && table.effort.value ? parTime(table.effort.value) : 0" />
+        <Tempo :elapsed="table.elapsed.value" :par="settings.timer ? table.par.value : 0" />
         <!-- One line for words: what the keyboard has asked for, and until the first digit of all what this game is about -->
         <p v-if="shownWords" class="play-says" aria-hidden="true"><span :key="shownWords" class="ink-slip">{{ shownWords }}</span></p>
         <p v-else-if="beginner && table.free.value" class="play-says">{{ rule[0] }}<i v-if="shape.n > 9">{{ signs }}</i><template v-else>{{ signs }}</template>{{ rule[1] }}<span v-if="layout.name !== 'stack'">{{ t('first.how') }}</span></p>
@@ -30,7 +30,7 @@
         </Shutter>
       </div>
     </template>
-    <PrintBoard v-bind="{ shape, id, name: below, rank }" :givens="given" />
+    <PrintBoard v-bind="{ shape, ...printed }" :givens="given" />
     <KeysSheet v-if="listed" :n="shape.n" :notes="settings.notes" :letters="settings.shortcuts" @close="listed = false" />
     <!-- What a finger cannot find out by itself, for players who listen -->
     <div v-if="!shown" class="sr-only" role="group" :aria-label="t('play.reading')"><button v-for="[what, word] in READING" :key="what" type="button" tabindex="-1" @click="say(readAloud(table, what))">{{ t(word) }}</button></div>
@@ -48,8 +48,7 @@ import { isStage } from '../../../worker/src/wire.ts'
 import { decode, symbol } from '../../engine/codec.ts'
 import { nextStage, placeOf } from '../../game/campaign.ts'
 import { notePenOf, type Pen } from '../../game/game.ts'
-import { parTime } from '../../game/score.ts'
-import { linkTo } from '../../game/share.ts'
+import { addressOf } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
 import { go } from '../app/router.ts'
 import { askSettings, session, setSetting, sheet } from '../app/session.ts'
@@ -89,13 +88,13 @@ import Tools from './Tools.vue'
 import { useVoice } from './voice.ts'
 
 /**
- * `givens`: the board as signs, row by row. `slot`: the id under which it is kept, `7-3` or `d-2026-12-27`; any other is a
+ * `givens`: the board as signs, row by row. `slot`: the id under which it is kept, `7-3` or `d-2026-12-27-5`; any other is a
  * board opened by hand, which stays in this browser and in no record. Without `effort` the game finds out how hard it is.
  */
 const props = defineProps<{ givens: string; slot: string; effort?: number; tier?: number }>()
 
 const { shape, grid: given } = decode(props.givens)!, large = shape.n > 10, empty = given.filter(digit => !digit).length
-const names = namesOf(props.slot, shape, props.tier), { id, below, name, rank } = names
+const names = namesOf(props.slot, shape, props.tier), { id, below, name, rank, title, printed } = names
 const layout = useLayout(shape), wide = computed(() => layout.value.name === 'wide'), settings = computed(() => session.settings)
 /** On a phone the notes of the chosen cell stand under a board whose own are too small to read: with their whole box, or in a line. */
 const under = computed(() => (layout.value.name !== 'stack' || !layout.value.phone || !(large || (shape.n > 9 && layout.value.narrow)) ? undefined : large && layout.value.lens ? 'lens' : 'line'))
@@ -113,7 +112,7 @@ const { status, shown: shownWords, say, tell } = useVoice(), answers = answerer(
 const beginner = !session.records.size && !session.games.size, signs = computed(() => (shape.n < 10 ? t('first.nine') : `1–9, A${shape.n > 10 ? `–${symbol(shape.n)}` : ''}`))
 /** What stands before the signs and after them. */
 const rule = computed(() => t('first.rule', { signs: '|' }).split('|'))
-const table = openTable({ stage: props.slot, shape, givens: given, effort: props.effort ?? 0 }, {
+const table = openTable({ stage: props.slot, shape, givens: given, effort: props.effort ?? 0, tier: props.tier }, {
   slot: slotFor(props.slot, props.givens), brain, settings: () => session.settings, remember: mode => setSetting('mode', mode), heard,
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
@@ -214,7 +213,7 @@ watch(() => [paper.value !== null && !turning.value, table.panel.value?.is, tabl
 const toggle = () => { if (table.paused.value) table.resume(); else table.pause() }
 const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), share: () => void share(), settings: askSettings }
 async function share(): Promise<void> {
-  const how = await passOn({ url: linkTo(location.origin, given) })
+  const how = await passOn({ url: addressOf(location.origin, props.slot, given) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.link' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
 }
 

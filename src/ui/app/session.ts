@@ -112,16 +112,13 @@ export interface Session {
 /** `record`; `firstTime`; `best`: no time was better so far; `opened`: the levels that this board has opened. */
 export type Finished = Omit<Finish, 'records'>
 
-/** What the game page remembers beside the progress (src/ui/play/slots.ts): a board opened by hand, the pen and the chosen cells, the view of the large boards. */
-const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view']
+/** What the pages remember beside the progress: a board opened by hand, the pen and the chosen cells, the view of the large boards (src/ui/play/slots.ts), and the other level that the player was told of last (src/ui/level/rung.ts). */
+const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view', 'ag-sudoku:told']
 /** The player who has just signed in for the first time in this browser, as long as his account has not answered. */
 const NEWCOMER = 'ag-sudoku:newcomer'
 
 /** The world around a session. Tests bring their own. `today`: the date where the player is; what reads it hears when it changes. */
 export interface World { shelf?: () => Shelf | null; api?: Api; page?: Page; now?: () => number; today?: () => string }
-
-/** How many hints a board in progress has had. A copy may lack the last move, but a hint is counted before the move that it leads to. */
-const hintsIn = (copy: Copy | undefined): number | undefined => (copy && peek(splitRun(copy.state).game)?.hints)
 
 /** The boards of the days never change, so only those of the campaign are compared. */
 function canGoOn({ stage, state }: Copy): boolean {
@@ -166,7 +163,9 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
     if (!fit.start && !isNoteOf(last, day)) store.keepOffer(noteOf(fit, day, over))
     return fit
   })
-  const rungFor = (date: string): Offer => offerFor(date, progress.value, { chosen: chosen.value.get(date), fixed: settings.value.daily }, () => fit.value)
+  /** What he has chosen for one day goes for this day alone. But as long as nobody knows how strong he is, his last choice says more than the first rung, so it goes for the other days as well, unless the settings hold one for all. */
+  const lastChosen = (): number | undefined => (chosen.value.size && !settings.value.daily && fit.value.start ? [...chosen.value.values()].at(-1) : undefined)
+  const rungFor = (date: string): Offer => offerFor(date, progress.value, { chosen: chosen.value.get(date) ?? lastChosen(), fixed: settings.value.daily }, () => fit.value)
   const session = reactive({
     player, sync, lasts, records, games, underWay, states, fit, settings, conflicts,
     openLevels: computed(() => openLevels(records.value)),
@@ -266,10 +265,14 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
      * boardOf(id) in src/game/daily.ts has the board.
      */
     rungFor,
-    /** One rung harder, or with -1 easier, than what this day shows: for this day alone, and until the page is closed. A board that is started or finished stays the one of its day. */
-    changeRung(date: string, by: 1 | -1): void {
-      const rung = rungFor(date).rung + by
-      if (isRung(rung)) chosen.value = new Map(chosen.value).set(date, rung)
+    /**
+     * One rung harder, or with -1 easier, than what this day shows: for this day alone, and until the page is closed. A board that is started
+     * or finished stays the one of its day. `from`: the rung that he sees there now, when he looks at another board of such a day.
+     */
+    changeRung(date: string, by: 1 | -1, from = rungFor(date).rung): void {
+      const rung = from + by, all = new Map(chosen.value)
+      all.delete(date) // so that the last choice stands at the end
+      if (isRung(rung)) chosen.value = all.set(date, rung)
     },
     /** `fit` in the facts of a run on this board, for its score (scoreOf). Undefined for a board of the campaign, which has no such factor. */
     fitFor: (id: string): number | undefined => fitFactor(id, today(), withoutOpen(progress.value, now()), told.value, fit.value),
@@ -286,9 +289,9 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
       changed()
       return kept
     },
-    /** Writes the record and takes the board out of those in progress. `clean` is isClean(game), `hints` is game.hints; without it the last copy says how many there were. */
-    finishGame(id: string, { elapsed, clean, hints = clean ? 0 : hintsIn(games.value.get(id)) }: { elapsed: number; clean: boolean; hints?: number }): Finished {
-      const { records: _, ...finished } = store.finish({ stage: id, elapsed, clean, hints }, now())
+    /** Writes the record and takes the board out of those in progress. `clean` is isClean(game), `hints` is game.hints. */
+    finishGame(id: string, result: { elapsed: number; clean: boolean; hints: number }): Finished {
+      const { records: _, ...finished } = store.finish({ stage: id, ...result }, now())
       look()
       changed()
       return finished
@@ -304,7 +307,13 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
       return () => { listeners.delete(then) }
     },
 
-    setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void { store.changeSettings({ [key]: value }, now()); look(); changed() },
+    setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
+      store.changeSettings({ [key]: value }, now())
+      // Whoever sets a level for all days has chosen anew, and what he chose for one of them before counts no more.
+      if (key === 'daily') chosen.value = new Map()
+      look()
+      changed()
+    },
 
     /** Null when it worked. What this browser holds of a guest is then merged into the account. */
     signIn: async (request: LoginRequest): Promise<Refusal | null> => (await running()).signIn(request),

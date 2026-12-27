@@ -1,11 +1,11 @@
 /**
- * Makes the boards of the game: twelve levels of twelve stages, and daily boards for 53 weeks. What they have to be is written in
- * docs/LEVEL-PLAN.md and stands below as data.
+ * Makes the boards of the campaign: twelve levels of twelve stages. What they have to be is written in docs/LEVEL-PLAN.md and stands
+ * below as data. The boards of the days come from tools/daily.ts.
  *
  *   node tools/generate.ts collect <9 | 10 | 12 | 15> [seconds] [workers]   random boards of one shape, kept where the plan has use for them
  *   node tools/generate.ts collect <stage> [seconds] [workers]              the same for one stage that chance seldom meets, as 12-5
  *   node tools/generate.ts pools                                            how many boards wait for each place
- *   node tools/generate.ts select                                           chooses, and writes src/data/boards/campaign.json and daily.json
+ *   node tools/generate.ts select                                           chooses, and writes src/data/boards/campaign.json
  *
  * Collecting adds to scratch/generate/<level>.jsonl, so short runs add up; do not run the same shape twice at the same time.
  * After a selection: node tools/verify-boards.ts, then node tools/make-server-boards.ts.
@@ -67,18 +67,7 @@ export const PLAN: readonly LevelPlan[] = [
   { level: 12, shape: '15', tiers: [[1, 3, 5], [3, 6, 7], [6, 8, 8], [10, 9, 9]], givens: [92, 108], effort: [330, 8000], plain: true, forcing: { 12: [1, 1] } },
 ]
 
-/** Monday to Sunday. No two days share an effort, so every week climbs from day to day. */
-export const WEEK: readonly { tier: number; givens: Span; effort: Span }[] = [
-  { tier: 1, givens: [30, 32], effort: [50, 66] },
-  { tier: 2, givens: [25, 30], effort: [72, 83] },
-  { tier: 3, givens: [25, 30], effort: [84, 94] },
-  { tier: 4, givens: [25, 30], effort: [95, 106] },
-  { tier: 5, givens: [25, 30], effort: [107, 121] },
-  { tier: 6, givens: [25, 30], effort: [122, 145] },
-  { tier: 8, givens: [25, 30], effort: [200, 420] },
-]
-
-const STAGES = 12, WEEKS = 53
+const STAGES = 12
 /** So far a board may lie from the effort that its stage aims at. */
 const TOLERANCE = 0.04
 /** How many of the twelve boards should have each figure. */
@@ -86,8 +75,6 @@ const FIGURES: Readonly<Record<'square' | 'other', Readonly<Partial<Record<Symme
   square: { turn: 6, 'left-right': 2, 'up-down': 2, quarter: 2 },
   other: { turn: 6, 'left-right': 3, 'up-down': 3 },
 }
-/** The figures of the days, over and over. Six and seven have no common divisor, so each weekday goes through all of them. */
-const DAY_FIGURES: readonly Symmetry[] = ['turn', 'left-right', 'turn', 'up-down', 'turn', 'quarter']
 /** The number of the file. Raise it when boards are exchanged after players have them. */
 const VERSION = 1
 
@@ -99,7 +86,7 @@ const VERSION = 1
  */
 export interface Candidate extends BoardFile { kin: string; step?: string }
 
-/** One stage or one weekday. */
+/** One stage. */
 export interface Place {
   id: string
   shape: ShapeKey
@@ -139,11 +126,7 @@ export function stagesOf({ level, shape, tiers, givens: [from, to], effort: [fir
     }
   })
 }
-const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-export const DAY_PLACES: readonly Place[] = WEEK.map(({ tier, givens, effort }, day) => ({
-  id: DAYS[day]!, shape: '9', pool: tier, tiers: [tier, tier], givens, effort, target: Math.sqrt(effort[0] * effort[1]), uses: ANY, forcing: NONE, plain: false,
-}))
-export const PLACES: readonly Place[] = [...PLAN.flatMap(stagesOf), ...DAY_PLACES]
+export const PLACES: readonly Place[] = PLAN.flatMap(stagesOf)
 
 /** The hardest rung that a board needs. */
 export const topOf = ({ techniques }: BoardFile): TechniqueId => LADDER.findLast(({ id }) => techniques[id])!.id
@@ -322,55 +305,24 @@ export function choose(plan: LevelPlan, pool: readonly Candidate[], random: Rng,
   return best.map(({ board }) => board)
 }
 
-/** Boards for 53 weeks of one weekday: the figures in turn, and of the hardest rungs always the one that came least so far. */
-export function chooseDays(day: number, pool: readonly Candidate[], random: Rng): Candidate[] {
-  const place = DAY_PLACES[day]!, uses = new Map<TechniqueId, number>()
-  const figureOf = (week: number): Symmetry => DAY_FIGURES[(week * WEEK.length + day) % DAY_FIGURES.length]!
-  const left = random.shuffle(pool.filter(board => fits(place, board)))
-  const chosen = upTo(WEEKS).map(week => {
-    const ofFigure = left.filter(board => board.symmetry === figureOf(week))
-    if (!ofFigure.length) throw new Error(`There are too few boards for ${place.id}: ${figureOf(week)}`)
-    const next = ofFigure.reduce((best, board) => ((uses.get(topOf(board)) ?? 0) < (uses.get(topOf(best)) ?? 0) ? board : best))
-    uses.set(topOf(next), (uses.get(topOf(next)) ?? 0) + 1)
-    left.splice(left.indexOf(next), 1)
-    return next
-  })
-  // The rare rungs came first, so the order is drawn once more: each week a board of its figure, if possible with another rung than the week before.
-  const weeks: Candidate[] = []
-  for (const week of upTo(WEEKS)) {
-    const ofFigure = random.shuffle(chosen.filter(board => board.symmetry === figureOf(week) && !weeks.includes(board))), before = weeks.at(-1)
-    weeks.push(ofFigure.find(board => !before || topOf(board) !== topOf(before)) ?? ofFigure[0]!)
-  }
-  return weeks
-}
-
 /** One board to a line, so that a change can be seen. */
-const lineOf = ({ givens, rating, tier, effort, symmetry, techniques }: BoardFile, id?: string): string =>
-  JSON.stringify({ ...(id ? { id } : {}), givens, rating, tier, effort, symmetry, techniques })
+const lineOf = ({ givens, rating, tier, effort, symmetry, techniques }: BoardFile, id: string): string =>
+  JSON.stringify({ id, givens, rating, tier, effort, symmetry, techniques })
 const listOf = (lines: string[]): string => `[\n${lines.join(',\n')}\n]`
-const head = (): string => `"version":${VERSION},"made":"${new Date().toISOString().slice(0, 10)}"`
 
 function select(): void {
-  const taken = new Set<string>(), free = (pool: number): Candidate[] => readPool(pool).filter(({ kin, step }) => !step && !taken.has(kin))
-  const keep = (boards: Candidate[]): Candidate[] => { for (const { kin } of boards) taken.add(kin); return boards }
+  const taken = new Set<string>()
   const levels = PLAN.map(plan => {
-    const pool = free(plan.level), boards = keep(choose(plan, pool, rng(`level ${plan.level}`)))
+    const pool = readPool(plan.level).filter(({ kin, step }) => !step && !taken.has(kin)), boards = choose(plan, pool, rng(`level ${plan.level}`))
+    for (const { kin } of boards) taken.add(kin)
     console.log(`level ${plan.level}: from ${pool.length} boards; ${boards.map(board => `${topOf(board)} ${board.effort}`).join(', ')}`)
     return `{"level":${plan.level},"shape":"${plan.shape}","stages":${listOf(boards.map((board, i) => lineOf(board, `${plan.level}-${i + 1}`)))}}`
   })
-  const days = DAY_PLACES.map(({ id, pool }, day) => {
-    const boards = keep(chooseDays(day, free(pool), rng(id))), tops = boards.map(topOf)
-    console.log(`${id}: ${[...new Set(tops)].map(top => `${top} ${tops.filter(other => other === top).length}`).join(', ')}`)
-    return listOf(boards.map(board => lineOf(board)))
-  })
-  const files = { campaign: `{${head()},"levels":${listOf(levels)}}\n`, daily: `{${head()},"days":${listOf(days)}}\n` }
   mkdirSync(at('src/data/boards'), { recursive: true })
-  for (const [name, text] of Object.entries(files)) {
-    // Written beside its place first: nobody ever finds half a file.
-    const target = at(`src/data/boards/${name}.json`)
-    writeFileSync(`${target}.new`, text)
-    renameSync(`${target}.new`, target)
-  }
+  // Written beside its place first: nobody ever finds half a file.
+  const target = at('src/data/boards/campaign.json')
+  writeFileSync(`${target}.new`, `{"version":${VERSION},"made":"${new Date().toISOString().slice(0, 10)}","levels":${listOf(levels)}}\n`)
+  renameSync(`${target}.new`, target)
 }
 
 if (import.meta.main) {
