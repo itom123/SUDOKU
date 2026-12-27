@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { LOCALES } from '../src/i18n/index.ts'
-import { faultsOf } from './look.ts'
+import { faultsOf, resizeTo } from './look.ts'
 import { boardOf, expect, needle, open, readBoard, solve, speak, test } from './stand.ts'
 
 test('a board is solved with the keyboard, and the next one is offered', async ({ page }) => {
@@ -228,8 +228,7 @@ for (const { value: locale } of LOCALES)
     // The modes say on a second line what they mean, and a large number is drawn by its ink: the box of its signs is wider.
     const look = async (what: string) => {
       for (const [width, height] of isMobile ? PHONES : SCREENS) {
-        await page.setViewportSize({ width, height })
-        await page.waitForTimeout(120)
+        await resizeTo(page, width, height)
         faults.push(...[...(await faultsOf(page, { oneScreen: true })).filter(fault => !/lines in \.play-mode|in \.ink-big/.test(fault)), ...(await covered(page))].map(fault => `${what}, ${width} x ${height}: ${fault}`))
       }
     }

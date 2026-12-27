@@ -218,9 +218,18 @@ const jobs = [
 async function look(page, lab, width, note) {
   for (const f of await page.evaluate(measure, { rules: { ...RULES, lines: 0 }, lines: RULES.lines(width), except: exceptions, gates: [...GATES] })) note(f.gate, f.where, f.what)
   if (!GATES.has('centre')) return
-  const boxes = await page.evaluate(centred, { except: exceptions, large: RULES.large, near: RULES.near })
-  controls += boxes.length
-  if (!boxes.length) return
+  const first = await offCentre(page, lab)
+  controls += first.looked
+  if (!first.off.length) return
+  // A sign that a busy computer has not drawn yet makes a word look crooked. What is really off is off a second time as well.
+  await page.waitForTimeout(500)
+  const { off } = await offCentre(page, lab)
+  for (const [where, what] of off) if (first.off.some(([before]) => before === where)) note('centre', where, what)
+}
+/** The controls whose contents do not stand in the middle. */
+async function offCentre(page, lab) {
+  const boxes = await page.evaluate(centred, { except: exceptions, large: RULES.large, near: RULES.near }), off = []
+  if (!boxes.length) return { looked: 0, off }
   const picture = async () => (await page.screenshot({ type: 'png' })).toString('base64')
   const full = await picture(), hide = await page.addStyleTag({ content: HIDE })
   await page.waitForTimeout(60)
@@ -230,8 +239,9 @@ async function look(page, lab, width, note) {
     const f = found[i]
     if (!f) return
     const tail = b.tail || /[gjpqy,;()]/.test(b.shown), digits = !b.axis && /^[\d.:]+$/.test(b.shown) && b.shown.length < 3
-    if (Math.abs(f.dx) > (digits ? RULES.digits : RULES.sideways) || !b.column && Math.abs(f.dy) > RULES.height + (tail ? RULES.tail : 0)) note('centre', `${b.name} "${b.text}"`, `x ${f.dx.toFixed(1)}  y ${f.dy.toFixed(1)}`)
+    if (Math.abs(f.dx) > (digits ? RULES.digits : RULES.sideways) || !b.column && Math.abs(f.dy) > RULES.height + (tail ? RULES.tail : 0)) off.push([`${b.name} "${b.text}"`, `x ${f.dx.toFixed(1)}  y ${f.dy.toFixed(1)}`])
   })
+  return { looked: boxes.length, off }
 }
 async function work() {
   for (let job; (job = jobs.shift());) {

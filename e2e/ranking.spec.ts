@@ -3,7 +3,7 @@ import { STAGES } from '../src/data/boards.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import type { Span } from '../src/net/ranking.ts'
 import { sampleCard, sampleRanking, type SampleOptions } from '../src/ui/ranking/sample.ts'
-import { faultsOf, shiftsOf, strangeFontsOf, watchShifts } from './look.ts'
+import { faultsOf, resizeTo, shiftsOf, strangeFontsOf, watchShifts } from './look.ts'
 import { expect, newPlayer, open, signIn, speak, test } from './stand.ts'
 
 // In WebKit a page asks through the service worker, and that would go past the answers that are made up here.
@@ -38,8 +38,7 @@ async function stage(page: Page, options: SampleOptions | null): Promise<void> {
 async function faultsAt(page: Page, isMobile: boolean, when: string): Promise<string[]> {
   const faults: string[] = []
   for (const [width, height] of isMobile ? PHONES : SCREENS) {
-    await page.setViewportSize({ width, height })
-    await page.waitForTimeout(80)
+    await resizeTo(page, width, height)
     await page.evaluate(() => {
       const own = document.querySelector('.ranking-list > [data-me]')?.getBoundingClientRect()
       for (const one of document.querySelectorAll<HTMLElement>('.ranking-list > li:not([data-me])')) { const { top, bottom } = one.getBoundingClientRect(); one.style.visibility = own && top < own.bottom - 1 && bottom > own.top + 1 ? 'hidden' : '' }

@@ -167,3 +167,22 @@ export async function strangeFontsOf(page: Page): Promise<string[]> {
     }
   } finally { await cdp.detach() }
 }
+
+/**
+ * Gives the window another size and waits until the page has followed. How long that takes is not known: WebKit on Linux tells the
+ * page some hundred milliseconds later. So the place of every part has to be the same in six frames, one after the other.
+ */
+export async function resizeTo(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height })
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+  await page.evaluate(async () => {
+    const places = () => [...document.querySelectorAll('body *')].map(e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round).join() }).join(';')
+    const end = performance.now() + 3000
+    for (let before = '', same = 0; same < 6 && performance.now() < end;) {
+      await new Promise(requestAnimationFrame)
+      const now = places()
+      same = now === before ? same + 1 : 0
+      before = now
+    }
+  })
+}

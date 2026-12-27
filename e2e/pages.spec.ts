@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { LOCALES } from '../src/i18n/index.ts'
-import { faultsOf, shiftsOf, strangeFontsOf, watchShifts } from './look.ts'
+import { faultsOf, resizeTo, shiftsOf, strangeFontsOf, watchShifts } from './look.ts'
 import { account, expect, needle, open, speak, stands, test } from './stand.ts'
 
 /** The sizes of docs/DESIGN.md, and 1280 x 720 for small laptops. */
@@ -13,8 +13,7 @@ const PAGES = { '/': true, '/level/3': true, '/level/6': true, '/level/8': true,
 async function faultsIn(page: Page, sizes: readonly (readonly [number, number])[], oneScreen: boolean): Promise<string[]> {
   const where = new Map<string, string[]>()
   for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height })
-    await page.waitForTimeout(120)
+    await resizeTo(page, width, height)
     for (const fault of await faultsOf(page, { oneScreen })) where.set(fault, [...where.get(fault) ?? [], `${width} x ${height}`])
   }
   return [...where].map(([fault, at]) => `${fault}  [${at.length === sizes.length ? 'every size' : at.join(', ')}]`)
@@ -72,8 +71,7 @@ for (const { value: locale } of LOCALES)
 test('the ways to the levels beside are open from the chevron to the last letter', async ({ page, isMobile }) => {
   await open(page, '/level/5')
   for (const [width, height] of isMobile ? PHONES : SCREENS) {
-    await page.setViewportSize({ width, height })
-    await page.waitForTimeout(120)
+    await resizeTo(page, width, height)
     // What a finger meets there. The large number of the level reaches under this line, and must not take the press.
     const taken = await page.evaluate(() => [...document.querySelectorAll('.level-line > a')].flatMap(link => [...link.children].flatMap(part => {
       const { left, right, top, bottom } = part.getBoundingClientRect(), found: string[] = []
