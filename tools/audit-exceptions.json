@@ -31,8 +31,8 @@
   },
   {
     "gate": "centre",
-    "selector": ".pad-key:has(.key-map)",
-    "reason": "Beside its digit a key carries a map of the boxes. The two stand in the middle by their frames; how much of the map is ink changes with every digit that is written, so the ink of the whole key has no middle that stands still."
+    "selector": ".pad-key:has(.pad-left)",
+    "reason": "Beside its digit a key carries the number of those that are still to come, and a map of the boxes. All of it stands in the middle by its frames; how much of the number and of the map is ink changes with every digit that is written, so the ink of the whole key has no middle that stands still."
   },
   {
     "gate": "target",

@@ -9,7 +9,7 @@
     </template>
     <template v-else>
       <button v-for="digit in shape.n" :key="digit" type="button" class="pad-key ink-press" :style="seat(digit)" :data-on="on(digit) || undefined" :data-full="!left[digit] || undefined" :aria-pressed="pen === 'digit' && !armed ? undefined : on(digit)" :aria-disabled="(pen === 'digit' && !left[digit]) || undefined" :aria-label="name(digit)" @click="emit('press', digit)">
-        <span class="pad-face"><span class="pad-sign" :data-small="shape.n > 12 || undefined" :data-noted="(pen === 'digit' && held(digit)) || undefined">{{ symbol(digit) }}</span><KeyMap v-if="boxes" :shape="shape" :boxes="boxes[digit] ?? 0" /></span>
+        <span class="pad-face" :data-wide="shape.n > 10 || undefined"><span class="pad-count"><span class="pad-sign" :data-small="shape.n > 12 || undefined" :data-noted="(pen === 'digit' && held(digit)) || undefined">{{ symbol(digit) }}</span><span class="pad-left">{{ left[digit] }}</span></span><KeyMap v-if="boxes" :shape="shape" :boxes="boxes[digit] ?? 0" /></span>
       </button>
     </template>
   </div>
@@ -24,7 +24,7 @@ import { say } from './words.ts'
 
 const props = defineProps<{
   shape: Shape
-  /** How many of each digit are missing, digit d at place d. */
+  /** How many of each digit are still to come, digit d at place d. */
   left: readonly number[]
   /** The boxes that hold each digit, from `boxesOf` in boxes.ts; without it the keys have no map. */
   boxes?: readonly number[]
@@ -50,10 +50,18 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
   max-height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pad-line { grid-row: 1 / -1; width: var(--ag-line); margin-block: var(--ag-space-03); background: var(--ag-wall); }
 .pad-key { display: grid; place-items: center; min-width: 0; container-type: size; }
-.pad-face { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); }
-/* On a narrow key the map goes under the digit; on one that is low as well there is no room for it */
-@container (max-width: 55px) { .pad-face { flex-direction: column; } }
-@container (max-width: 55px) and (max-height: 67px) { .pad-face > .key-map { display: none; } }
+/* Where the map has no room beside the digit, it goes under it. 10px stay free between a key and the next */
+.pad-face { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-space-03); max-width: calc(100% - 10px); }
+/* How many of a digit are still to come stands at its top, as an index does. On large boards it has room for two signs on every key, so that the digits stand in columns */
+.pad-count { display: flex; align-items: flex-start; gap: var(--ag-space-02); }
+.pad-left { font-size: 12px; line-height: 0.73; font-weight: 600; text-align: left; }
+.pad-face[data-wide] .pad-left { min-width: 2ch; }
+/* The narrowest keys have the number under the digit as well */
+@container (max-width: 47px) { .pad-count { gap: 2px; } }
+@container (max-width: 40px) { .pad-count { flex-direction: column; align-items: center; gap: var(--ag-space-02); } .pad-face[data-wide] .pad-left { min-width: 0; } }
+/* A narrow key that is low as well has no room for the map */
+@container (max-width: 62px) and (max-height: 67px) { .pad-face > .key-map { display: none; } }
+@container (max-width: 76px) and (max-height: 57px) { .pad-face[data-wide] > .key-map { display: none; } }
 /* A line of 0.73 is exactly as high as the sign, so what stands beside and under it keeps its true distance. */
 .pad-sign { font-size: 36px; line-height: 0.73; font-weight: var(--ag-weight-strong); }
 .pad-sign[data-small] { font-size: 28px; }
@@ -62,7 +70,7 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
 /* With the digit pen: a note that the chosen cell has */
 .pad-sign[data-noted] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .pad-key[data-full] { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }
-.pad-key[data-full] .key-map { visibility: hidden; }
+.pad-key[data-full] :is(.pad-left, .key-map) { visibility: hidden; }
 /* On a touch screen the hover would stay on the last key */
 @media (hover: hover) { .pad-key:hover { background: var(--ag-hover); } }
 .pad-key:focus-visible { outline-offset: -4px; }

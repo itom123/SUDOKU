@@ -79,10 +79,15 @@ export const conflicts = (game: Game): Set<number> => conflictsOf(game.shape, ga
 /** The wrong digits that the player has been told of. */
 export const toldCells = (game: Game): Set<number> => cellsWhere(game, cell => game.told[cell]! > 0)
 /** How many of each digit are still to be written. Index 0 counts the empty cells. */
-export function remaining({ shape, digits }: Game): number[] {
+export function remaining({ shape, digits }: Pick<Game, 'shape' | 'digits'>): number[] {
   const left = Array.from({ length: shape.n + 1 }, (_, digit) => (digit ? shape.n : 0))
   for (const digit of digits) left[digit]! += digit ? -1 : 1
   return left.map(count => Math.max(0, count))
+}
+/** The digits that count as placed: all but those of the player that stand in red, because they break a rule (`clashes`) or he was told. */
+export function standing(game: Game, clashes: ReadonlySet<number> = new Set()): Bytes {
+  const { digits, givens, told } = game
+  return clashes.size || told.includes(1) ? digits.map((digit, cell) => (!givens[cell] && (clashes.has(cell) || told[cell]) ? 0 : digit)) : digits
 }
 /** The digits that a unit still lacks, as a set. */
 export const missingIn = ({ shape, digits }: Game, unit: number): number =>

@@ -6,7 +6,7 @@ import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } fro
 import { bit, digitsOf, type Shape } from '../../engine/shape.ts'
 import { clockFrom, setPaused, setVisible, tick, type Clock } from '../../game/clock.ts'
 import {
-  backToRight, check, conflicts, countHint, fillNotes, follow as carryOut, isClean, isFinished, isFull, isNotesOnly, isStarted, newGame, penFor, remaining, tell, toldCells, wipe, withTime,
+  backToRight, check, conflicts, countHint, fillNotes, follow as carryOut, isClean, isFinished, isFull, isNotesOnly, isStarted, newGame, penFor, remaining, standing as standingIn, tell, toldCells, wipe, withTime,
   cellsOf, type Board, type Change, type Game, type NotePen, type Pen,
 } from '../../game/game.ts'
 import { EMPTY_HAND, alike, arm, choose, letGo, obey, pressSign, releasePen, stroke, takePen, type Command, type Hand, type Play } from '../../game/input.ts'
@@ -410,8 +410,10 @@ export function openTable(sheet: Sheet, world: World) {
   const NONE = new Uint16Array(shape.size)
   const view = computed((): BoardView => { const { digits, colours } = game.value, { corner, centre } = shownGame.value; return { shape, givens, digits, corner, centre, colours } })
   const clashes = computed(() => (tells.value ? conflicts(game.value) : undefined)), wrong = computed(() => toldCells(game.value))
-  /** Digit d at place d; place 0 counts the empty cells. */
-  const missing = computed(() => remaining(game.value))
+  /** The digits that count as placed. What stands in red does not. */
+  const standing = computed(() => standingIn(game.value, clashes.value))
+  /** How many of digit d are still to come, at place d; place 0 counts the empty cells. */
+  const missing = computed(() => [remaining(game.value)[0]!, ...remaining({ shape, digits: standing.value }).slice(1)])
   /** The pen that the next sign will use. */
   const pen = computed((): Pen => penFor(game.value, hand.value.pen, hand.value.cells))
   /** What the chosen cells have in common, for the keys of the pad. */
@@ -456,7 +458,7 @@ export function openTable(sheet: Sheet, world: World) {
   return {
     sheet, shape, effort, known, ready,
     play, game, hand, run, mode, elapsed, still, paused, panel, hint, step, leadsOn, thinking, failed, result, steps,
-    view, clashes, wrong, missing, pen, held, marks, active, tells, free,
+    view, clashes, wrong, standing, missing, pen, held, marks, active, tells, free,
     opens, setMode, stepTo, sign, erase, touch, like, lock, command, out, dismiss, pause, resume, hold, keep, restore,
     release: () => hold(releasePen(hand.value)),
     askHint, more, askCheck, mend, askFill, fill, askAgain, again,

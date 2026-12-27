@@ -28,13 +28,16 @@ export interface BoardMarks {
   /** The marks stay in sight while the player goes on: row, column and box of his own cell show as always. */
   aside?: boolean
 }
-/** A note of a digit that stands in the same row, column or box already, and the cells where it stands. */
+/**
+ * A digit or a note that the player has just written and that cannot stand there, and the cells with the same digit that rule it out.
+ * A digit that is wrong for another reason, and of which the player is told at once, has none.
+ */
 export interface Barred extends Mark { readonly by: readonly number[] }
 /*
  * Board.vue
  *   props: view: BoardView; marks?: BoardMarks; chosen?: readonly number[] (the last one has the focus);
  *          active?: number (digit to invert everywhere, 0 for none); conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>;
- *          barred?: readonly Barred[] (notes that are struck for a moment, together with the digits that rule them out);
+ *          barred?: readonly Barred[] (digits and notes that shake their heads and are struck, together with the digits that rule them out);
  *          peers?: boolean; mode?: 'play' | 'show' (show: no focus, no input, role img); covered?: boolean (paused);
  *          zoom?: 'fit' | 'close'; large?: boolean; label: string; brief?: boolean (cells speak no place); about?: string (id of the text about the keys)
  *   emits: choose(cells: number[], how: 'one' | 'add' | 'drag'), press(cell: number) (tap or Enter), hold(cell: number) (double tap or long press),

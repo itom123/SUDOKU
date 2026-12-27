@@ -52,7 +52,7 @@ const props = withDefaults(defineProps<{
   /** The digit to invert everywhere; 0 for none. */
   active?: number
   conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>
-  /** Notes that are struck for a moment, together with the digits that rule them out. */
+  /** Digits and notes that shake their heads and are struck, together with the digits that rule them out. */
   barred?: readonly Barred[]
   peers?: boolean; mode?: 'play' | 'show'; covered?: boolean
   /** Without it the board opens the close view by itself where the whole one is too small, and `update:zoom` says so. */

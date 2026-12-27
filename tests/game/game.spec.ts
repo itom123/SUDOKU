@@ -6,7 +6,7 @@ import { rng, type Rng } from '../../src/engine/rng.ts'
 import { fill, solverFor } from '../../src/engine/solver.ts'
 import {
   AUTO, LAYERS, PENS, backToRight, cellsOf, check, completeUnits, conflicts, countHint, dropWrong, erase, fillNotes, follow, isClean, isFinished, isFull, isStarted,
-  missingIn, newGame, note, notePenOf, paint, penFor, redo, remaining, setAuto, tell, toldCells, undo, use, wipe, withTime, write, type Board, type Game, type NotePen, type Pen, type Policy,
+  missingIn, newGame, note, notePenOf, paint, penFor, redo, remaining, setAuto, standing, tell, toldCells, undo, use, wipe, withTime, write, type Board, type Game, type NotePen, type Pen, type Policy,
 } from '../../src/game/game.ts'
 
 const keys = Object.keys(SHAPES) as ShapeKey[]
@@ -335,6 +335,13 @@ describe('the end', () => {
     expect(remaining(game).slice(1).reduce((sum, count) => sum + count)).toBe(remaining(game)[0])
     for (let cell = 0; cell < 81; cell++) game = write(game, [cell], 5)
     expect(remaining(game)[5]).toBe(0)
+  })
+  it('takes no digit for placed that stands in red, and every given', () => {
+    const given = KNOWN.givens.findIndex(Boolean), digit = KNOWN.givens[given]!, cell = KNOWN.shape.peers[given]!.find(peer => !KNOWN.givens[peer])!, start = newGame(KNOWN)
+    const left = (game: Game, clashes?: ReadonlySet<number>) => remaining({ shape: game.shape, digits: standing(game, clashes) })[digit]!, before = left(start), slip = write(start, [cell], digit)
+    expect([left(slip), left(slip, conflicts(slip)), left(tell(slip))]).toEqual([before - 1, before, before])
+    expect(standing(slip, conflicts(slip))[given]).toBe(digit)
+    expect(standing(start)).toBe(start.digits)
   })
   it('sees a full row by its digits, right or wrong', () => {
     let game = newGame(EMPTY)
