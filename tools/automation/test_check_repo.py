@@ -179,6 +179,22 @@ class CheckoutTests(Repository):
         self.assertEqual(check_repo.live_folder(tree).resolve(), self.root.resolve())
         self.assertEqual(check_repo.live_folder(self.root).resolve(), self.root.resolve())
 
+    def test_a_worktree_is_checked_itself_and_not_the_live_folder(self):
+        tree = self.root / ".git" / "elsewhere" / "tree"
+        self.g("worktree", "add", "-q", "-b", "change", str(tree))
+        (tree / "note.md").write_text("see " + FOLDER, encoding="utf-8")
+        with patch.object(check_repo, "__file__", str(tree / "tools" / "automation" / "check_repo.py")), contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(check_repo.main([]), 1)
+            subprocess.run(["git", "add", "note.md"], cwd=tree, env=self.env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "note"], cwd=tree, env=self.env, check=True)
+            self.assertEqual(check_repo.main(["--range", "main", "HEAD"]), 1)
+        self.assertEqual(said.getvalue().count("note.md:1: path of a computer"), 2)
+        self.assertEqual(self.check(), [])
+
+    def test_a_copy_that_lies_in_no_checkout_reads_the_live_folder(self):
+        with patch.object(check_repo, "__file__", str(self.home / "tools" / "automation" / "check_repo.py")):
+            self.assertEqual(check_repo.own_checkout(), self.root)
+
     def test_a_branch_is_checked_with_every_version_of_its_files(self):
         self.commit({"a.md": "x\n" + MAIL, "b.md": "fine"})
         head = self.commit({"a.md": "x\n"})
