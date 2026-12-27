@@ -4,24 +4,24 @@
     :style="{ '--rows': shape.r, '--columns': shape.c, '--floor': large ? '240px' : '276px', '--over': `${Math.round(views?.rest[0] ?? 0)}px`, '--under': `${Math.round(views?.rest[1] ?? 0)}px`, '--board': wide || layout.name === 'low' || !boardWide ? undefined : `${boardWide}px` }" @pointerdown="outside">
     <Finished v-if="shown" :table="table" :result="table.result.value!" :id="id" :name="below" :answer="answer" :next="next" :layout="layout.name" @next="goOn" @leave="leave" />
     <template v-else>
-      <Head v-bind="{ id: wide ? names.big : id, name: wide ? name : below, rank, size: names.size, home: names.home, shares, shape, wide }" :elapsed="table.elapsed.value" :timed="settings.timer" :mode="table.mode.value" :paused="table.paused.value" :free="table.free.value" :left="table.missing.value[0]!" :digits="table.game.value.digits" @pause="toggle" @leave="leave" />
+      <Head v-bind="{ id: wide ? names.big : id, name: wide ? name : below, title, rank, size: names.size, home: names.home, shares, shape, wide }" :elapsed="table.elapsed.value" :timed="settings.timer" :mode="table.mode.value" :paused="table.paused.value" :free="table.free.value" :left="table.missing.value[0]!" :digits="table.game.value.digits" @pause="toggle" @leave="leave" />
       <div class="play-ruler" :data-arrive="arriving || undefined">
-        <Tempo :elapsed="table.elapsed.value" :par="settings.timer && table.effort.value ? parTime(table.effort.value) : 0" />
+        <Tempo :elapsed="table.elapsed.value" :par="settings.timer ? table.par.value : 0" />
         <!-- One line for words: what the keyboard has asked for, and until the first digit of all what this game is about -->
         <p v-if="shownWords" class="play-says" aria-hidden="true"><span :key="shownWords" class="ink-slip">{{ shownWords }}</span></p>
         <p v-else-if="beginner && table.free.value" class="play-says">{{ rule[0] }}<i v-if="shape.n > 9">{{ signs }}</i><template v-else>{{ signs }}</template>{{ rule[1] }}<span v-if="layout.name !== 'stack'">{{ t('first.how') }}</span></p>
       </div>
       <div ref="place" class="play-board" data-part="figure">
-        <Board ref="board" :view="table.view.value" :marks="table.marks.value" :chosen="table.hand.value.cells" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :peers="settings.peers" :covered="covered"
+        <Board ref="board" :view="table.view.value" :marks="table.marks.value" :chosen="table.hand.value.cells" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :barred="barred" :peers="settings.peers" :covered="covered"
           :zoom="covered ? 'fit' : zoom" :large="settings.large" :label="boardLabel(shape)" :brief="settings.briefSpeech" about="board-keys" @choose="(cells, how) => table.touch(cells, how, keyed)" @hold="table.like" @aim="aimed = $event" @update:zoom="see" @views="measured" />
       </div>
       <div class="play-lower">
-        <Lens v-if="under === 'lens'" class="play-lens" :inert="paper !== null" :view="table.view.value" :cell="aimed < 0 ? cellOf(table) : aimed" :marks="table.marks.value" :chosen="aimed < 0 ? table.hand.value.cells : [aimed]" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value"
+        <Lens v-if="under === 'lens'" class="play-lens" :inert="paper !== null" :view="table.view.value" :cell="aimed < 0 ? cellOf(table) : aimed" :marks="table.marks.value" :chosen="aimed < 0 ? table.hand.value.cells : [aimed]" :active="table.active.value" :conflicts="table.clashes.value" :wrong="table.wrong.value" :barred="barred"
           @choose="(cells, how) => table.touch(cells, how, false)" @hold="table.like" />
-        <NoteLine v-else-if="under === 'line'" :inert="paper !== null" :shape="shape" :notes="cursorNotes" />
+        <NoteLine v-else-if="under === 'line'" :inert="paper !== null" :shape="shape" :notes="cursorNotes" :barred="cursorBarred" />
         <Tools ref="tools" :data-arrive="arriving || undefined" v-bind="{ shape, note, zoom: zooms ? zoom ?? 'fit' : undefined }" :wide="wide" :begin="beginner && table.free.value && layout.name === 'stack' ? t('first.how') : undefined" :past="table.steps.value.past" :future="table.steps.value.future" :pen="table.hand.value.pen" :notes="settings.notes" :hinted="table.hint.value !== null || table.panel.value?.is === 'hint'"
           :style="{ '--tools': 3 + Number(zooms) }" :inert="wide ? covered : paper !== null" @turn="turn" @erase="erase" @notes="toNotes" @pen="takeUp" @hint="table.askHint()" @zoom="turnView" @keys="listed = true" />
-        <Keys v-bind="{ shape, digits: table.game.value.digits }" :inert="paper !== null" :left="table.missing.value" :armed="table.hand.value.armed" :held="table.held.value" :pen="table.pen.value" :chosen="table.hand.value.pen" :pens="wide" :notes="settings.notes" :maps="settings.counts"
+        <Keys v-bind="{ shape, digits: table.standing.value }" :inert="paper !== null" :left="table.missing.value" :armed="table.hand.value.armed" :held="table.held.value" :pen="table.pen.value" :chosen="table.hand.value.pen" :pens="wide" :notes="settings.notes" :maps="settings.counts"
           @press="press" @hold="table.lock" @pen="takeUp" />
         <Shutter class="play-over" :open="paper !== null" :page="onPaper?.is" :back="onPaper?.back" @gone="onPaper = null">
           <RingTurn v-if="onPaper?.is === 'ring' && ring" :last="ring.last" :next="slot" :fills="ring.fills" />
@@ -30,7 +30,7 @@
         </Shutter>
       </div>
     </template>
-    <PrintBoard v-bind="{ shape, id, name: below, rank }" :givens="given" />
+    <PrintBoard v-bind="{ shape, ...printed }" :givens="given" />
     <KeysSheet v-if="listed" :n="shape.n" :notes="settings.notes" :letters="settings.shortcuts" @close="listed = false" />
     <!-- What a finger cannot find out by itself, for players who listen -->
     <div v-if="!shown" class="sr-only" role="group" :aria-label="t('play.reading')"><button v-for="[what, word] in READING" :key="what" type="button" tabindex="-1" @click="say(readAloud(table, what))">{{ t(word) }}</button></div>
@@ -46,10 +46,10 @@ const way: { gone: { last: string; next: string; fills: boolean } | null } = { g
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { isStage } from '../../../worker/src/wire.ts'
 import { decode, symbol } from '../../engine/codec.ts'
+import { bit } from '../../engine/shape.ts'
 import { nextStage, placeOf } from '../../game/campaign.ts'
 import { notePenOf, type Pen } from '../../game/game.ts'
-import { parTime } from '../../game/score.ts'
-import { linkTo } from '../../game/share.ts'
+import { addressOf } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
 import { go } from '../app/router.ts'
 import { isFull, turnFull } from '../app/screen.ts'
@@ -67,6 +67,7 @@ import { sendRun, type RunResult } from '../ranking/outbox.ts'
 import { answerer } from './answer.ts'
 import { askedOn, type Asked } from './asked.ts'
 import { useAwake } from './awake.ts'
+import { useBarred } from './barred.ts'
 import { brain } from './brain.ts'
 import Finished from './Finished.vue'
 import Head from './Head.vue'
@@ -91,13 +92,13 @@ import Tools from './Tools.vue'
 import { useVoice } from './voice.ts'
 
 /**
- * `givens`: the board as signs, row by row. `slot`: the id under which it is kept, `7-3` or `d-2026-12-27`; any other is a
+ * `givens`: the board as signs, row by row. `slot`: the id under which it is kept, `7-3` or `d-2026-12-27-5`; any other is a
  * board opened by hand, which stays in this browser and in no record. Without `effort` the game finds out how hard it is.
  */
 const props = defineProps<{ givens: string; slot: string; effort?: number; tier?: number }>()
 
 const { shape, grid: given } = decode(props.givens)!, large = shape.n > 10, empty = given.filter(digit => !digit).length
-const names = namesOf(props.slot, shape, props.tier), { id, below, name, rank } = names
+const names = namesOf(props.slot, shape, props.tier), { id, below, name, rank, title, printed } = names
 const layout = useLayout(shape), wide = computed(() => layout.value.name === 'wide'), settings = computed(() => session.settings)
 /** On a phone the notes of the chosen cell stand under a board whose own are too small to read: with their whole box, or in a line. */
 const under = computed(() => (layout.value.name !== 'stack' || !layout.value.phone || !(large || (shape.n > 9 && layout.value.narrow)) ? undefined : large && layout.value.lens ? 'lens' : 'line'))
@@ -115,12 +116,13 @@ const { status, shown: shownWords, say, tell } = useVoice(), answers = answerer(
 const beginner = !session.records.size && !session.games.size, signs = computed(() => (shape.n < 10 ? t('first.nine') : `1–9, A${shape.n > 10 ? `–${symbol(shape.n)}` : ''}`))
 /** What stands before the signs and after them. */
 const rule = computed(() => t('first.rule', { signs: '|' }).split('|'))
-const table = openTable({ stage: props.slot, shape, givens: given, effort: props.effort ?? 0 }, {
+const table = openTable({ stage: props.slot, shape, givens: given, effort: props.effort ?? 0, tier: props.tier }, {
   slot: slotFor(props.slot, props.givens), brain, settings: () => session.settings, remember: mode => setSetting('mode', mode), heard,
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
 })
 useAwake(() => !table.still.value)
+const { barred, bar } = useBarred(() => table.game.value)
 /** The board shows its figure and no digit. */
 const covered = computed(() => table.paused.value || turning.value)
 function heard(act: Act): void {
@@ -129,6 +131,7 @@ function heard(act: Act): void {
   // Notes that the game has written can be changed at once: the tool holds the pen that belongs to them
   if ((by === 'fill' || by === 'hint') && news.noted) { note.value = notePenOf(game); if (isNotePen(table.hand.value.pen)) takeUp(note.value) }
   if (by === 'again') void nextTick(ready)
+  if (by === 'write' && tells) bar(news.barred)
   answers.act(act)
 }
 /** Where there is a keyboard one can type at once: the first digit goes into the cell with the frame. */
@@ -172,6 +175,7 @@ const isNotePen = (pen: Pen) => pen === 'corner' || pen === 'centre'
 const note = ref<Exclude<Pen, 'digit'>>('corner')
 /** The notes of the chosen cell, for the line under a large board. */
 const cursorNotes = computed(() => { const { digits, corner, centre } = table.view.value, cell = cellOf(table); return digits[cell] ? 0 : corner![cell]! | centre![cell]! })
+const cursorBarred = computed(() => { const cell = cellOf(table); return barred.value.reduce((all, mark) => (mark.cell === cell ? all | bit(mark.digit) : all), 0) & cursorNotes.value })
 function takeUp(pen: Pen): void { table.command({ do: 'pen', pen }); table.release() }
 let before: Pen = 'digit'
 watch(() => table.hand.value.pen, (_, pen) => { before = pen }, { flush: 'sync' })
@@ -217,7 +221,7 @@ watch(() => [paper.value !== null && !turning.value, table.panel.value?.is, tabl
 const toggle = () => { if (table.paused.value) table.resume(); else table.pause() }
 const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), full: () => void turnFull(!isFull.value), share: () => void share(), settings: askSettings }
 async function share(): Promise<void> {
-  const how = await passOn({ url: linkTo(location.origin, given) })
+  const how = await passOn({ url: addressOf(location.origin, props.slot, given) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.link' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
 }
 
@@ -322,12 +326,16 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play-ruler { position: relative; flex: none; height: 10px; }
 .play-says > i { font-style: normal; white-space: nowrap; }
 .play-says { position: absolute; z-index: 1; top: -4px; left: 50%; width: 100vw; margin-left: -50vw; padding-inline: 8px; background: var(--ag-paper); font-size: var(--word); line-height: var(--lead); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* The rule of a large board is longer, and has to be read to its end */
+@media (max-width: 359px) { .play-says { font-size: 11px; } }
 /* The board is as wide as the phone and gives way only when the keys would be too small to be hit. What is left over lies
    evenly between the parts. The height of the lower part is the same with keys, a question or the pause, so the board never moves.
    The arrows of the close view reach over the free paper under them. */
 .play-board { position: relative; z-index: 1; flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 1; padding: 8px; }
 .play[data-under='line'] { --notes: 24px; }
-.play[data-under='lens'] { --notes: 134px; }
+/* The lens is a board as well, so the tools keep their distance from it */
+.play[data-under='lens'] { --notes: 150px; }
+.play[data-under='lens'] > .play-lower { gap: 8px; }
 .play-lower { position: relative; flex: 1 1 0; min-height: calc(var(--notes, 0px) + 52px + 16px + var(--rows) * var(--least, 44px) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: space-evenly; }
 .play-lower > .play-keys { flex: 0 1 calc(var(--rows) * 76px + 12px + env(safe-area-inset-bottom)); padding: 8px 0 calc(4px + env(safe-area-inset-bottom)); }
 .play-lens { flex: none; height: 134px; }
@@ -396,7 +404,7 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play[data-swapped]:is([data-layout='wide'], [data-layout='low']) > .play-ruler { grid-column: 3; }
 .play[data-swapped]:is([data-layout='wide'], [data-layout='low']) :is(.play-head-count, .play-lower > :is(.play-keys, .play-over)) { grid-column: 1; }
 /* The tape has a line to itself, the other tools share the next one. */
-.play:is([data-layout='wide'], [data-layout='low']) .play-lower > .play-tools { grid-auto-flow: row; grid-template-columns: repeat(var(--tools), minmax(0, 1fr)); grid-auto-rows: 52px; height: auto; row-gap: 8px; }
+.play:is([data-layout='wide'], [data-layout='low']) .play-lower > .play-tools { grid-auto-flow: row; grid-template: none / repeat(var(--tools), minmax(0, 1fr)); grid-auto-rows: 52px; height: auto; row-gap: 8px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-tools > .play-tape { grid-column: 1 / -1; }
 .play[data-layout='wide'] .play-lower > .play-keys { height: calc(64px + var(--rows) * var(--row)); }
 .play[data-layout='wide'] .play-lower > .play-keys > .play-pens { margin-bottom: 12px; }

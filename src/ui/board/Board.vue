@@ -12,7 +12,7 @@
               <i v-for="col in stops.across" :key="`across ${col}`" class="board-stop" data-across :style="{ left: px(plan.x[col]!), width: px(plan.seenWidth) }" />
               <i v-for="row in stops.down" :key="`down ${row}`" class="board-stop" data-down :style="{ top: px(plan.y[row]!), height: px(plan.seenHeight) }" />
             </template>
-            <Picture ref="picture" v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, peers, covered, large, aimed }" :play="mode === 'play'" />
+            <Picture ref="picture" v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, barred, peers, covered, large, aimed }" :play="mode === 'play'" />
             <div v-if="mode === 'play'" ref="grid" class="board-grid" role="grid" :aria-label="label" :aria-describedby="about" :aria-rowcount="view.shape.n" :aria-colcount="view.shape.n"
               :aria-multiselectable="chosen.length > 1 || undefined" :inert="covered" :data-gesture="gesture" :data-opens="opens || undefined"
               @pointerdown="keyed = false; hand.down($event)" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @touchstart="gesture === 'page' || guardEdge($event)" @touchmove="hand.hold" @click="hand.click" @mousedown.prevent
@@ -36,7 +36,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { towards, type Way } from '../../game/input.ts'
 import { guardEdge, magnified } from '../app/touch.ts'
-import type { BoardMarks, BoardView } from './contract.ts'
+import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import Edge from './Edge.vue'
 import { barsOf, planOf, ruled, rulesAt, stopFor, stopsOf, viewsIn, type Corner, type Plan } from './geometry.ts'
 import { cellLabel } from './labels.ts'
@@ -53,6 +53,8 @@ const props = withDefaults(defineProps<{
   /** The digit to invert everywhere; 0 for none. */
   active?: number
   conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>
+  /** Digits and notes that shake their heads and are struck, together with the digits that rule them out. */
+  barred?: readonly Barred[]
   peers?: boolean; mode?: 'play' | 'show'; covered?: boolean
   /** Without it the board opens the close view by itself where the whole one is too small, and `update:zoom` says so. */
   zoom?: Zoom

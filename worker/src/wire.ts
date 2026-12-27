@@ -65,8 +65,7 @@ export interface LoginRequest { identifier: string; password: string; turnstileT
 export const LIMITS = { body: 256 * 1024, records: 200, games: 64, state: 16 * 1024, settings: 16 * 1024 } as const
 
 const STAGE = /^(?:[1-9]|1[0-2])-(?:[1-9]|1[0-2])$/
-// The old form, without a rung, goes with the old boards of the days (docs/DAILY.md, "Ids"). Then the question mark goes too.
-const DAILY = /^d-(20\d\d-\d\d-\d\d)(?:-(?:[1-9]|1[0-2]))?$/
+const DAILY = /^d-(20\d\d-\d\d-\d\d)-(?:[1-9]|1[0-2])$/
 /** `1-1` to `12-12`, or `d-YYYY-MM-DD-1` to `-12` with a day that exists. */
 export function isStage(id: unknown): id is string {
   if (typeof id !== 'string') return false
@@ -75,6 +74,11 @@ export function isStage(id: unknown): id is string {
   const at = Date.parse(`${day}T00:00:00Z`)
   return !Number.isNaN(at) && new Date(at).toISOString().startsWith(day)
 }
+/**
+ * In the first hours of the game each day had one board, and its id had no rung. That board is gone, and what was played on it counts
+ * no more (docs/DAILY.md, "Ids"). But a page from then may still be open, or be started once more, and it sends all that it has.
+ */
+const isGone = (item: unknown): boolean => isObject(item) && typeof item.stage === 'string' && item.stage.startsWith('d-') && isStage(`${item.stage}-1`)
 
 // A packed game is base64url with a sign in front. Any visible ASCII passes, so that a new save format needs no new server.
 const PACKED = /^[\x21-\x7e]+$/
@@ -105,11 +109,12 @@ export function readSettings(value: unknown): Settings | null {
     return byteLength(JSON.stringify(value.value)) <= LIMITS.settings ? { value: value.value, at: value.at } : null
   } catch { return null } // nested too deeply to be written
 }
-/** Every item read, or null when the list is no list, too long, holds a bad item or names a stage twice. */
+/** Every item read, but for boards that are gone. Null when the list is no list, too long, holds a bad item or names a stage twice. */
 function readList<T extends { stage: string }>(value: unknown, most: number, read: (item: unknown) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length > most) return null
   const stages = new Set<string>(), out: T[] = []
   for (const item of value) {
+    if (isGone(item)) continue // the rest of the request counts all the same
     const good = read(item)
     if (!good || stages.has(good.stage)) return null
     stages.add(good.stage)

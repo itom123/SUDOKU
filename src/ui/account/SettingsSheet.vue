@@ -1,5 +1,5 @@
 <template>
-  <Sheet ref="frame" :title="t(level ? `set.${level}` : 'settings')" :back="level !== null" :page="level ?? 'top'" @back="level = null" @close="$emit('close')">
+  <Sheet ref="frame" :title="t(level === 'daily' ? 'daily' : level ? `set.${level}` : 'settings')" :back="level !== null" :page="level ?? 'top'" @back="level = null" @close="$emit('close')">
     <template v-if="!level">
       <button v-if="!session.player" type="button" class="sheet-line settings-account" data-two @click="askSignIn"><span><strong>{{ t('signIn') }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (INSTALLED && APPLE ? 'syncGuestApp' : 'syncGuest')) }}</small></span><Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <div v-else class="sheet-line settings-account" data-two><span><strong>{{ session.player.displayName }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (session.sync === 'saving' ? 'syncSaving' : 'syncSaved')) }}</small></span>
@@ -9,6 +9,7 @@
       <a class="sheet-line" href="/record" @click="stay">{{ t('record') }}<span class="settings-count">{{ session.totals.done }} / 144<Icon class="ink-go" name="chevronRight" flush="right" /></span></a>
       <button v-if="session.player && session.sync !== 'signed-out'" type="button" class="sheet-line" data-level="ranking" @click="level = 'ranking'">{{ t('set.ranking') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <button type="button" class="sheet-line" data-level="board" @click="level = 'board'">{{ t('set.board') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
+      <button type="button" class="sheet-line" data-level="daily" @click="level = 'daily'">{{ t('daily') }}<span class="settings-count">{{ session.settings.daily ? t('days.level', { n: session.settings.daily }) : t('set.fits') }}<Icon class="ink-go" name="chevronRight" flush="right" /></span></button>
       <!-- The whole screen, as this browser can give it: at once, or by an icon of its own. Without bars there is nothing to ask for. -->
       <label v-if="way === 'full'" class="sheet-line"><span>{{ t('set.full') }}</span><Switch :model-value="isFull" @update:model-value="turnFull" /></label>
       <button v-else-if="way" type="button" class="sheet-line" @click="askIcon">{{ t('set.full') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
@@ -25,6 +26,10 @@
       <label v-for="key in PLAY" :key="key" class="sheet-line" data-two><span>{{ t(`set.${key}`) }}<small>{{ t(`set.${key}Says`) }}</small></span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
       <label v-for="key in BOARD" :key="key" class="sheet-line"><span>{{ t(`set.${key}`) }}</span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
     </template>
+    <!-- One under the other, because thirteen fields have no room beside each other on a phone. -->
+    <Segments v-else-if="level === 'daily'" class="settings-daily" bare :model-value="session.settings.daily" :label="t('daily')" :options="LEVELS" @update:model-value="setSetting('daily', $event)">
+      <template #default="{ option }"><span class="settings-level"><b>{{ option.label }}</b><span>{{ option.says }}</span></span></template>
+    </Segments>
     <RankingLines v-else-if="level === 'ranking'" />
     <template v-else>
       <button type="button" class="sheet-line" @click="saveFile">{{ t('fileSave') }}<Icon name="download" flush="right" /></button>
@@ -36,8 +41,11 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { RUNGS } from '../../data/days.ts'
+import { levelText } from '../../data/levels.ts'
+import { SHAPES } from '../../engine/shape.ts'
 import { MODES } from '../../game/score.ts'
-import { LOCALES, locale, setLocale, t } from '../../i18n/index.ts'
+import { LOCALES, locale, pick, setLocale, t } from '../../i18n/index.ts'
 import { APPLE, INSTALLED } from '../app/device.ts'
 import { canInstall, install, isFull, turnFull, wayToFull } from '../app/screen.ts'
 import { askErase, askIcon, askSignIn, session, setSetting } from '../app/session.ts'
@@ -54,7 +62,7 @@ import Sheet from './Sheet.vue'
 const emit = defineEmits<{ close: [] }>()
 /** A link leads to another page, and the sheet goes with this one. When the player is there already, it goes alone. */
 function stay(event: MouseEvent): void { if ((event.currentTarget as HTMLAnchorElement).pathname === location.pathname) emit('close') }
-const level = ref<'ranking' | 'board' | 'data' | null>(null)
+const level = ref<'ranking' | 'board' | 'daily' | 'data' | null>(null)
 const picker = useTemplateRef('picker'), frame = useTemplateRef('frame')
 /** Another page of the sheet begins with its title; on the way back the focus is on the line that had been opened. */
 watch(level, async (now, before) => {
@@ -62,6 +70,11 @@ watch(level, async (now, before) => {
   if (now) frame.value?.toTitle(); else document.querySelector<HTMLElement>(`.sheet [data-level='${before}']`)?.focus()
 })
 const attention = computed(() => attentionOf(session))
+/** Which board of a day the player gets: the one that fits him, or always the same. The levels have the ranks of those of the campaign, and the last three are larger boards. */
+const LEVELS = computed(() => [{ value: 0, label: t('set.fits'), says: t('set.fitsSays') }, ...RUNGS.map(({ rung, shape }) => {
+  const { n } = SHAPES[shape], rank = pick(levelText(rung).rank)
+  return { value: rung, label: t('days.level', { n: rung }), says: n > 9 ? `${rank} ${n} × ${n}` : rank }
+})])
 
 const THEMES = ['device', 'light', 'dark'] as const
 /** Settings of the game with a line that says what they do. */
@@ -93,9 +106,16 @@ function setTheme(next: Theme) {
 .settings-account small[data-warn] { color: var(--ag-warn-ink); }
 .settings-account small[data-warn]::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; background: var(--ag-warn); }
 .settings-act { flex: none; }
+.settings-daily { --beside: 0; --columns: 1fr; display: grid; }
+.settings-daily .segments-field { min-height: 44px; justify-content: stretch; }
+.settings-level { flex: 1; display: flex; justify-content: space-between; gap: 16px; }
+.settings-level > b { font-weight: 600; }
+.settings-level > span { font-weight: 400; }
+button.segments-field:not([aria-checked='true']) .settings-level > span { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 .settings-count { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .settings-count > .icon { color: var(--ag-ink); }
 label.sheet-line { cursor: pointer; }
+@media (max-height: 480px) and (min-width: 640px) { .sheet-body > .settings-daily { max-width: 760px; } }
 /* A small phone shows all lines at once: two that are short share one. */
 @media (max-height: 660px) and (max-width: 639px) {
   .sheet-body:has(> [data-half]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; }

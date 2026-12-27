@@ -5,7 +5,7 @@
     <div class="play-head-id">
       <a class="play-head-back ink-press" :href="home" :aria-label="t('back')" @click.prevent="$emit('leave')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span v-if="wide" class="ink-line">{{ name }}</span></a>
       <h1 tabindex="-1">
-        <span class="sr-only">{{ listed(id, name) }}</span>
+        <span class="sr-only">{{ title }}</span>
         <span v-if="wide" class="play-head-big ink-big" data-edge="left" :style="bearings(id)" aria-hidden="true"><Gauge :value="id" :shares="shares" /></span>
         <template v-else><b aria-hidden="true">{{ id }}</b><span aria-hidden="true">{{ name }}</span></template>
       </h1>
@@ -27,7 +27,7 @@
 import { computed } from 'vue'
 import type { Shape } from '../../engine/shape.ts'
 import type { Mode } from '../../game/score.ts'
-import { listed, t } from '../../i18n/index.ts'
+import { t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import Gauge from '../micro/Gauge.vue'
@@ -37,6 +37,8 @@ import PauseSign from './PauseSign.vue'
 
 const props = defineProps<{
   id: string; name: string; rank: string; size: string; home: string
+  /** What the board is called in full. */
+  title: string
   /** How full each number of the id stands, 0 to 1. */
   shares: readonly number[]
   /** Ms on the clock, and whether the player wants to see them. */

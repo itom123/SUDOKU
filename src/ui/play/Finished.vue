@@ -17,28 +17,29 @@
     </div>
     <h1 ref="title" class="play-done-time" tabindex="-1"><span class="sr-only">{{ t('done.spoken', { board: listed(id, name), time }) }}</span><span class="ink-big" :data-edge="edges ? 'left' : undefined" :style="bearings(time)" aria-hidden="true">{{ time }}</span></h1>
     <div class="play-done-twins" :style="{ '--parts': twins.length }"><p v-for="(twin, i) in twins" :key="twin.word" :data-side="sideOf(i, twins.length)"><b>{{ twin.value }}</b><span>{{ twin.word }}</span></p></div>
-    <Barcode class="play-done-code" :data-arrive="result.old ? undefined : ''" :run="result.run" :solution="result.game.digits" :elapsed="result.game.elapsed" :par="table.effort.value ? parTime(table.effort.value) : 0" />
+    <Barcode class="play-done-code" :data-arrive="result.old ? undefined : ''" :run="result.run" :solution="result.game.digits" :elapsed="result.game.elapsed" :par="table.par.value" />
     <div v-if="score" class="play-done-worth">
       <p class="play-done-score"><span class="sr-only">{{ t('done.points', { n: total }) }}</span><span class="ink-big" :data-edge="wide ? 'right' : 'left'" :style="bearings(counted)" aria-hidden="true"><GlitchValue :value="counted" /></span></p>
-      <a v-if="rank" class="play-done-rank ink-press" href="/ranking"><span class="sr-only">{{ t('rank.card', { n: rank.after }) }}. </span><b class="ink-slip" aria-hidden="true"><template v-if="climbed"><i>{{ rank.before }}</i> &gt; </template>{{ rank.after }}</b><span>{{ t('done.rankOf', { n: number(rank.of) }) }}</span></a>
-      <button v-else-if="!session.player && result.finished" type="button" class="play-done-sign text-button" @click="askSignIn()">{{ t('rank.signIn') }}</button>
+      <a v-if="rank" class="play-done-rank ink-press" href="/ranking"><span class="sr-only">{{ t('rank.card', { n: rank.after }) }}. </span><b class="ink-slip" aria-hidden="true"><template v-if="climbed"><i>{{ rank.before }}</i> &gt; </template>{{ rank.after }}</b><span>{{ t(day ? 'done.rankDay' : 'done.rankOf', { n: number(rank.of) }) }}</span></a>
+      <button v-else-if="!session.player && result.finished && !late" type="button" class="play-done-sign text-button" @click="askSignIn()">{{ t('rank.signIn') }}</button>
     </div>
     <ul v-if="score" class="play-done-sum" :style="{ '--parts': columnsOf(sum.length) }"><li v-for="(part, i) in sum" :key="part.word" :data-side="sideOf(i, columnsOf(sum.length))" :data-pale="i > at || undefined"><b>{{ part.value }}</b><span>{{ part.word }}</span></li></ul>
     <p v-if="lines.length" class="play-done-line"><span v-for="line in lines" :key="line">{{ line }}</span></p>
-    <button type="button" class="play-done-next ink-press" :aria-label="ahead.spoken" @click="$emit('next', ahead.path)">
-      <span class="play-done-to"><strong v-if="ahead.givens" class="ink-big" data-edge="left" :style="bearings(ahead.big)">{{ ahead.big }}</strong><strong v-else>{{ ahead.big }}</strong><span v-if="ahead.about" class="play-done-about"><b>{{ ahead.about[0] }}</b><span>{{ ahead.about[1] }}</span></span></span>
-      <span class="play-done-way"><span v-if="ahead.givens" class="play-done-figure"><BoardFigure :shape="ahead.shape" :givens="ahead.givens" /></span><svg class="ink-go" width="16" height="24" viewBox="0 0 16 24" aria-hidden="true"><path d="M0 0L16 12L0 24z" /></svg></span>
+    <button type="button" class="play-done-next ink-press" :data-zone="ahead.zone" :aria-label="ahead.spoken" @click="$emit('next', ahead.path)">
+      <span class="play-done-to" :data-day="ahead.day" :data-long="ahead.day && isOfAnotherYear(ahead.day) ? '' : undefined"><strong v-if="ahead.shape && !ahead.day" class="ink-big" data-edge="left" :style="bearings(ahead.big)">{{ ahead.big }}</strong><strong v-else>{{ ahead.big }}</strong><span v-if="ahead.about" class="play-done-about"><b>{{ ahead.about[0] }}</b><span>{{ ahead.about[1] }}</span></span></span>
+      <span class="play-done-way"><span v-if="ahead.shape" class="play-done-figure"><BoardFigure :shape="ahead.shape" :givens="ahead.givens" /></span><svg class="ink-go" width="16" height="24" viewBox="0 0 16 24" aria-hidden="true"><path d="M0 0L16 12L0 24z" /></svg></span>
     </button>
   </section>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { stageOf } from '../../data/boards.ts'
+import { RUNGS, isOpen } from '../../data/days.ts'
 import { levelText } from '../../data/levels.ts'
 import type { ShapeKey } from '../../engine/shape.ts'
-import { STAGE_COUNT, dateOf, finishedIn, placeOf } from '../../game/campaign.ts'
-import { parTime } from '../../game/score.ts'
-import { linkTo, resultText } from '../../game/share.ts'
+import { STAGE_COUNT, dayId, dayOf, finishedIn, placeOf } from '../../game/campaign.ts'
+import { boardOf } from '../../game/daily.ts'
+import { addressOf, resultText } from '../../game/share.ts'
 import { listed, localeTag, pick, t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
 import { offersFull, turnFull, wayToFull } from '../app/screen.ts'
@@ -47,11 +48,14 @@ import { inkOnTop } from '../app/theme.ts'
 import { toast } from '../app/toast.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import BoardFigure from '../instrument/BoardFigure.vue'
+import { dayNamed, isOfAnotherYear, minutesLeft, spanInWords } from '../level/days.ts'
+import { zoneOf, type Zone } from '../level/zone.ts'
 import Rings from '../micro/Rings.vue'
 import { timeOf } from '../motion/still.ts'
 import { bearings } from '../parts/bearing.ts'
 import Icon from '../parts/Icon.vue'
 import type { RunResult } from '../ranking/outbox.ts'
+import { dayToPlay, offerOf } from './ahead.ts'
 import Barcode from './Barcode.vue'
 import { passOn } from './pass.ts'
 import { sound, wake } from './sound.ts'
@@ -67,7 +71,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ next: [path: string]; leave: [] }>()
 
-const { shape } = props.table, stage = props.table.sheet.stage, place = placeOf(stage), date = dateOf(stage)
+const { shape } = props.table, stage = props.table.sheet.stage, place = placeOf(stage), day = dayOf(stage)
 const time = computed(() => clock(props.result.game.elapsed))
 /** Beside other things the time stands on the left edge, and under a wide picture the score on the right one. */
 const wide = computed(() => props.layout === 'wide'), edges = computed(() => props.layout !== 'stack')
@@ -83,7 +87,7 @@ const twins = computed((): Twin[] => {
   if (!finished) return [help, { value: `${shape.n} × ${shape.n}`, word: t('done.own') }]
   const best: Twin = { value: t('done.best', { time: clock(finished.record.best) }), word: t(finished.firstTime ? 'done.first' : finished.best ? 'done.newBest' : 'done.oldBest') }
   const level = place && finishedIn(session.records, place.level)
-  return [help, best, level === STAGE_COUNT && finished.firstTime && done < 144 ? { value: `${STAGE_COUNT} / ${STAGE_COUNT}`, word: t('done.level', { n: place!.level }) } : date ? { value: String(session.totals.days), word: t('days.played', { n: session.totals.days }) } : { value: `${done} / 144`, word: t('done.boards') }]
+  return [help, best, level === STAGE_COUNT && finished.firstTime && done < 144 ? { value: `${STAGE_COUNT} / ${STAGE_COUNT}`, word: t('done.level', { n: place!.level }) } : day ? { value: String(session.totals.daily), word: t('days.played', { n: session.totals.daily }) } : { value: `${done} / 144`, word: t('done.boards') }]
 })
 
 /** The parts of a line: three stand on the edges and on the axis, four in four columns. More of them take a second line. */
@@ -96,17 +100,22 @@ const climbed = computed(() => Boolean(rank.value?.before) && rank.value!.before
 /** How many signs the rank has: the score beside it leaves it room. 0 stands for the way to sign in. */
 const rankSigns = computed(() => (rank.value ? String(rank.value.after).length + (climbed.value ? String(rank.value.before).length + 3 : 0) : 0))
 const sum = computed((): Twin[] => {
-  const { board, tempo, slips, mode, hints, bare, again } = score.value!, { facts } = props.result, times = (value: number) => `× ${number(value)}`
+  const { board, tempo, slips, mode, hints, bare, again, fit } = score.value!, { facts } = props.result, times = (value: number) => `× ${number(value)}`
   return [
     { value: number(board), word: t('sum.board') }, { value: times(tempo), word: t('sum.tempo') }, { value: times(slips), word: facts?.slips ? t('sum.slips', { n: facts.slips }) : t('sum.noSlip') },
     ...(mode !== 1 ? [{ value: times(mode), word: t(`rank.${facts?.mode ?? 'classic'}`) }] : []), ...(hints !== 1 ? [{ value: times(hints), word: t('sum.hints', { n: facts?.hints ?? 0 }) }] : []),
-    ...(bare !== 1 ? [{ value: times(bare), word: t('sum.bare') }] : []), ...(again !== 1 ? [{ value: times(again), word: t('sum.again') }] : []),
+    ...(bare !== 1 ? [{ value: times(bare), word: t('sum.bare') }] : []), ...(again !== 1 ? [{ value: times(again), word: t('sum.again') }] : []), ...(fit !== 1 ? [{ value: times(fit), word: t('sum.fit') }] : []),
   ]
 })
-/** The levels that this board has opened, and why there is no score or why it does not count. */
+/** The day of this board was over: the run is kept, but it is in no ranking. The server knows it best; until it has answered, the time of the finish says it. */
+const late = computed(() => { const { finished } = props.result; return day !== null && (props.answer?.score ? props.answer.late === true : !isOpen(day.date, finished?.firstTime ? finished.record.first : undefined)) })
+/** He had finished another board of this day before. Whether that one stands in the ranking only the server knows: what he did as a guest does not. */
+const second = computed(() => day !== null && RUNGS.some(({ rung }) => rung !== day.rung && (session.records.get(dayId(day.date, rung))?.first ?? Infinity) < (props.result.finished?.record.first ?? 0)))
+/** The levels that this board has opened, and why there is no score or why it does not count. After a board of a day one line says what to know of it: nothing more to come today is the last thing. */
 const lines = computed(() => {
   const { fault, finished } = props.result, why = props.answer?.line ?? (fault === 'part' ? t('sum.unranked') : fault ? t(`rank.fault.${fault === 'fast' || fault === 'long' ? fault : 'log'}`) : '')
-  return [...(finished?.opened ?? []).map(level => t('done.opened', { n: level })), why].filter(Boolean)
+  const ofDay = !day || why ? '' : late.value ? t('done.late') : second.value && props.answer?.best === false ? t('done.second') : day.date === session.archive.last ? t('done.tomorrow', { time: spanInWords(minutesLeft.value) }) : ''
+  return [...(finished?.opened ?? []).map(level => t('done.opened', { n: level })), why, ofDay].filter(Boolean)
 })
 /**
  * The number grows along its own sum: at first the board alone, then one factor after the other, and each lights up as it comes.
@@ -116,8 +125,8 @@ const at = ref(props.result.old || matchMedia('(prefers-reduced-motion: reduce)'
 /** What the number says after each part of the sum. On the way it can have more signs than at the end. */
 const grown = computed((): string[] => {
   if (!score.value) return ['']
-  const { board, tempo, slips, mode, hints, bare, again } = score.value, steps = [board]
-  for (const factor of [tempo, slips, ...[mode, hints, bare, again].filter(factor => factor !== 1)]) steps.push(steps.at(-1)! * factor)
+  const { board, tempo, slips, mode, hints, bare, again, fit } = score.value, steps = [board]
+  for (const factor of [tempo, slips, ...[mode, hints, bare, again, fit].filter(factor => factor !== 1)]) steps.push(steps.at(-1)! * factor)
   return [...steps.slice(0, -1).map(step => number(Math.round(step))), total.value]
 })
 const counted = computed(() => grown.value[Math.min(at.value, grown.value.length - 1)]!)
@@ -126,12 +135,22 @@ let start: ReturnType<typeof setTimeout> | undefined, beat: ReturnType<typeof se
 onMounted(() => { if (score.value && at.value < Infinity) start = setTimeout(() => { beat = setInterval(() => { if (++at.value >= sum.value.length) clearInterval(beat) }, 300) }, timeOf('grow')) })
 onBeforeUnmount(() => { clearTimeout(start); clearInterval(beat) })
 
+/** After a board of a day another one that he has not played. `givens` stays empty until its file is here; when it does not come, as without a network, the campaign goes on. */
+const nextDay = computed(() => { const date = day && dayToPlay(day.date); return date ? offerOf(date) : null }), dayBoard = shallowRef<{ id: string; givens: string } | null>(null), gone = ref('')
+watch(() => nextDay.value?.id, id => {
+  if (id) boardOf(id).then(board => { if (board) dayBoard.value = { id, givens: board.givens }; else gone.value = id }, () => { gone.value = id })
+}, { immediate: true })
 /** The way on: the next board, after the last one the certificate, and for a board of one's own another one. */
-const ahead = computed((): { big: string; spoken: string; path: string; shape: ShapeKey; givens: string; about?: [string, string] } => {
-  const file = props.next ? stageOf(props.next) : undefined, word = t(props.result.finished ? 'certificate' : 'done.other')
-  if (!props.result.finished || !file) return { big: word, spoken: word, path: props.result.finished ? '/certificate' : '/open', shape: shape.key, givens: '' }
+interface Ahead { big: string; spoken: string; path: string; day?: string; zone?: Zone; shape?: ShapeKey; givens: string; about?: [string, string] }
+const ahead = computed((): Ahead => {
+  const date = nextDay.value, file = props.next ? stageOf(props.next) : undefined, word = t(props.result.finished ? 'certificate' : 'done.other')
+  if (date && date.id !== gone.value) {
+    const big = dayNamed(date.date), about: [string, string] = [t('days.level', { n: date.rung }), t('days.left')]
+    return { big, spoken: listed(t('done.next'), big, ...about), path: `/play/${date.id}`, day: date.date, zone: zoneOf(date.rung), shape: RUNGS[date.rung - 1]!.shape, givens: dayBoard.value?.id === date.id ? dayBoard.value.givens : '', about }
+  }
+  if (!props.result.finished || !file) return { big: word, spoken: word, path: props.result.finished ? '/certificate' : '/open', givens: '' }
   const { name, rank } = levelText(file.level), about: [string, string] = [pick(name), pick(rank)]
-  return { big: file.id, spoken: listed(t('done.next'), file.id, ...about), path: `/play/${file.id}`, shape: file.shape, givens: file.givens, about }
+  return { big: file.id, spoken: listed(t('done.next'), file.id, ...about), path: `/play/${file.id}`, zone: zoneOf(file.level), shape: file.shape, givens: file.givens, about }
 })
 
 // Hearing: offered with the first board that was ever finished
@@ -151,12 +170,12 @@ function lead(to: () => HTMLElement | null | undefined) { void nextTick(() => to
 
 async function share() {
   const words = {
-    game: `AG_> ${t('game')}`, comma: t('share.comma'), stage: (level: number, stage: number) => t('share.stage', { level, stage }), daily: (date: string) => t('share.daily', { date }), clean: t('share.clean'),
+    game: `AG_> ${t('game')}`, comma: t('share.comma'), stage: (level: number, stage: number) => t('share.stage', { level, stage }), daily: (date: string, rung: number) => t('share.daily', { date, n: rung }), clean: t('share.clean'),
     hints: (n: number) => t('share.hints', { n }), mistakes: (n: number) => t('share.mistakes', { n }),
   }
   // What is passed on says the same as the screen: every digit that stood wrong counts, not only those that the game has shown
   const { game, facts } = props.result, text = resultText({ ...game, solution: game.digits, mistakes: facts?.slips ?? game.mistakes }, '', words) ?? '', points = score.value ? t('done.points', { n: total.value }) : ''
-  const how = await passOn({ text: [text, points].filter(Boolean).join('\n'), url: linkTo(location.origin, game.givens) })
+  const how = await passOn({ text: [text, points].filter(Boolean).join('\n'), url: addressOf(location.origin, stage, game.givens) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.result' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
 }
 
@@ -221,6 +240,12 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play-done-to > .ink-big { font-size: var(--figure); }
 .play-done-to > strong:not(.ink-big) { font-size: 28px; line-height: 36px; font-weight: 600; }
 .play-done-about { display: none; }
+/* A day has a name and no number. Under it stands which board of it that is. Its name has one line, and with a year in it that asks for smaller type on a phone. */
+.play-done-to[data-day] { display: grid; gap: 0; white-space: nowrap; }
+@media (max-width: 423px) { .play-done-to[data-long] > strong { font-size: 20px; line-height: 28px; } }
+.play-done-to[data-day] > .play-done-about { display: block; }
+.play-done-to[data-day] > .play-done-about > span::before { content: ' '; }
+.play-done-about > span { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .play-done-figure { width: min(72px, 11vh); height: min(72px, 11vh); }
 .play-done-way > svg { fill: var(--ag-zone); }
 @media (hover: hover) { .play-done-next:hover { background: var(--ag-hover); } .play-done-top > button:hover { background: var(--ag-ink-hover); } }
@@ -258,8 +283,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play[data-layout='wide'] .play-done > .play-done-code { grid-row: 4; margin-block: 24px; }
 .play[data-layout='wide'] .play-done-line { grid-row: 5; padding-bottom: 24px; }
 .play[data-layout='wide'] .play-done-next { grid-row: 6; }
-.play[data-layout='wide'] .play-done-about { display: grid; }
-.play[data-layout='wide'] .play-done-about > span { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.play[data-layout='wide'] .play-done-to:not([data-day]) > .play-done-about { display: grid; }
 
 /* A phone on its side: the picture left, the reading right. Its camera is at one of the two edges, and neither word nor sign stands there. */
 .play[data-layout='low'] > .play-done { --edge: 16px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --figure: 48px; display: grid; grid-template: minmax(0, 1fr) repeat(5, auto) calc(64px + env(safe-area-inset-bottom)) / 38% minmax(0, 1fr); }

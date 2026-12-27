@@ -22,8 +22,20 @@
     <text v-for="note in notes" :key="note.key" class="board-note" :data-tone="note.tone" :font-size="note.size" :x="note.x" :y="note.y">{{ note.text }}</text>
     <path class="board-dots" :d="wanted.dots" />
     <text v-for="note in wanted.notes" :key="note.key" class="board-note" data-tone="keep" :font-size="note.size" :x="note.x" :y="note.y">{{ note.text }}</text>
-    <text v-for="sign in signs" v-show="!flickers.has(sign.cell)" :key="sign.cell" class="board-sign" :data-cell="sign.cell" :data-given="sign.given || undefined" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
-    <path class="board-clash" :d="strokes(bad.filter(cell => !same.bad.includes(cell)))" /><path class="board-clash" data-on :d="strokes(same.bad)" />
+    <!-- A note that a digit rules out. It shakes its head while it is struck -->
+    <g v-for="strike in strikes" :key="strike.key" class="board-barred ink-shake" data-arrive :style="{ '--by': sway }">
+      <text v-if="strike.note" class="board-note" data-tone="fall" :font-size="strike.note.size" :x="strike.note.x" :y="strike.note.y">{{ strike.note.text }}</text>
+      <path v-else class="board-dots" :d="strike.dot" />
+      <path class="board-fall ink-stroke" pathLength="1" :d="strike.line" />
+    </g>
+    <path class="board-barring" :d="barriers" />
+    <text v-for="sign in signs" v-show="!flickers.has(sign.cell) && !shaken.has(sign.cell)" :key="sign.cell" class="board-sign" :data-cell="sign.cell" :data-given="sign.given || undefined" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
+    <path class="board-clash" :d="strokes(bad.filter(cell => !shaken.has(cell) && !same.bad.includes(cell)))" /><path class="board-clash" data-on :d="strokes(bad.filter(cell => !shaken.has(cell) && same.bad.includes(cell)))" />
+    <!-- A digit that was just written and cannot stand there does the same. Afterwards it is one of the signs again, and red -->
+    <g v-for="sign in shaken.values()" :key="`${sign.cell} ${sign.text}`" class="board-wrong ink-shake" data-arrive :style="{ '--by': sway }">
+      <text class="board-sign" :data-cell="sign.cell" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
+      <path class="board-clash ink-stroke" pathLength="1" :data-on="sign.tone === 'on' || undefined" :d="strokes([sign.cell])" />
+    </g>
     <path class="board-fall" :d="falls" />
     <path class="board-next" :d="rings" />
     <path class="board-link" :d="links.strong" /><path class="board-link" data-weak :d="links.weak" /><path class="board-link" :d="links.groups" />
@@ -43,7 +55,7 @@ import type { Mark, Node } from '../../engine/logic/types.ts'
 import { bit, sees } from '../../engine/shape.ts'
 import { glitchSign } from '../brand/glitchClock.ts'
 import { GLITCH_VALUE_MS } from '../brand/glitchValue.ts'
-import type { BoardMarks, BoardView } from './contract.ts'
+import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import {
   around, barsOf, block, boxSpot, contour, cut, dotsOf, drop, frameOf, groundOf, halftone, knotOf, layNotes, linesOf, linkPath, rimOf, ringOf, roomOf, roundTo, share, signSize,
   type Knot, type Notes, type Plan, type Spot,
@@ -51,7 +63,7 @@ import {
 
 const props = defineProps<{
   view: BoardView; plan: Plan; marks?: BoardMarks; chosen: readonly number[]; active: number
-  conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>; peers: boolean; covered: boolean; large: boolean; play: boolean
+  conflicts?: ReadonlySet<number>; wrong?: ReadonlySet<number>; barred?: readonly Barred[]; peers: boolean; covered: boolean; large: boolean; play: boolean
   /** The cell under a finger that still looks for its place; -1 without one. */
   aimed: number
 }>()
@@ -93,14 +105,16 @@ const lines = computed(() => (props.covered ? { thin: '', thick: '' } : linesOf(
 /** Finished rows and columns. Round a window that shows only a part they belong to Edge.vue. */
 const bars = computed(() => (props.play && props.plan.sight === 'whole' && !props.covered ? barsOf(shape.value, props.view.digits, props.plan) : ''))
 const bad = computed(() => cells.value.filter(cell => digitAt(cell) && (props.conflicts?.has(cell) || props.wrong?.has(cell))))
+/** The digits that rule out what is struck at this moment. Beside a note they break no rule themselves, so no stroke goes through them. */
+const barring = computed(() => new Set(barred.value.flatMap(({ by }) => by)))
 /** The other cells with the digit in question. A chosen cell keeps its ground, so that its frame shows where one is. */
 const same = computed(() => {
-  const all = props.active ? cells.value.filter(cell => digitAt(cell) === props.active && !picked.value.includes(cell)) : [], wrong = new Set(bad.value)
+  const all = props.active ? cells.value.filter(cell => digitAt(cell) === props.active && !picked.value.includes(cell)) : [], wrong = new Set([...bad.value, ...barring.value])
   return { good: all.filter(cell => !wrong.has(cell)), bad: all.filter(cell => wrong.has(cell)) }
 })
 interface Sign { cell: number; text: string; given: boolean; tone: string | undefined; size: number; x: number; y: number }
 const signs = computed(() => {
-  const { cell: side, dpr } = props.plan, size = cut(signSize(side, props.large)), on = new Set([...same.value.good, ...same.value.bad]), wrong = new Set(bad.value)
+  const { cell: side, dpr } = props.plan, size = cut(signSize(side, props.large)), on = new Set([...same.value.good, ...same.value.bad]), wrong = new Set([...bad.value, ...barring.value])
   const write = (cell: number, digit: number, tone?: string): Sign =>
     ({ cell, text: symbol(digit), given: props.view.givens[cell]! > 0, tone, size, x: cut(left(cell) + side / 2), y: roundTo(top(cell) + side / 2 + drop(size), dpr) })
   return [
@@ -109,11 +123,15 @@ const signs = computed(() => {
     ...(marks.value.place ?? []).filter(({ cell }) => !digitAt(cell)).map(({ cell, digit }) => write(cell, digit, 'next')),
   ]
 })
+/** The digits that shake their heads at this moment, by their cells. */
+const shaken = computed(() => { const now = new Set(barred.value.map(mark => mark.cell)); return new Map(signs.value.filter(({ cell }) => digitAt(cell) && now.has(cell)).map(sign => [sign.cell, sign])) })
 /** A stroke through the whole cell of a digit that breaks a rule. */
 const strokes = (list: readonly number[]) => {
   const inset = Math.min(5, props.plan.cell / 6), long = props.plan.cell - 2 * inset
   return list.map(cell => `M${cut(left(cell) + inset)} ${cut(top(cell) + inset + long)}l${cut(long)} ${cut(-long)}`).join('')
 }
+/** A frame round each digit that rules a note out, unless its whole ground says it. */
+const barriers = computed(() => [...barring.value].filter(cell => !same.value.bad.includes(cell)).map(cell => ringOf(shape.value, props.plan, cell, roundTo(2, props.plan.dpr))).join(''))
 /** A covered board shows where digits stand, but not which: a full square is given, a small one is the player's, a dot is empty. */
 const figure = computed(() => {
   if (!props.covered) return ''
@@ -145,6 +163,8 @@ const laid = computed(() => {
   }
   return out
 })
+/** What is struck at this moment is drawn one by one, over the rest. */
+const barred = computed(() => (props.barred ?? []).filter(({ cell, digit }) => digitAt(cell) === digit || laid.value.has(cell))), struck = computed(() => setOf(barred.value))
 interface Placed { cell: number; spot: Spot }
 interface Text { key: string; tone?: string; size: number; text: string; x: string; y: string }
 /** Several notes as one text: each sign has its own place. */
@@ -156,15 +176,15 @@ const textOf = (key: string, size: number, list: readonly Placed[], tone?: strin
 const dotOf = ({ cell, spot }: Placed, size: number) => { const { dpr } = props.plan, side = roundTo(size, dpr); return block(roundTo(left(cell) + spot.x - side / 2, dpr), roundTo(top(cell) + spot.y - side / 2, dpr), side, side) }
 const notes = computed(() => [...laid.value].flatMap(([cell, { size, corner, centre }]) => {
   const groups: Record<'plain' | 'keep' | 'fall', Placed[]> = { plain: [], keep: [], fall: [] }
-  if (size) for (const spot of [...corner, ...centre]) { const key = keyOf({ cell, digit: spot.digit }); groups[fall.value.has(key) ? 'fall' : keep.value.has(key) ? 'keep' : 'plain'].push({ cell, spot }) }
+  if (size) for (const spot of [...corner, ...centre]) { const key = keyOf({ cell, digit: spot.digit }); if (!struck.value.has(key)) groups[fall.value.has(key) ? 'fall' : keep.value.has(key) ? 'keep' : 'plain'].push({ cell, spot }) }
   return (['plain', 'keep', 'fall'] as const).filter(tone => groups[tone].length).map(tone => textOf(`${cell} ${tone}`, size, groups[tone], tone))
 }))
-const dots = computed(() => [...laid.value].map(([cell, { size, corner }]) => (size ? '' : corner.map(spot => dotOf({ cell, spot }, keep.value.has(keyOf({ cell, digit: spot.digit })) ? 4 : 2)).join(''))).join(''))
+const dots = computed(() => [...laid.value].map(([cell, { size, corner }]) => (size ? '' : corner.filter(spot => !struck.value.has(keyOf({ cell, digit: spot.digit }))).map(spot => dotOf({ cell, spot }, keep.value.has(keyOf({ cell, digit: spot.digit })) ? 4 : 2)).join(''))).join(''))
 /** The notes of the digit in question, stronger, over the plain ones. They are one text for the whole board, so that a new choice changes little. */
 const wanted = computed(() => {
   const sizes = new Map<number, Placed[]>(), digit = props.active
   if (digit) for (const [cell, { size, corner, centre }] of laid.value) for (const spot of [...corner, ...centre])
-    if (spot.digit === digit && !fall.value.has(keyOf({ cell, digit }))) sizes.set(size, [...sizes.get(size) ?? [], { cell, spot }])
+    if (spot.digit === digit && !fall.value.has(keyOf({ cell, digit })) && !struck.value.has(keyOf({ cell, digit }))) sizes.set(size, [...sizes.get(size) ?? [], { cell, spot }])
   return { dots: (sizes.get(0) ?? []).map(placed => dotOf(placed, 4)).join(''), notes: [...sizes].filter(([size]) => size).map(([size, list]) => textOf(String(size), size, list)) }
 })
 /** The place of one note on the board, with the room round it. */
@@ -175,10 +195,19 @@ function knot(cell: number, digit: number): Knot {
 }
 const rim = ({ x, y, w, h }: Knot) => `M${cut(x - w)} ${cut(y - h)}h${cut(2 * w)}v${cut(2 * h)}h${cut(-2 * w)}z`
 const squares = computed(() => carried.value.filter(mark => laid.value.get(mark.cell)?.size && !fall.value.has(keyOf(mark))).map(({ cell, digit }) => rim(knot(cell, digit))).join(''))
-const falls = computed(() => (marks.value.drop ?? []).filter(({ cell }) => laid.value.has(cell)).map(({ cell, digit }) => {
-  const { x, y, w, h } = knot(cell, digit), wide = Math.min(w, h) + (laid.value.get(cell)!.size ? 1 : 0)
-  return `M${cut(x - wide)} ${cut(y + h)}L${cut(x + wide)} ${cut(y - h)}`
-}).join(''))
+/** The line through a note, from its foot on the left upwards. */
+const strikeOf = ({ x, y, w, h }: Knot, size: number) => { const wide = Math.min(w, h) + (size ? 1 : 0); return `M${cut(x - wide)} ${cut(y + h)}L${cut(x + wide)} ${cut(y - h)}` }
+const falls = computed(() => (marks.value.drop ?? []).filter(({ cell }) => laid.value.has(cell)).map(({ cell, digit }) => strikeOf(knot(cell, digit), laid.value.get(cell)!.size)).join(''))
+const strikes = computed(() => barred.value.flatMap(({ cell, digit }) => {
+  const own = laid.value.get(cell)
+  if (!own) return []
+  const { size } = own
+  return [...own.corner, ...own.centre].filter(spot => spot.digit === digit).map((spot, i) => {
+    const key = `${cell} ${digit} ${i}`, at = knotOf(own, spot)
+    return { key, note: size ? textOf(key, size, [{ cell, spot }]) : null, dot: size ? '' : dotOf({ cell, spot }, 4), line: strikeOf({ ...at, x: at.x + left(cell), y: at.y + top(cell) }, size) }
+  })
+}))
+const sway = computed(() => `${cut(Math.max(1.5, props.plan.cell * 0.05))}px`)
 
 // Hints and lessons
 /** The more units a pattern has, the lighter their outlines. */
@@ -300,6 +329,7 @@ defineExpose({ glitch, shake })
 .board-picture .board-note[data-tone='fall'] { fill: var(--ag-crit-ink); font-weight: 600; }
 .board-picture .board-keep { fill: var(--ag-zone-tint); stroke: var(--board-mark); stroke-width: 1.5; shape-rendering: auto; }
 .board-picture .board-fall { fill: none; stroke: var(--ag-crit); stroke-width: 1.5; shape-rendering: auto; }
+.board-barring, .board-barred .board-dots { fill: var(--ag-crit-ink); }
 .board-picture .board-link { fill: none; stroke: var(--board-mark); stroke-width: 2; shape-rendering: auto; }
 .board-picture .board-link[data-weak] { stroke-dasharray: 5 4; }
 /* For players who ask for more contrast: every line in full ink */
@@ -315,6 +345,7 @@ defineExpose({ glitch, shake })
   .board-tint, .board-pattern, .board-picture .board-keep { fill: Canvas; }
   .board-thick, .board-dots, .board-figure-cells { fill: CanvasText; }
   .board-chosen, .board-same, .board-same[data-bad] { fill: Highlight; }
+  .board-barring, .board-barred .board-dots { fill: CanvasText; }
   .board-group { fill: Canvas; stroke: Highlight; stroke-dasharray: 2 2; }
   .board-picture :is(.board-sign[data-tone='bad'], .board-flicker[data-tone='bad'] > text), .board-picture .board-note[data-tone='fall'] { fill: CanvasText; }
   .board-picture :is(.board-sign[data-tone='on'], .board-flicker[data-tone='on'] > text) { fill: HighlightText; }

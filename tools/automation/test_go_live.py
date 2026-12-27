@@ -1691,7 +1691,7 @@ class RepositoryTests(unittest.TestCase):
     def test_the_boards_and_their_solutions_are_found(self):
         campaign, secret = go_live.campaign_boards(ROOT), go_live.solutions(ROOT)
         self.assertEqual((len(campaign), len(set(campaign))), (144, 144))
-        self.assertGreaterEqual(len(secret), 144)
+        self.assertEqual(len(secret), 144)
         days = [go_live.boards_of_day(ROOT, date.fromisoformat(path.stem)) for path in (ROOT / "daily").glob("2*/*.json")]
         self.assertGreater(len(days), 14)
         self.assertTrue(all(len(boards) == 12 for boards in days))

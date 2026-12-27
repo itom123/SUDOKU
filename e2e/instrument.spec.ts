@@ -114,7 +114,8 @@ test('a board that was finished since the last visit fills its mark in front of 
   await expect(needle(page)).toHaveAttribute('aria-valuetext', /^1-2, /)
 })
 
-test('a month follows a month in the ring, however fast', async ({ page }) => {
+test('a month follows a month in the ring, however fast', async ({ page, allow }) => {
+  allow(/404/) // a day after the last file has the boards of an earlier one, and the browser says that it has looked for its own
   await page.clock.setFixedTime(new Date('2027-02-17T10:00:00Z'))
   await open(page, '/daily')
   await rest(page)

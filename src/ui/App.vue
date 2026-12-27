@@ -1,8 +1,8 @@
 <template>
   <!--
     The shell. A page is one file in src/ui/pages with <main> at its root and one <h1>. It gets the parameters of its route
-    as props: LevelPage { level: number }, PlayPage { stage: string }, DailyPage { month?: string }, LessonPage { id: string },
-    OpenPage { board?: string }. It must not read `route` itself: the page before stays on screen until the next one is
+    as props: LevelPage { level: number }, PlayPage { stage: string }, DailyPage { month?: string, day?: string },
+    MonthsPage { month?: string }, LessonPage { id: string }, OpenPage { board?: string }. It must not read `route` itself: the page before stays on screen until the next one is
     loaded, and `route` has moved on by then. Another level, stage, month or lesson is a new page.
     The shell is a column: the five marks on top (not over a level, a lesson and the game, which have a line of their own), and
     <main> gets all the rest of the window. With the class "screen" it is exactly that high, without it the page can grow.
@@ -163,7 +163,7 @@ html:has(.app > .screen) { scrollbar-gutter: auto; }
   .app:has(> .screen) { height: auto; min-height: 0; overflow: visible; }
   .app > .screen:not(.play, .certificate) { flex: none; width: 100%; height: 100vh; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   /* What a script has measured for the window keeps the shape of the window, and is made as small as the sheet asks for. */
-  .app > .screen:is(.home, .daily, .lessons, .lesson) { width: var(--screen-w, 100vw); height: var(--screen-h, 100vh); transform-origin: 0 0; transform: scale(min(1, tan(atan2(100vw, var(--screen-w, 100vw))), tan(atan2(100vh, var(--screen-h, 100vh))))); }
+  .app > .screen:is(.home, .daily, .months, .lessons, .lesson) { width: var(--screen-w, 100vw); height: var(--screen-h, 100vh); transform-origin: 0 0; transform: scale(min(1, tan(atan2(100vw, var(--screen-w, 100vw))), tan(atan2(100vh, var(--screen-h, 100vh))))); }
 }
 .app > .app-skip { --high: 48px; position: fixed; z-index: 60; top: var(--ag-space-03); left: 50%; transform: translate(-50%, -200%); }
 .app > .app-skip:focus { transform: translate(-50%, 0); }

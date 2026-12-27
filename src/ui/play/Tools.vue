@@ -2,7 +2,7 @@
   <!-- What is done with the cells: signs over small words. Holding the notes opens all pens in this place, on a paper of their own. -->
   <div class="play-tools" role="toolbar" :aria-label="t('tool.all')" :data-pens="pens" @mousedown.prevent>
     <!-- Before anything was written on the very first board, the tape would be empty: its place says how to begin. -->
-    <p v-if="begin && !past && !future" class="play-tools-begin">{{ begin }}</p>
+    <p v-if="begin && !past && !future" class="play-tools-begin" :data-tight="Boolean(zoom) || undefined">{{ begin }}</p>
     <Tape v-else :past="past" :future="future" @turn="$emit('turn', $event)" />
     <Tool :word="t('tool.erase')" @click="$emit('erase')"><Icon name="erase" :size="24" /></Tool>
     <Tool v-if="!wide && notes" :word="t(takes === 'corner' ? 'tool.notes' : `pen.${takes}`)" :on="pen !== 'digit'" :aria-pressed="pen !== 'digit'" aria-haspopup="true" :aria-expanded="choosing" @pointerdown="long.down($event, open)" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @contextmenu.prevent="choosing = true" @click.capture="long.click" @click="$emit('notes'); land()"><PenSign :pen="takes" :shape="shape" /></Tool>
@@ -60,11 +60,13 @@ watch(choosing, open => { pens.value = open ? 'lie' : 'sink' })
 defineExpose({ /** Whether there was something to close. */ close: () => { const open = choosing.value; choosing.value = false; return open } })
 </script>
 <style>
-.play-tools { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); height: 52px; }
+.play-tools { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); height: 52px; }
 .play-tools[data-pens='lie'] > :not(.shutter) { visibility: hidden; transition: visibility 0s var(--ink-slide); }
 /* A pen that was chosen stands at once, here and on the paper: only the paper moves. */
 .play-tools[data-pens='sink'] :is(.segments-block, .play-tool-ink) { transition: none; }
 /* Two lines: the first on the height of the signs, the second on that of their words. */
 .play-tools-begin { align-self: center; max-width: 9em; padding-top: var(--sink); font-size: 16px; line-height: 24px; text-wrap: balance; }
-@media (max-width: 359px) { .play-tools-begin { font-size: 12px; } }
+/* Beside four tools the place is narrower, and a third line would reach into the keys. */
+.play-tools-begin[data-tight] { font-size: 12px; }
+@media (max-width: 359px) { .play-tools-begin { font-size: 12px; } .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }
 </style>

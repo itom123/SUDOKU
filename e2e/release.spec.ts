@@ -49,8 +49,8 @@ const fetchRelease = (page: Page, releases: string[]) => expect.poll(() => page.
 })).toEqual(releases)
 /** What a browser says about a file that is gone. */
 const GONE = /Failed to (?:load|fetch)|importing a module|not a valid JavaScript MIME|MIME type|Unable to preload|Load failed/i
-/** The daily boards are a file of their own, and the calendar asks for it only now. */
-const goOn = (page: Page) => page.locator('a[href^="/daily"]').first().click()
+/** Soon after the start every page is there. But the lessons are a file of their own, and their page asks for it only now. */
+const goOn = (page: Page) => page.locator('a[href="/lessons"]').first().click()
 
 test('a new release comes with the next start and leaves an open page alone', async ({ page, site }) => {
   await open(page, site.origin)
@@ -58,10 +58,10 @@ test('a new release comes with the next start and leaves an open page alone', as
   await site.publish(2)
   await fetchRelease(page, ['1', '2'])
   await goOn(page)
-  await expect(page).toHaveURL(/\/daily$/)
+  await expect(page).toHaveURL(/\/lessons$/)
   await stands(page)
   expect(await releaseOf(page)).toBe('1')
-  await open(page, `${site.origin}/daily`)
+  await open(page, `${site.origin}/lessons`)
   expect(await releaseOf(page)).toBe('2')
 })
 
@@ -113,7 +113,7 @@ test('a page that is two releases old starts again by itself', async ({ page, si
   await (await page.context().newCDPSession(page)).send('Network.clearBrowserCache')
   await goOn(page)
   await expect.poll(() => releaseOf(page).catch(() => null)).toBe('3')
-  await expect(page).toHaveURL(/\/daily$/)
+  await expect(page).toHaveURL(/\/lessons$/)
   await stands(page)
 })
 
@@ -125,7 +125,7 @@ test.describe('without a service worker', () => {
     await site.publish(2)
     await goOn(page)
     await expect.poll(() => releaseOf(page).catch(() => null)).toBe('2')
-    await expect(page).toHaveURL(/\/daily$/)
+    await expect(page).toHaveURL(/\/lessons$/)
     await stands(page)
   })
 })

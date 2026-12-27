@@ -2,7 +2,7 @@
 
 One Cloudflare Worker that answers `/api/*` and gives out the game. The contract is in `docs/ARCHITECTURE.md`, the exact types and limits are in `src/wire.ts`, which the client uses too.
 
-Cloudflare serves the files of `dist/` by itself, with the headers of `public/_headers`. The Worker is asked for `/api/*`, for the first page, and for every address that is no file: a page of the game gets `index.html`; an address with a dot in its last part is a file that is gone, and gets 404. Two settings of Cloudflare must stay away, because a browser would keep their answer to a missing script for a year: `single-page-application` gives `index.html` with the headers of a script, and a rule such as `!/assets/*` in `run_worker_first` gives a 404 with those headers.
+Cloudflare serves the files of `dist/` by itself, with the headers of `public/_headers`. The Worker is asked for `/api/*`, for the first page, and for every address that is no file: a page of the game gets `index.html`; an address with a dot in its last part is a file that is gone, and gets 404 without a body; any other address gets `index.html` with 404, and the game says there that it is no page. Which addresses are pages stands in `src/ui/app/pages.ts` of the game, for the router and the Worker alike. Two settings of Cloudflare must stay away, because a browser would keep their answer to a missing script for a year: `single-page-application` gives `index.html` with the headers of a script, and a rule such as `!/assets/*` in `run_worker_first` gives a 404 with those headers.
 
 **`/judge/` is the one secret among the files:** the solutions of the boards of the days, one file for each day (see [the ranking](#the-ranking)). The rule `/judge/*` in `run_worker_first` makes Cloudflare ask the Worker, and the Worker answers 404 to everybody. Without this rule Cloudflare would hand the files out.
 
@@ -71,7 +71,7 @@ A board is stored when it grew from the stored copy (`base` equals its `rev`) or
 
 Whoever takes turns with two devices is never asked, as long as he needs more than two or three seconds from one to the other (`tests/net/turns.spec.ts`). A move is sent after two seconds, and at once when the page is left. A browser asks for news when its page is seen again, when its window gets the focus, and when mouse, finger or keyboard come back after five seconds: the window may have been in sight all the time.
 
-One account can hold the 144 boards and the twelve of each day from the first one to a month from now, with 16 kB each at most. Boards of other days are left out without a word, because nobody can have played them. Honest play comes to some kilobytes for each board under way. Somebody who wants to do harm could fill 75 MB in the first year. A database holds 500 MB on the free plan and 10 GB on the paid one.
+One account can hold the 144 boards and the twelve of each day from the first one to a month from now, with 16 kB each at most. Boards of other days are left out without a word, because nobody can have played them, and so are those of the first hours, whose ids had no rung ([DAILY.md](../docs/DAILY.md#ids)). Honest play comes to some kilobytes for each board under way. Somebody who wants to do harm could fill 75 MB in the first year. A database holds 500 MB on the free plan and 10 GB on the paid one.
 
 Every request may name the player it is meant for. If somebody else has signed in meanwhile in another tab, the answer is `signed_out` and nothing is mixed up.
 

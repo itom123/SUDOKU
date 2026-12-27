@@ -64,7 +64,7 @@ const wordSize = computed(() => {
 .instrument-reading { position: absolute; inset: 0 0 auto; height: var(--top); display: grid; grid-template-rows: auto auto 1fr; justify-items: center; padding-inline: 16px; pointer-events: none; }
 .instrument-name { margin-top: 8px; font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
 .instrument-big { position: relative; font-weight: 600; font-size: round(down, min(calc(var(--top) * 0.235), 128px, calc((100vw - var(--beside, 204px)) / var(--letters) / 0.54)), 1px); line-height: 0.73; display: grid; place-content: center; height: max(44px, 0.97em); white-space: nowrap; }
-button.instrument-big { pointer-events: auto; }
+button.instrument-big { min-width: 44px; pointer-events: auto; }
 .instrument-big:disabled { cursor: inherit; }
 /* Its box is exactly as high as the digits, whatever the browser makes of the height of their font. */
 :is(.instrument-big, .instrument-count) > .ink-big { text-box: trim-both cap alphabetic; }

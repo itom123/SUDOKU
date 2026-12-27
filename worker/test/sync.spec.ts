@@ -155,6 +155,20 @@ describe('the cursor', () => {
   })
 })
 
+describe('a board of the first hours, whose id had no rung', () => {
+  const GONE = 'd-2026-12-27'
+  it('is left out when a browser with the pages of then sends it, and all that came along is kept', async () => {
+    expect(await syncOf(phone, { records: [record({ stage: GONE }), record()], games: [game({ stage: GONE }), game({ stage: '1-2' })] })).toEqual({ cursor: 1, records: [record()], games: [saved(game({ stage: '1-2' }), 1)], conflicts: [] })
+    expect(world.rows('SELECT stage FROM records UNION ALL SELECT stage FROM games')).toEqual([{ stage: '1-1' }, { stage: '1-2' }])
+  })
+  it('stays in the database, and nobody is told of it', async () => {
+    await syncOf(phone, { records: [record()], games: [game({ stage: '1-2' })] })
+    world.db.raw.exec(`INSERT INTO records SELECT player_id, '${GONE}', first, best, clean, plays, hints, 2 FROM records; INSERT INTO games SELECT player_id, '${GONE}', state, elapsed, at, 2 FROM games; UPDATE players SET cursor = 2`)
+    expect(await syncOf(desk)).toEqual({ cursor: 2, records: [record()], games: [saved(game({ stage: '1-2' }), 1)], conflicts: [] })
+    expect(await syncOf(desk, { since: 1 })).toEqual({ cursor: 2, records: [], games: [], conflicts: [] })
+  })
+})
+
 describe('other players', () => {
   it('are out of sight and out of reach', async () => {
     const grace = await world.signedIn(GRACE), mine = { records: [record()], games: [game()], settings: { value: { theme: 'dark' }, at: 5 } }

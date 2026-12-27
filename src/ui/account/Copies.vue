@@ -1,6 +1,6 @@
 <template>
   <!-- Two copies of one board that grew apart, side by side. A tap keeps one. What only that one has carries the colour of the level. -->
-  <Sheet :title="t('copiesTitle', { board: boardName(conflict.stage) })" fixed :data-zone="place ? zoneOf(place.level) : undefined">
+  <Sheet :title="t('copiesTitle', { board: boardName(conflict.stage) })" fixed :data-zone="level ? zoneOf(level) : undefined">
     <p class="sheet-text">{{ t('copiesAsk') }}</p>
     <div class="copies">
       <button v-for="copy in copies" :key="copy.which" class="ink-press" type="button" @click="chooseCopy(conflict, copy.which)">
@@ -15,7 +15,7 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue'
-import { placeOf } from '../../game/campaign.ts'
+import { dayOf, placeOf } from '../../game/campaign.ts'
 import { splitRun } from '../../game/run.ts'
 import { peek, type Saved } from '../../game/save.ts'
 import { localeTag, t } from '../../i18n/index.ts'
@@ -26,7 +26,7 @@ import { boardName } from './names.ts'
 import Sheet from './Sheet.vue'
 
 const props = defineProps<{ conflict: Conflict }>()
-const place = computed(() => placeOf(props.conflict.stage))
+const level = computed(() => placeOf(props.conflict.stage)?.level ?? dayOf(props.conflict.stage)?.rung)
 const boardIn = (state: string) => peek(splitRun(state).game)
 const boards = computed(() => ({ here: boardIn(props.conflict.here.state), other: boardIn(props.conflict.other.state) }))
 const copies = computed(() => (['here', 'other'] as const).map(which => {

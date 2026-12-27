@@ -13,25 +13,19 @@ import type { Assets } from './env.ts'
 
 /** Made by tools/make-server-boards.ts. */
 export type Stored = [givens: string, solution: string, effort: number, tier: number]
-const { stages, days: bank } = boards as unknown as { stages: { [id: string]: Stored | undefined }; days: Stored[][] }
-
-/** The day and the rung of a board; of an id of the old form, which has no rung, it is rung 0. */
-export interface Day { date: string; rung: number }
-/** Null for a stage of the campaign. The id has passed isStage. */
-export const dayIn = (stage: string): Day | null => dayOf(stage) ?? (stage.startsWith('d-') ? { date: stage.slice(2), rung: 0 } : null)
-/** The board of an id of the old form. It goes with the bank, and so does every rung 0. */
-const inBank = (date: string): Stored => { const n = dayNumber(date); return bank[n % 7]![Math.floor(n / 7) % 53]! }
+const { stages } = boards as unknown as { stages: { [id: string]: Stored | undefined } }
 
 export interface ServerBoard {
   shape: Shape; givens: Uint8Array; solution: Uint8Array; effort: number; tier: number
   /** Its number in the database: 1 to 144 in the campaign. A board of a day has a thousand for each day from the first one on, and its rung on top. */
   place: number
-  day: Day | null
+  /** Null for a stage of the campaign. */
+  day: ReturnType<typeof dayOf>
 }
 /** All boards of a day lie between these two places. */
 export const placesOf = (date: string): [first: number, last: number] => { const first = 1000 * (dayNumber(date) + 1); return [first, first + RUNGS.length] }
 export function readBoard(stage: string, [givens, solution, effort, tier]: Stored): ServerBoard {
-  const { shape, grid } = decode(givens)!, day = dayIn(stage), [level = 0, number = 0] = stage.split('-').map(Number)
+  const { shape, grid } = decode(givens)!, day = dayOf(stage), [level = 0, number = 0] = stage.split('-').map(Number)
   return { shape, givens: grid, solution: decode(solution)!.grid, effort, tier, day, place: day ? placesOf(day.date)[0] + day.rung : (level - 1) * 12 + number }
 }
 
@@ -64,10 +58,9 @@ export function openBoards() {
   }
   /** The board of an id that isStage has passed; null for a day before the first one. */
   return async function storedOf(assets: Assets, stage: string): Promise<Stored | null> {
-    const day = dayIn(stage)
+    const day = dayOf(stage)
     if (!day) return stages[stage] ?? null
-    if (!(dayNumber(day.date) >= 0)) return null
-    return day.rung ? (await ofDay(assets, day.date))[day.rung - 1]! : inBank(day.date)
+    return dayNumber(day.date) >= 0 ? (await ofDay(assets, day.date))[day.rung - 1]! : null
   }
 }
 
@@ -81,8 +74,8 @@ const ON_RUNG: readonly Facts[] = USUAL.map((board, i) => { const [least, most] 
  * need a hundred days, and the boards of a rung are much alike. Null when there is no such board.
  */
 export function factsOf(stage: string): Facts | null {
-  const day = dayIn(stage)
-  if (day?.rung) return ON_RUNG[day.rung - 1]!
-  const stored = day ? dayNumber(day.date) >= 0 && inBank(day.date) : stages[stage]
+  const day = dayOf(stage)
+  if (day) return ON_RUNG[day.rung - 1]!
+  const stored = stages[stage]
   return stored ? { effort: stored[2], tier: stored[3], size: Math.sqrt(stored[0].length), empty: emptyIn(stored[0]) } : null
 }

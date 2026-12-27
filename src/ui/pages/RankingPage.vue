@@ -11,8 +11,8 @@
         <p v-if="reading.under" class="ranking-under" aria-hidden="true">{{ reading.under }}</p>
         <p v-for="twin in twins" :key="twin.side" class="ranking-twin" :data-side="twin.side"><b><GlitchValue :value="twin.value" /></b><span>{{ twin.word }}</span></p>
       </section>
-      <Segments v-model="span" class="ranking-spans" :label="t('rank.spans')" :options="spans" bare><template #default="{ option }"><span class="ranking-span">{{ option.label }}<small>{{ option.note }}</small></span></template></Segments>
-      <List ref="list" :lines="lines" :span="shown" :board="board" :coming="!isHere(span)" :notes="notes" />
+      <Segments v-model="view" class="ranking-spans" :label="t('rank.spans')" :options="views" bare><template #default="{ option }"><span class="ranking-span">{{ option.label }}<small :data-short="option.exact ? '' : undefined">{{ option.note }}</small><small v-if="option.exact" class="ranking-exact">{{ option.exact }}</small></span></template></Segments>
+      <List ref="list" :lines="lines" :view="shown" :coming="!isHere(view)" :notes="notes" />
       <component :is="foot.href ? 'a' : 'button'" v-if="foot && 'act' in foot" class="ranking-act ink-button" data-foot :type="foot.href ? undefined : 'button'" :href="foot.href" @click="foot.go?.()">{{ foot.act }}</component>
       <p v-else-if="foot" class="ranking-line" role="status">{{ foot.line }}<button v-if="foot.go" type="button" class="text-button" @click="foot.go">{{ t('retry') }}</button></p>
     </div>
@@ -20,69 +20,76 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { STAGES, dailyBoard } from '../../data/boards.ts'
-import { dailyId } from '../../game/campaign.ts'
-import { parTime } from '../../game/score.ts'
+import { STAGES } from '../../data/boards.ts'
+import { dayNumber, isOpen } from '../../data/days.ts'
+import { dayId, dayOf, placeOf } from '../../game/campaign.ts'
 import { listed, t } from '../../i18n/index.ts'
-import { rankingApi, type RankingRefusal, type RankRow, type Span } from '../../net/ranking.ts'
+import { rankingApi, type RankingRefusal, type RankRow } from '../../net/ranking.ts'
 import { clock } from '../app/format.ts'
 import { go, route } from '../app/router.ts'
-import { askSignIn, session, sheet } from '../app/session.ts'
+import { askSignIn, rungFor, session, sheet } from '../app/session.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import { today } from '../level/days.ts'
 import Gauge from '../micro/Gauge.vue'
 import Segments from '../motion/Segments.vue'
 import { bearings } from '../parts/bearing.ts'
 import { ask, askCard, cards, heard, trouble } from '../ranking/answers.ts'
+import { askedOn, fetchBoards, knows } from '../ranking/boards.ts'
 import { deviceRow, weekOf } from '../ranking/device.ts'
 import List, { type Line } from '../ranking/List.vue'
 import { startOutbox, waiting } from '../ranking/outbox.ts'
 import PlayerCard from '../ranking/PlayerCard.vue'
 import { ownRank } from '../ranking/standing.ts'
 import type { Marks } from '../ranking/tape.ts'
-import { recall, remember } from '../ranking/view.ts'
-import { inWords, nameOf, number, playing, timeAt, timeOf } from '../ranking/words.ts'
+import { VIEWS, dateIn, keepView, lastView, type View } from '../ranking/view.ts'
+import { endOf, inWords, levelName, nameOf, number, playing, timeAt, timeOf } from '../ranking/words.ts'
 
-const SPANS: readonly Span[] = ['day', 'week', 'all'], WEEK = 7 * 86_400_000
-/** The span that was looked at last; at first the whole time. */
-const span = ref(SPANS.find(one => one === recall('span')) ?? 'all')
-watch(span, now => remember('span', now))
-/** Each span with what it counts. */
-const spans = computed(() => {
-  const ends = heard.week?.value.until ?? weekOf(Date.now()) + WEEK
-  const notes = { day: inWords(Date.parse(`${today.value}T12:00:00`), { day: 'numeric', month: 'short' }), week: t('rank.ends', { when: `${inWords(ends, { weekday: 'short' })} ${timeAt(ends)}` }), all: t('rank.rowBoards', { n: STAGES.length }) }
-  return SPANS.map(value => ({ value, label: t(`rank.${value}`), note: notes[value] }))
+const WEEK = 7 * 86_400_000
+const view = ref(lastView()), now = ref(Date.now())
+watch(view, keepView)
+/** Each view with what it counts. Where there is room, the week says the hour of its end as well. */
+const views = computed(() => {
+  const inShort = (one: View) => inWords(Date.parse(`${dateIn(one)}T12:00:00`), { day: 'numeric', month: 'short' }), end = endOf(heard.week?.value.until ?? weekOf(now.value) + WEEK)
+  // Yesterday goes on for the players whose clocks are behind.
+  const notes: Record<View, string> = { yesterday: isOpen(dateIn('yesterday'), now.value) ? t('rank.open') : inShort('yesterday'), day: inShort('day'), week: t('rank.ends', end), all: t('rank.rowBoards', { n: STAGES.length }) }
+  // Before the first day of all there was none.
+  return VIEWS.filter(one => one !== 'yesterday' || dayNumber(dateIn(one)) >= 0).map(value => ({ value, label: t(`rank.${value}`), note: notes[value], ...(value === 'week' && { exact: t('rank.endsAt', end) }) }))
 })
-/** The board of today: its par in seconds, and how many digits it asks for. Both are 0 where there is no board, and `day` says for which day that is known. */
-const board = shallowRef({ day: '', par: 0, digits: 0 })
-watch(today, async day => {
-  const file = await dailyBoard(day).catch(() => null)
-  if (day === today.value) board.value = { day, par: file ? parTime(file.effort) / 1000 : 0, digits: file ? [...file.givens].filter(sign => sign === '.').length : 0 }
-}, { immediate: true })
 
 /* ----- what is known */
 const guest = computed(() => !session.player)
-const isHere = (one: Span): boolean => (one !== 'day' || board.value.day === today.value) && (guest.value || Boolean(heard[one] ?? trouble.value))
-/** The span that stands on the page. As long as the ranking of the chosen one is not here, it is the one before. */
-const shown = ref(span.value), here = computed(() => isHere(shown.value))
-watch(() => [span.value, isHere(span.value)] as const, ([one, is]) => { if (is) shown.value = one })
-const ranking = computed(() => (guest.value ? undefined : heard[shown.value]?.value)), rows = computed(() => ranking.value?.rows ?? [])
-const own = computed(() => (guest.value ? deviceRow(shown.value, today.value, '') : rows.value.find(row => row.me))), ranked = computed(() => !guest.value && Boolean(own.value?.boards))
+const isHere = (one: View): boolean => (!dateIn(one) || knows(dateIn(one))) && (guest.value || Boolean(heard[one] ?? trouble.value))
+/** The view that stands on the page. As long as the ranking of the chosen one is not here, it is the one before. */
+const shown = ref(view.value), here = computed(() => isHere(shown.value))
+watch(() => [view.value, isHere(view.value)] as const, ([one, is]) => { if (is) shown.value = one })
+/** The day that is shown, or ''. `open`: runs still come in. `unplayed`: and one of the player's can be among them. */
+const date = computed(() => dateIn(shown.value)), open = computed(() => isOpen(date.value, now.value)), unplayed = computed(() => open.value && !session.archive.played.has(date.value))
+const ranking = computed(() => (guest.value ? undefined : heard[shown.value]?.value))
+/** One's own row is always there. When a day is over and the row is still empty, it has nothing to say any more. */
+const rows = computed(() => (ranking.value?.rows ?? []).filter(row => row.boards || !date.value || open.value))
+const own = computed(() => (guest.value ? deviceRow(shown.value === 'yesterday' ? 'day' : shown.value, date.value, '') : ranking.value?.rows.find(row => row.me))), ranked = computed(() => !guest.value && Boolean(own.value?.boards))
 /** Nobody else stands in the ranking, or nobody knows who. Then the campaign itself is the picture, with one's own runs in it. */
 const lone = computed(() => here.value && !rows.value.some(row => row.boards && !row.me))
+/** The board that the game has for the player on this day, and the way to it. */
+const offered = computed(() => rungFor(date.value).rung), toPlay = computed(() => ({ act: t(shown.value === 'yesterday' ? 'rank.play.yesterday' : 'rank.play.day'), href: `/play/${dayId(date.value, offered.value)}` }))
+/** On a day everybody has the board of his own level, and his run is measured by that. Whoever has none has the one that waits for him; when the day is over none does. */
+function boardOn(row?: RankRow): Pick<Line, 'rung' | 'asked'> {
+  const rung = row?.boards ? row.rung : open.value ? offered.value : undefined
+  return { rung, asked: askedOn(date.value, rung) }
+}
 const lines = computed((): Line[] => {
   const mine = own.value
   if (!here.value) return []
-  if (lone.value) return [{ key: mine?.id || 'me', rank: String(mine?.rank ?? ''), row: mine, lone: true, bare: !ranked.value, ...(mine && (guest.value || ranked.value) && { href: '/record', spoken: spokenOf(mine) }) }]
+  if (lone.value) return [{ key: mine?.id || 'me', rank: String(mine?.rank ?? ''), row: mine, ...boardOn(mine), lone: true, bare: !ranked.value, ...(mine && (guest.value || ranked.value) && { href: '/record', spoken: spokenOf(mine) }) }]
   return rows.value.map((row, i): Line => {
-    const plays = row.me && !row.boards && shown.value === 'day'
-    return { key: row.id, rank: row.boards ? String(row.rank) : '–', row, lead: i === 0, plays, href: plays ? `/play/${dailyId(today.value)}` : row.me ? '/record' : `/ranking#${encodeURIComponent(row.id)}`, spoken: spokenOf(row, plays) }
+    const plays = row.me && !row.boards && unplayed.value
+    return { key: row.id, rank: row.boards ? String(row.rank) : '–', row, ...boardOn(row), lead: i === 0, plays, href: plays ? toPlay.value.href : row.me ? '/record' : `/ranking#${encodeURIComponent(row.id)}`, spoken: spokenOf(row, plays) }
   })
 })
 function spokenOf(row: RankRow, plays = false): string {
   const now = row.now ? [t('rank.rowNow', { board: playing(row.now) })] : []
-  if (!row.boards) return listed(nameOf(row), t('rank.unranked'), ...now, plays ? t('rank.playDay') : '')
-  return listed(guest.value ? listed(nameOf(row), t('rank.score', { n: number(row.score) })) : t('rank.row', { rank: row.rank, name: nameOf(row), score: number(row.score) }), shown.value === 'day' ? t('rank.rowDay', { time: clock(timeOf(row)) }) : t('rank.rowBoards', { n: row.boards }), ...now)
+  if (!row.boards) return listed(nameOf(row), t('rank.unranked'), ...now, plays ? listed(toPlay.value.act, levelName(offered.value)) : '')
+  return listed(guest.value ? listed(nameOf(row), t('rank.score', { n: number(row.score) })) : t('rank.row', { rank: row.rank, name: nameOf(row), score: number(row.score) }), ...(date.value ? [levelName(row.rung), t('rank.rowDay', { time: clock(timeOf(row)) })] : [t('rank.rowBoards', { n: row.boards })]), ...now)
 }
 
 /* ----- the reading */
@@ -96,10 +103,11 @@ const climbed = computed(() => {
 interface Reading { big: string; share?: number; under?: string; words?: string; spoken: string }
 const reading = computed((): Reading => {
   const mine = own.value
-  if (mine && ranked.value) { const big = String(mine.rank), under = t('rank.of', { n: number(ranking.value!.of) }); return { big, share: climbed.value, under, spoken: `${t('rank.card', { n: big })} ${under}` } }
+  if (mine && ranked.value) { const big = String(mine.rank), under = t(date.value && !lone.value ? 'rank.ofDay' : 'rank.of', { n: number(ranking.value!.of) }); return { big, share: climbed.value, under, spoken: `${t('rank.card', { n: big })} ${under}` } }
   if (mine) {
-    const big = number(mine.score), under = guest.value ? listed(t('rank.onDevice'), t('rank.rowBoards', { n: mine.boards })) : listed(t('rank.points'), lone.value ? '' : t('rank.unranked'))
-    return { big, ...(!mine.score && { share: 0 }), under, spoken: listed(t('rank.unranked'), t('rank.score', { n: big }), guest.value ? under : '') }
+    const big = number(mine.score), level = date.value && (mine.boards || unplayed.value) ? levelName(boardOn(mine).rung) : ''
+    const under = date.value && !lone.value ? t('rank.pointsDay') : guest.value && (mine.boards || !date.value) ? listed(t('rank.onDevice'), level || t('rank.rowBoards', { n: mine.boards })) : listed(t('rank.points'), level, lone.value ? '' : t('rank.unranked'))
+    return { big, ...(!mine.score && { share: 0 }), under, spoken: listed(t('rank.unranked'), t('rank.score', { n: big }), guest.value ? under : level) }
   }
   // Nothing is known of the player, and this says why. While the answer is on its way, his rank stands there as it was heard last.
   const words = ranking.value ? t('rank.unranked') : here.value ? t(trouble.value === 'offline' ? 'rank.offline' : trouble.value === 'signed_out' ? 'refused.signed_out' : 'rank.failed') : ''
@@ -111,33 +119,44 @@ const twins = computed(() => {
   if (!mine || !ranked.value) return []
   return [{ side: 'left', value: number(mine.score), word: t('rank.points') }, ahead ? { side: 'right', value: number(ahead.score - mine.score), word: t('rank.toNext', { n: ahead.rank }) }
     : behind?.boards ? { side: 'right', value: number(mine.score - behind.score), word: t('rank.lead') }
-      : { side: 'right', value: number(mine.boards), word: t('rank.boards', { n: mine.boards }) }]
+      : date.value ? { side: 'right', value: mine.tempo.toFixed(2), word: t('rank.tempo') } : { side: 'right', value: number(mine.boards), word: t('rank.boards', { n: mine.boards }) }]
 })
 
 /* ----- one act or one line at the foot, and in the free corner of the picture why nobody stands there */
 type Foot = { act: string; go?: () => void; href?: string } | { line: string; go?: () => void }
-/** What waits to be counted. Whoever has played as a guest finds his boards in his account, but not here. */
-const later = computed(() => (waiting.value ? t('rank.waiting', { n: waiting.value }) : ranking.value && !ranked.value && session.records.size ? t('rank.fromNow') : ''))
+/** Boards that would count here, were they not played as a guest: they are in the account, but in no ranking. */
+const uncounted = computed(() => Array.from(session.records.values()).some(({ stage, first }) => (date.value ? open.value && dayOf(stage)?.date === date.value : placeOf(stage) !== null && (shown.value === 'all' || first >= weekOf(now.value)))))
+/** What waits to be counted, or what counts from now on. */
+const later = computed(() => (waiting.value ? t('rank.waiting', { n: waiting.value }) : ranking.value && !ranked.value && uncounted.value ? t('rank.fromNow') : ''))
 const foot = computed((): Foot | null => {
-  if (guest.value) return { act: t('rank.signIn'), go: askSignIn }
+  // Before there is anything to compare there is something to play.
+  if (guest.value) return unplayed.value ? toPlay.value : { act: t('rank.signIn'), go: askSignIn }
   if (trouble.value === 'signed_out' || session.sync === 'signed-out') return { act: t('signInAgain'), go: askSignIn }
   if (ranking.value && !ranking.value.mine.shown) return { act: t('rank.join'), go: join }
   if (trouble.value === 'offline') return ranking.value ? { line: t('rank.offlineAt', { time: timeAt(heard[shown.value]!.at) }) } : null // it comes back by itself, and the reading says so
   if (trouble.value) return ranking.value ? { line: t('rank.failed'), go: look } : { act: t('retry'), go: look }
   // A ranking without anybody invites the player to be the first.
-  const next = shown.value === 'day' ? dailyId(today.value) : session.next
-  if (lone.value && !ranked.value && next) return { act: t(shown.value === 'day' ? 'rank.playDay' : 'hub.play'), href: `/play/${next}` }
-  return later.value ? { line: later.value } : null
+  if (lone.value && !ranked.value && unplayed.value) return toPlay.value
+  if (lone.value && !ranked.value && !date.value && session.next) return { act: t('hub.play'), href: `/play/${session.next}` }
+  // What the picture says already is not said once more under it.
+  return later.value && !notes.value.length ? { line: later.value } : null
 })
-const notes = computed(() => (ranking.value && lone.value ? [t(`rank.empty.${shown.value}`), later.value].filter(Boolean) : []))
+/** The words in the picture where nobody is ranked. A player who is alone in the ranking has his own row there, and no words. Yesterday is not over yet as long as it is open: then somebody may still come. */
+const notes = computed(() => (ranking.value && lone.value && !ranked.value ? [t(`rank.empty.${shown.value === 'yesterday' && open.value ? 'all' : shown.value}`), later.value].filter(Boolean) : []))
 async function join() {
   const answer = await rankingApi.show({ shown: true, name: ranking.value?.mine.name ?? null, player: session.player?.id })
   if (answer.ok) look(); else trouble.value = answer.code
 }
 
-/* ----- asking: at once, for each span, and every half minute as long as somebody looks */
-const look = (): void => { if (!document.hidden) void ask(span.value) }
-watch(() => [span.value, session.player?.id, today.value], look, { immediate: true })
+/* ----- asking: at once, for each view, and every half minute as long as somebody looks */
+function look(): void {
+  if (document.hidden) return
+  now.value = Date.now()
+  // The boards of today are fetched before anybody wants to see their ranking: then it stands there at once.
+  for (const day of new Set([today.value, dateIn(view.value)])) if (day) void fetchBoards(day)
+  void ask(view.value)
+}
+watch(() => [view.value, session.player?.id, today.value], look, { immediate: true })
 watch(() => session.sync === 'signed-out', over => { if (!over) look() })
 watch(waiting, (now, before) => { if (now < before) look() })
 // In the settings the player may have changed his name or left the ranking.
@@ -195,9 +214,13 @@ function close() { if (came) history.back(); else go('/ranking', { replace: true
 .ranking-twin > b { font-size: 20px; line-height: 20px; font-weight: 600; }
 .ranking-twin[data-side='left'] { left: 16px; }
 .ranking-twin[data-side='right'] { right: 16px; text-align: right; }
-.ranking-spans.segments { display: grid; }
+.ranking-spans.segments { display: grid; container-type: inline-size; }
 .ranking-spans .segments-field { min-height: 44px; padding: 0 4px; line-height: 18px; }
 .ranking-span { display: grid; justify-items: center; }
+.ranking-span > .ranking-exact { display: none; }
+@container (min-width: 440px) { .ranking-span > .ranking-exact { display: block; } .ranking-span > [data-short] { display: none; } }
+/* On the narrowest phones the four English words stand as close as the ranks do, so that each keeps some air in its field. */
+@container (max-width: 359px) { .segments-field > .ranking-span:lang(en) { letter-spacing: -0.04em; } .ranking-span > small { letter-spacing: 0; } }
 /* A hair of paper stands between the act and the ink in the picture. */
 .ranking-page > .ranking-act { margin-top: 2px; }
 .ranking-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: calc(44px + env(safe-area-inset-bottom)); padding: 0 16px env(safe-area-inset-bottom); font-size: 11px; line-height: 14px; text-wrap: balance; }
@@ -213,13 +236,13 @@ function close() { if (came) history.back(); else go('/ranking', { replace: true
   /* Its ink stands over the ink of the words. */
   .ranking-number > .ink-big { margin-inline: calc(var(--before, 0) * -1em) 0; }
   .ranking-said { grid-row: 2 / 4; max-width: calc(var(--read) - 24px); text-align: left; }
-  .ranking-under { grid-row: 3; margin-top: 16px; }
+  .ranking-under { grid-row: 3; max-width: calc(var(--read) - 24px); margin-top: 16px; white-space: normal; text-wrap: balance; }
   .ranking-twin[data-side] { position: static; grid-row: 4; margin-top: 24px; text-align: left; }
   .ranking-twin[data-side='right'] { grid-row: 5; align-self: start; }
   /* As wide as half the list, or as its words need. */
-  .ranking-spans.segments { width: max(50%, min(100%, 372px)); }
+  .ranking-spans.segments { width: max(50%, min(100%, 480px)); }
 }
-@container (min-aspect-ratio: 6 / 5) and (max-height: 360px) { .ranking-under { margin-top: 12px; } .ranking-twin[data-side] { margin-top: 8px; } }
+@container (min-aspect-ratio: 6 / 5) and (max-height: 360px) { .ranking-under, .ranking-twin[data-side] { margin-top: 12px; } }
 @media (forced-colors: active) { .ranking-span > small { color: inherit; } }
 @media print { .ranking-page > :is(.ranking-act, .ranking-line) { display: none; } }
 </style>

@@ -26,4 +26,3 @@ Rules:
 5. Symmetry gives each board its figure. In every level at least three kinds occur: a half turn (about half of the boards), mirrored left to right, mirrored up and down; a quarter turn where the board is made of square boxes. The twelve figures of a level must look different: no two share more than 80 percent of their givens' places.
 6. No board twice, also not turned, mirrored or with its digits exchanged.
 7. The unit "forcing-chain" occurs at most once on any board and only in level 9 stages 11 and 12 and the last stages of levels 11 and 12.
-8. Daily boards: Monday tier 1 (30 to 32 givens), Tuesday 2, Wednesday 3, Thursday 4, Friday 5, Saturday 6, Sunday 8. 53 boards for each day.

@@ -1,8 +1,8 @@
 <template>
-  <!-- What the marks below stand for: the twelve levels, or on a day the time in tenths of par. -->
+  <!-- What the marks below stand for: the twelve levels, or on a day the time in tenths of par. Each player has the par of his own board there. So only where a single one stands under it, the scale can say the time. -->
   <svg class="scale" :data-stiff="stiff || undefined" aria-hidden="true" :width="width" height="24" :viewBox="`0 0 ${width} 24`" shape-rendering="crispEdges">
-    <template v-if="par !== null">
-      <path :d="tenths" /><text x="4" y="12">0</text><text :x="width / 2" y="12" text-anchor="middle">{{ t('rank.par', { time: par ? clock(par * 1000) : '–' }) }}</text><text :x="width - 4" y="12" text-anchor="end">{{ par ? clock(par * PARS * 1000) : '' }}</text>
+    <template v-if="day">
+      <path :d="tenths" /><text x="4" y="12">0</text><text :x="width / 2" y="12" text-anchor="middle">{{ par ? t('rank.par', { time: clock(par * 1000) }) : t('rank.parOnly') }}</text><text :x="width - 4" y="12" text-anchor="end">{{ par ? clock(par * PARS * 1000) : t('rank.pars', { n: PARS }) }}</text>
     </template>
     <template v-else>
       <g v-for="level in levels" :key="level.n" class="scale-level" :data-zone="level.zone" :style="{ transform: `translateX(${level.x}px)` }"><text v-if="level.said" :x="level.w / (level.said === 'end' ? 1 : 2)" y="12" :text-anchor="level.said">{{ level.n }}</text><rect y="20" height="2" :width="level.w" :style="{ width: `${level.w}px` }" /></g>
@@ -18,7 +18,7 @@ import { zoneOf } from '../level/zone.ts'
 import type { Grid } from './tape.ts'
 import { PARS } from './trace.ts'
 
-const props = defineProps<{ grid: Grid; /** Seconds, 0 as long as it is not known; null for the levels. */ par: number | null; /** The levels stand in new places at once. */ stiff?: boolean }>()
+const props = defineProps<{ grid: Grid; day: boolean; /** Seconds, of the one board that is measured. */ par?: number; /** The levels stand in new places at once. */ stiff?: boolean }>()
 const width = computed(() => props.grid.width / props.grid.dpr)
 const levels = computed(() => Array.from({ length: LEVEL_COUNT }, (_, i) => {
   const { at, bar, dpr, far, reached } = props.grid, x = at[i * STAGE_COUNT]! / dpr, w = (at[i * STAGE_COUNT + STAGE_COUNT - 1]! + (i < reached ? bar : far)) / dpr - x

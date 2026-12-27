@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { decode } from '../src/engine/codec.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import { faultsOf, resizeTo } from './look.ts'
 import { boardOf, expect, needle, open, readBoard, solve, speak, test } from './stand.ts'
@@ -86,7 +87,7 @@ test('the pause lies over tools and keys, and nobody has to wait until it is gon
   // The paper is on its way for twenty more seconds, and the board takes a digit.
   const cell = boardOf('1-1').givens.indexOf('.', 9), sign = boardOf('1-1').solution[cell]!
   await page.locator(`[role=gridcell][data-cell="${cell}"]`).click({ force: true })
-  await page.locator('.pad-key', { hasText: sign }).click()
+  await page.locator('.pad-key').nth(Number(sign) - 1).click()
   await expect.poll(async () => (await readBoard(page))[cell]).toBe(sign)
   await expect(paper(page)).not.toHaveAttribute('data-open')
   await expect(page.locator('.play-pause')).toHaveCount(1)
@@ -156,6 +157,57 @@ test('the notes go on and off, and stay as they are', async ({ page, isMobile })
   await expect(notes).toHaveAttribute('aria-pressed', 'false')
 })
 
+/** Writes a note into the first empty cell whose digit stands in the same row, column or box already. */
+async function noteInVain(page: Page, stage: string) {
+  const { shape, grid } = decode(boardOf(stage).givens)!, cell = await choose(page, stage), digit = grid[shape.peers[cell]!.find(peer => grid[peer])!]!
+  await page.keyboard.press(`Shift+Digit${digit}`)
+  return { digit, cell: page.locator(`[role=gridcell][data-cell="${cell}"]`), struck: page.locator('.board-barred'), barring: page.locator('.board-barring') }
+}
+
+test('a note that a digit rules out shakes its head, is struck for a moment, and stays', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await slowly(page, 3000)
+  const { digit, cell, struck, barring } = await noteInVain(page, '1-1')
+  await expect(struck).toHaveText(String(digit))
+  await expect(barring).toHaveAttribute('d', /^M/)
+  expect(await struck.evaluate(note => getComputedStyle(note).animationName)).toBe('ink-shake')
+  await expect(page.locator('.play > [role=status]')).toContainText(`Note ${digit} added. Conflicts with`)
+  await expect(struck).toHaveCount(0)
+  await expect(barring).toHaveAttribute('d', '')
+  await expect(cell).toHaveAttribute('aria-label', new RegExp(`notes ${digit}`))
+})
+
+test('a digit that clashes shakes its head, is struck, and stays in red; its key still waits for it', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await slowly(page, 3000)
+  const { shape, grid } = decode(boardOf('1-1').givens)!, cell = await choose(page, '1-1'), digit = grid[shape.peers[cell]!.find(peer => grid[peer])!]!
+  const key = page.locator('.pad-key').nth(digit - 1), left = key.locator('.pad-left'), before = 9 - grid.filter(given => given === digit).length
+  await expect(left).toHaveText(String(before))
+  await page.keyboard.press(`Digit${digit}`)
+  const wrong = page.locator('.board-wrong'), sign = page.locator(`svg > .board-sign[data-cell="${cell}"]`)
+  await expect(wrong).toHaveText(String(digit))
+  expect(await wrong.evaluate(sign => getComputedStyle(sign).animationName)).toBe('ink-shake')
+  // The digits like the chosen one are inverted, so those that rule it out stand on red
+  await expect(page.locator('.board-same[data-bad]')).toHaveAttribute('d', /^M/)
+  await expect(wrong).toHaveCount(0)
+  await expect(sign).toBeVisible()
+  await expect(sign).toHaveAttribute('data-tone', 'bad')
+  await expect(left).toHaveText(String(before))
+  await expect(key).toHaveAttribute('aria-label', `${digit}, ${before} left`)
+})
+
+test('the strict mode says nothing of a note that a digit rules out', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await time(page).click()
+  await page.getByRole('radio', { name: /Strict/ }).click()
+  await goOn(page).click()
+  await expect(page.locator('.play-pause')).toHaveCount(0)
+  const { digit, cell, struck } = await noteInVain(page, '1-1')
+  await expect(cell).toHaveAttribute('aria-label', new RegExp(`notes ${digit}`))
+  await expect(page.locator('.play > [role=status]')).toHaveText(`Note ${digit} added.`)
+  await expect(struck).toHaveCount(0)
+})
+
 test('holding the notes opens the pens, and lifting the finger chooses none', async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test hold a finger')
   await open(page, '/play/1-1')
@@ -195,6 +247,8 @@ test('who asks for no movement gets none round the board', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, '/play/1-1')
   await page.evaluate(() => { const seen: string[] = Object.assign(window, { seen: [] }).seen; const look = () => { for (const a of document.getAnimations()) if ((a.effect?.getComputedTiming().activeDuration as number) > 1) seen.push(`${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'script'} on ${(a.effect as KeyframeEffect).target?.className}`); requestAnimationFrame(look) }; look() })
+  // The mark on a wrong note is no movement, so it is there all the same
+  await expect((await noteInVain(page, '1-1')).struck).toBeVisible()
   await solve(page, '1-1', 1)
   await time(page).click()
   await page.locator('.play-pause-acts > .play-tool').nth(3).click()
@@ -219,7 +273,45 @@ const covered = (page: Page): Promise<string[]> => page.evaluate(() => [...docum
   return over ? [`${control.getAttribute('aria-label') ?? control.textContent} lies under ${over.localName}.${over.className}`] : []
 }))
 
+/** What overlaps or is cut off round the board: the tools and their words, the keys, and on each key the digit, the number and the map. */
+const crowded = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter(part => part.getBoundingClientRect().width && getComputedStyle(part).visibility === 'visible'), out: string[] = []
+  const meet = (a: DOMRect, b: DOMRect, air: number) => a.left < b.right + air && b.left < a.right + air && a.top < b.bottom + air && b.top < a.bottom + air
+  /** The words themselves, which may be higher than their paragraph. */
+  const boxOf = (part: Element) => { if (!part.matches('p')) return part.getBoundingClientRect(); const words = document.createRange(); words.selectNodeContents(part); return words.getBoundingClientRect() }
+  const tools = all('.play-tools > :not(.shutter)'), keys = all('.pad-key'), inks = keys.map(key => [...key.querySelectorAll('.pad-sign, .pad-left, .key-map')].map(boxOf).filter(({ width }) => width))
+  for (const tool of tools) for (const other of [...all('.board-window, .lens-window, .play-note-line'), ...keys]) if (meet(boxOf(tool), boxOf(other), -1)) out.push(`${tool.className} over ${other.className}`)
+  keys.forEach((key, i) => {
+    const { left, right, top, bottom } = key.getBoundingClientRect()
+    inks[i]!.forEach((ink, a) => {
+      if (ink.left < left || ink.right > right || ink.top < top - 0.5 || ink.bottom > bottom + 0.5) out.push(`${key.ariaLabel} does not fit its key`)
+      if (inks[i]!.some((other, b) => b > a && meet(ink, other, -0.5))) out.push(`${key.ariaLabel} overlaps itself`)
+      if (inks.some((others, j) => j > i && others.some(other => meet(ink, other, 6)))) out.push(`${key.ariaLabel} touches the next key`)
+    })
+  })
+  for (const words of all('.play-says')) if (words.scrollWidth > words.clientWidth) out.push(`cut off: ${words.textContent}`)
+  return [...new Set(out)]
+})
+
 const PHONES = [[320, 568], [360, 640], [390, 664], [390, 844], [430, 932]] as const, SCREENS = [[768, 1024], [1024, 768], [1280, 720], [1440, 900]] as const
+for (const { value: locale } of LOCALES)
+  test(`tools and keys have their room beside every board in ${locale}`, async ({ page, isMobile }) => {
+    test.slow() // four boards in up to six windows
+    await speak(page.context(), locale)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const faults: string[] = []
+    for (const stage of ['1-1', '10-1', '11-1', '12-1']) {
+      // The later levels are closed, so their boards come in by hand. Nobody has written a digit yet: the page says the rule and how to begin.
+      if (stage === '1-1') await open(page, '/play/1-1')
+      else { await open(page, '/'); await open(page, `/open#${boardOf(stage).givens}`); await page.locator('main button').last().click({ force: true }) }
+      await expect(page.locator('.pad-key')).toHaveCount(boardOf(stage).side)
+      for (const [width, height] of isMobile ? [...PHONES, [844, 390] as const] : SCREENS) {
+        await resizeTo(page, width, height)
+        faults.push(...(await crowded(page)).map(fault => `${stage}, ${width} x ${height}: ${fault}`))
+      }
+    }
+    expect(faults).toEqual([])
+  })
 for (const { value: locale } of LOCALES)
   test(`the pause, a question and the end of a board in ${locale}`, async ({ page, isMobile }) => {
     await speak(page.context(), locale)

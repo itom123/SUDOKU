@@ -5,6 +5,7 @@ import { decode } from '../../src/engine/codec.ts'
 import { bit, digitsOf } from '../../src/engine/shape.ts'
 import { solverFor } from '../../src/engine/solver.ts'
 import { splitRun } from '../../src/game/run.ts'
+import { parTime } from '../../src/game/score.ts'
 import { DEFAULTS, type Settings } from '../../src/ui/app/session.ts'
 import { askedOn } from '../../src/ui/play/asked.ts'
 import type { Brain } from '../../src/ui/play/brain.ts'
@@ -27,12 +28,12 @@ const quick: Brain = { ask: async (ask, question) => think(ask, question) }
 let time = 0
 const scopes: ReturnType<typeof effectScope>[] = []
 
-async function sit(stage = '1-1', { settings = {}, shelf = openSlot(), brain = quick, effort = 60, ready = true, world = {} }: { settings?: Partial<Settings>; shelf?: ReturnType<typeof openSlot>; brain?: Brain; effort?: number; ready?: boolean; world?: Partial<World> } = {}) {
+async function sit(stage = '1-1', { settings = {}, shelf = openSlot(), brain = quick, effort = 60, tier, ready = true, world = {} }: { settings?: Partial<Settings>; shelf?: ReturnType<typeof openSlot>; brain?: Brain; effort?: number; tier?: number; ready?: boolean; world?: Partial<World> } = {}) {
   const { shape, grid: givens } = decode(stageOf(stage)!.givens)!, solution = solverFor(shape)(givens).solution!
   const own = reactive({ ...DEFAULTS, ...settings }) as Settings, acts: Act[] = [], notices: string[] = []
   const scope = effectScope()
   scopes.push(scope)
-  const table = scope.run(() => openTable({ stage, shape, givens, effort }, {
+  const table = scope.run(() => openTable({ stage, shape, givens, effort, tier }, {
     slot: shelf.slot, brain, settings: () => own, remember: mode => { (own as { mode: string }).mode = mode }, heard: act => acts.push(act), notice: what => notices.push(what), now: () => time, ...world,
   }))!
   if (ready) await table.ready
@@ -270,6 +271,9 @@ describe('modes and help', () => {
       write(cell, digit)
       expect(table.clashes.value?.has(cell) ?? false).toBe(mode === 'classic')
       expect(acts.at(-1)!.tells).toBe(mode === 'classic')
+      // A digit in red is still to come, so its key does not count it; the empty cells are counted as they are
+      expect(table.missing.value[digit]).toBe(9 - givens.filter(given => given === digit).length - (mode === 'classic' ? 0 : 1))
+      expect(table.missing.value[0]).toBe(empty.length - 1)
     }
   })
   it('asks once before a hint, counts it once, and leads in three presses to the digit', async () => {
@@ -504,6 +508,25 @@ describe('the end', () => {
     table.sign(1); table.command({ do: 'undo' }); vi.advanceTimersByTime(1000)
     expect(table.game.value.digits).toBe(digits)
     expect(shelf.kept.copy).toBeNull()
+  })
+  it('tells the record how many hints there were, and asks then how well a board of a day fits', async () => {
+    const shelf = openSlot(), order: unknown[] = [], { finish } = shelf.slot
+    shelf.slot.finish = result => { order.push(result); return finish(result) }
+    shelf.slot.fit = () => { order.push('fit'); return 0.8 }
+    const { table, empty, write } = await sit('1-1', { shelf, tier: 3, settings: { mode: 'guided' } })
+    table.askHint(); await vi.waitFor(() => expect(table.hint.value).not.toBeNull())
+    table.dismiss()
+    for (const cell of empty) write(cell)
+    expect(order).toEqual([{ elapsed: table.elapsed.value, clean: false, hints: 1 }, 'fit'])
+    const { facts, score } = table.result.value!
+    // Every board of a day is worth the same, and the easier one counts less. With its tier the server and the game have one par.
+    expect(facts).toMatchObject({ fit: 0.8, size: 9, tier: 3, hints: 1 })
+    expect(score).toMatchObject({ board: 1000, fit: 0.8 })
+    expect(table.par.value).toBe(parTime(60, { size: 9, tier: 3 }))
+    const { table: other, empty: rest, write: writeOn } = await sit('1-1')
+    for (const cell of rest) writeOn(cell)
+    expect(other.result.value!.facts).not.toHaveProperty('fit')
+    expect(other.result.value!.score).toMatchObject({ fit: 1 })
   })
   it('comes back as it was when the page is loaded anew, until the board is played again', async () => {
     const first = await sit('1-1', { settings: { mode: 'strict' } })

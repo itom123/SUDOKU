@@ -1,6 +1,6 @@
 # Motion of AG_> Sudoku (order of the owner, 27 December 2026)
 
-"add animation widely that fits into our design, not the actual game but all toggle interaction and UXUI". The board in play stays as it is: a digit stands at once. Everything round it moves.
+"add animation widely that fits into our design, not the actual game but all toggle interaction and UXUI". The board in play stays as it is: a digit stands at once. Everything round it moves. One thing on the board moves as well, by a later order of the same day: a digit or a note that cannot stand there.
 
 ## The idea: ink moves
 
@@ -32,6 +32,7 @@ Nothing fades in, bounces, floats or grows because it can. The interface is an i
 **Segments** (language, theme, mode, spans of the ranking, paper). One ink block slides to the choice in 150 ms. All fields of a choice are twins (G3), so the block keeps its size; words invert exactly where it covers them, never a frame later.
 **Lines of a sheet** that open something: press floods the line from the touched point in 70 ms; the chevron moves 4 px. A line that is only on or off moves its switch when any part of it is pressed.
 **Sheets.** Shutter from below in 240 ms with its upper hairline first; the lines follow as one piece, no fading. The page behind is printed in halftone at once (its ink through a screen of 4 px, fine dots on its paper), not grey. A sheet follows the finger down and closes past a third or with a flick; otherwise it returns. When it closes the page is free at once, and a picture of the sheet sinks. A sheet within a sheet pushes sideways, 150 ms, and back, while the edge moves to its new height. A sheet that leads to another page goes with the old page.
+**A wrong digit, a wrong note.** It stands at once, shakes its head (240 ms) and has a line in crit drawn through it (150 ms). The digits that rule it out are framed at once and do not move. After 1.6 seconds the frames go at once, with a note its line too. With reduced motion the same marks stand for the same time.
 **Fields.** The ink line under a field draws itself from the axis to both sides when the field gets the focus (150 ms). An error draws the line in crit from left to right and shakes nothing. The eye opens and closes with its lid.
 **Buttons and links.** Ink fields: press darkens at once, release floods back. Underlines draw from left to right on hover (110 ms), only where there is a pointer that hovers.
 **Top marks.** The line under the chosen mark slides to the next one (shared block, 240 ms) across page changes. The marks answer to being chosen: the date turns over like a leaf, the four corners join up line by line, the three bars rise one after the other, the knobs of the sliders move to a new place. 240 ms, once.
@@ -43,7 +44,7 @@ Nothing fades in, bounces, floats or grows because it can. The interface is an i
 **Level wall.** Boards flip in, in reading order, 240 ms in all; done ones flood with ink from below. Pressing a closed one: its dots contract once and the line that says how to open it slides in.
 **Daily.** A new month: the marks of the old one sink into the ring, those of the new one rise, in the direction of time.
 **Lessons.** Links draw themselves along their way, notes that fall are struck by a line that is drawn, the step marks fill like a scale; the sentence changes with the glitch.
-**Ranking.** Tapes tick in from left to right, 400 ms, each row 20 ms after the one above; bars rise from their line. Changing the span: every bar moves from its old height to its new one, rows that change places travel there (150 to 240 ms). The own rank changes with glitch and flood. Who plays now: the zone square is still; it does not blink.
+**Ranking.** Tapes tick in from left to right, 400 ms, each row 20 ms after the one above; bars rise from their line. Changing the view: every bar moves from its old height to its new one, rows that change places travel there (150 to 240 ms). The runs of two days are two pictures, so the second one rises from its line, while the rows travel. The own rank changes with glitch and flood. Who plays now: the zone square is still; it does not blink.
 **A player's card** opens out of the row: the row's tape bends into the ring (or, where that is too dear, the ring ticks in from the needle). Compare: the second ring slides out from under the first.
 **Record.** Signs of the great board flip in along the level just finished. **History:** each year floods once when it comes into view; plates tick in. **Certificate:** none.
 **Finished screen** is part of the game and stays; its numbers may count up as they do.
@@ -61,7 +62,7 @@ From https://atlassian.design/foundations/motion and https://ant.design/docs/spe
 - **One leads.** In any moment one movement leads and at most one other follows. On arrival: the ring leads, the figure follows, everything else already stands. Never three things at once.
 - **Leaving is quicker** than entering, without stagger, as one piece.
 - **Take it away as a test.** If a movement can go without the player losing a hint of what happened, where he is or what he can do, it goes. The arrow of a menu moves only as far as it must.
-- **Nothing sweeps or flickers over large areas.** While the ring turns fast, the figure and the hub do not change with every mark: they hold still above 6 marks a second and settle when it slows down (review of 27 December: more than three flashes a second on the desktop). The large number may run, without noise.
+- **Nothing sweeps or flickers over large areas.** While the ring turns fast, the figure and the hub do not change with every mark: they hold still above 6 marks a second and settle when it slows down (review of 27 December: more than three flashes a second on the desktop). The figure keeps the same pace when the arrows of the level change it. The large number may run, without noise.
 - **Everything works without it.** Every end state is reached and readable with reduced motion.
 
 ## How to use it
@@ -92,6 +93,8 @@ A drawn control that is no switch says its landing with `land()` of `motion/feel
 | `ink-stroke` | a line of a drawing with `pathLength="1"` draws itself |
 | `ink-out` | from `--from` of its size outwards, from under something round; set the `transform-origin` |
 | `ink-drop` | falls into its place by `--by` (-8px) |
+
+`ink-shake` needs no arrival: what carries it shakes its head once, by `--by` (2px) to both sides, 240 ms. For what breaks a rule, and nothing else.
 
 `inOrder(i, count, middle)` gives the turn from the middle to both sides. What is put in later and shall move then carries `data-arrive` itself. In a long page `v-sight` (`vSight` of `useOnce.ts`) on a part waits until it is seen. Rows that change places: `<TransitionGroup move-class="ink-travel">`; a bar whose `transform` changes: `class="ink-travel"`. Still loading after 400 ms: `ink-coming` on the scale that will be filled. A changed word: `GlitchValue`.
 

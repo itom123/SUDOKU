@@ -21,18 +21,14 @@ The file begins with `version` and `made`, the day of the choice.
 
 **There are no solutions here, and none may be added: these files go to the browser.** The game works the solution out when it opens a board. The server has its own copy with solutions. For the campaign that is `worker/src/boards.json`; `node tools/make-server-boards.ts` makes it and has to run after every change of the file here. For the days the build writes `/judge/YYYY-MM-DD.json` beside the game, and the Worker gives it to nobody.
 
-## The old boards of the days
-
-`boards/daily.json` goes, together with `dailyBoard` in `boards.ts`, as soon as no page asks for it any more. `days` holds seven lists, Monday to Sunday, with 53 boards each. Weeks count from Monday 21 December 2026. With `n` days since then, the board is `days[n % 7][Math.floor(n / 7) % 53]`. The lists begin again on 27 December 2027. The strength belongs to the weekday, from singles on Monday to chains on Sunday, and every week each board asks for more work than the one of the day before.
-
 ## Making them again
 
 ```
-node tools/generate.ts collect 9          random 9 x 9 boards for levels 1 to 9 and the days, for 45 seconds; also 10, 12 and 15
+node tools/generate.ts collect 9          random 9 x 9 boards for levels 1 to 9, for 45 seconds; also 10, 12 and 15
 node tools/generate.ts collect 12-5       boards for one stage that chance seldom meets
 node tools/generate.ts pools              what waits for each place
-node tools/generate.ts select             chooses, and writes the files
-node tools/verify-boards.ts               proves them; ends with 1 on any fault
+node tools/generate.ts select             chooses, and writes the file
+node tools/verify-boards.ts               proves it; ends with 1 on any fault
 node tools/make-server-boards.ts          makes the copy of the server
 ```
 

@@ -1,11 +1,14 @@
-import { createSSRApp, h } from 'vue'
+import { readFileSync } from 'node:fs'
+import { createSSRApp, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { STAGES, dailyBoard, stageOf } from '../../src/data/boards.ts'
+import { STAGES, stageOf } from '../../src/data/boards.ts'
+import { RUNGS, pathOf, readDay } from '../../src/data/days.ts'
 import { decode } from '../../src/engine/codec.ts'
 import { solverFor } from '../../src/engine/solver.ts'
+import { dayId, dayOf } from '../../src/game/campaign.ts'
 import { newGame, undo, write } from '../../src/game/game.ts'
-import { GRACE, follow, newRun, replay, slipsIn, type Run } from '../../src/game/run.ts'
+import { GRACE, follow, newRun, packRun, slipsIn, type Run } from '../../src/game/run.ts'
 import { MODES, parTime, scoreOf, type Mode } from '../../src/game/score.ts'
 import type { Shelf } from '../../src/game/store.ts'
 import { account } from '../../src/i18n/words/account.ts'
@@ -17,18 +20,26 @@ import { play } from '../../src/i18n/words/play.ts'
 import { ranking } from '../../src/i18n/words/ranking.ts'
 import type { SentAnswer } from '../../src/net/ranking.ts'
 import { drawMarks as drawRing, placed } from '../../src/ui/instrument/ring.ts'
-import { finishGame, session } from '../../src/ui/app/session.ts'
+import { finishGame, fitFor, session } from '../../src/ui/app/session.ts'
 import { bendTape } from '../../src/ui/ranking/bend.ts'
+import { UNKNOWN, askedOn, fetchBoards, knows } from '../../src/ui/ranking/boards.ts'
 import { deviceRow, emptyDevice, keepOnDevice, traceOf, weekOf } from '../../src/ui/ranking/device.ts'
 import { LENGTHS, drawInk, drawLevels, drawPace, layInk } from '../../src/ui/ranking/field.ts'
 import Modes from '../../src/ui/ranking/Modes.vue'
-import { MOST, createOutbox } from '../../src/ui/ranking/outbox.ts'
+import { MOST, createOutbox, lineOfLate } from '../../src/ui/ranking/outbox.ts'
 import { innerRing, lead, ringOf } from '../../src/ui/ranking/ring.ts'
 import Row from '../../src/ui/ranking/Row.vue'
 import { sampleCard, sampleRanking } from '../../src/ui/ranking/sample.ts'
+import Scale from '../../src/ui/ranking/Scale.vue'
 import { BOARDS, EMPTY, WORDS, drawMarks, fitRows, gridFor, isChecked, layTape, modesOf, reachedBy, type Grid } from '../../src/ui/ranking/tape.ts'
-import { drawTrace } from '../../src/ui/ranking/trace.ts'
+import { PARS, drawTrace } from '../../src/ui/ranking/trace.ts'
+import { apart, endOf, zoneOfBoard } from '../../src/ui/ranking/words.ts'
 import { readRunRequest, strengthOf, tapeSign } from '../../worker/src/ranking-wire.ts'
+import { judge } from '../../worker/src/ranking.ts'
+import { boardOf as judgedBy } from '../../worker/test/world.ts'
+
+/** As if the calibration had moved for a while: then nobody can forget which kind of board it is whose par he takes. */
+vi.mock('../../src/data/calibration.json', () => ({ default: { day: '2027-01-20', factors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(tier => [`9-${tier}`, 1 + tier / 10]).concat([['10-8', 0.7], ['12-8', 0.6], ['15-8', 0.5]])) } }))
 
 const WIDTHS = [320, 360, 375, 390, 412, 430, 599.5, 768, 1024, 1382.4], DENSITIES = [1, 1.1, 1.25, 1.5, 1.75, 2, 2.625, 3, 4]
 
@@ -219,6 +230,20 @@ describe('the ring of a card', () => {
   })
 })
 
+/** The files of the days, as the game finds them on its server. `line`: whether the server can be reached. */
+function serveDays(line = () => true): string[] {
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (path: string) => {
+    asked.push(path)
+    if (!line()) throw new TypeError('Failed to fetch')
+    const date = /^\/daily\/(\d{4}-\d\d-\d\d)\.json$/.exec(path)?.[1]
+    return date ? new Response(readFileSync(new URL(`../../${pathOf(date)}`, import.meta.url))) : new Response(null, { status: 404 })
+  })
+  return asked
+}
+const DAY = '2026-12-27', boardsOfDay = readDay(JSON.parse(readFileSync(new URL(`../../${pathOf(DAY)}`, import.meta.url), 'utf8')), DAY).boards
+afterEach(() => { vi.unstubAllGlobals() })
+
 /** Plays a board to its end, `pace` ms for each digit, with a wrong digit before every one in `slips`. */
 function played(givens: string, { mode = 'classic' as Mode, pace = 3000, slips = [] as number[], back = GRACE + 1 } = {}): { run: Run; elapsed: number; solution: Uint8Array } {
   const { shape, grid } = decode(givens)!, solution = solverFor(shape)(grid, { limit: 1 }).solution!
@@ -236,13 +261,16 @@ function played(givens: string, { mode = 'classic' as Mode, pace = 3000, slips =
 describe('what a guest has scored on this device', () => {
   const NOW = Date.UTC(2026, 11, 27, 14)
   beforeEach(() => { emptyDevice(); for (const { stage } of [...session.records.values()]) expect(stage).toBeTruthy() })
-  const finish = async (stage: string, givens: string, how?: Parameters<typeof played>[1], at = NOW) => { const game = played(givens, how); finishGame(stage, { elapsed: game.elapsed, clean: true }); await keepOnDevice({ stage, elapsed: game.elapsed, run: game.run }, at); return game }
+  const finish = async (stage: string, givens: string, how?: Parameters<typeof played>[1], at = NOW) => { const game = played(givens, how); finishGame(stage, { elapsed: game.elapsed, clean: true, hints: 0 }); await keepOnDevice({ stage, elapsed: game.elapsed, run: game.run }, at); return game }
+  /** What the server makes of the same run. */
+  function byServer(stage: string, { run, elapsed }: { run: Run; elapsed: number }) {
+    const judged = judge({ stage, elapsed, run: packRun(run) }, judgedBy(stage))
+    if (typeof judged === 'string') throw new Error(judged)
+    return judged
+  }
   it('is reckoned as the server does it', async () => {
-    const board = stageOf('1-1')!, { run, elapsed, solution } = await finish('1-1', board.givens, { mode: 'strict', slips: [4] }), { shape, grid } = decode(board.givens)!
-    const facts = replay({ shape, givens: grid, solution, effort: board.effort }, run, elapsed, false)
-    if (typeof facts === 'string') throw new Error(facts)
-    const { total } = scoreOf(facts), row = deviceRow('all', '', 'You', NOW)
-    expect(row).toMatchObject({ name: 'You', me: true, rank: 0, score: total, boards: 1, clean: 0, slips: 1, modes: [1, 0, 0], tempo: Math.round(parTime(board.effort) / elapsed * 100) / 100 })
+    const board = stageOf('1-1')!, game = await finish('1-1', board.givens, { mode: 'strict', slips: [4] }), { facts, tempo } = byServer('1-1', game), { total } = scoreOf(facts), row = deviceRow('all', '', 'You', NOW)
+    expect(row).toMatchObject({ name: 'You', me: true, rank: 0, score: total, boards: 1, clean: 0, slips: 1, modes: [1, 0, 0], tempo: Math.round(tempo * 100) / 100 }); expect(row.rung).toBeUndefined()
     expect(row.tape).toBe(tapeSign('strict', strengthOf(total, board.effort)) + EMPTY.slice(1))
   })
   it('keeps the best run of each board, and counts a second one less', async () => {
@@ -260,13 +288,25 @@ describe('what a guest has scored on this device', () => {
     await finish('1-3', stageOf('1-3')!.givens, {}, Date.UTC(2026, 11, 20, 23)); await finish('1-4', stageOf('1-4')!.givens, {}, Date.UTC(2026, 11, 21, 1))
     expect(deviceRow('week', '', '', NOW).boards).toBe(1); expect(deviceRow('all', '', '', NOW).boards).toBe(2)
   })
-  it('shows the first run of a day with its trace, and only in the ranking of that day', async () => {
-    const { givens } = (await dailyBoard('2026-12-27'))!, first = await finish('d-2026-12-27', givens, { slips: [2, 9] })
-    await finish('d-2026-12-27', givens, { pace: 500 })
-    const row = deviceRow('day', '2026-12-27', '', NOW)
-    expect(row).toMatchObject({ boards: 1, slips: 2, tape: '' }); expect(row.trace!.at(-1)).toEqual([Math.floor(first.elapsed / 1000), 0])
-    expect(row.trace!.filter(([, kind]) => kind)).toHaveLength(2); expect(row.trace!.filter(([, kind]) => !kind)).toHaveLength([...givens].filter(sign => sign === '.').length)
-    expect(deviceRow('day', '2026-12-28', '', NOW).boards).toBe(0); expect(deviceRow('all', '', '', NOW).boards).toBe(0)
+  it.each([1, 7, 10])('shows a board of a day on level %i as the server would, and only in the ranking of that day', async rung => {
+    serveDays()
+    const stage = dayId(DAY, rung), { givens } = boardsOfDay[rung - 1]!, game = await finish(stage, givens, { mode: 'strict', slips: [2, 9] }), { facts, tempo } = byServer(stage, game), row = deviceRow('day', DAY, '', NOW)
+    expect(row).toMatchObject({ rung, score: scoreOf({ ...facts, fit: fitFor(stage)! }).total, tempo: Math.round(tempo * 100) / 100, boards: 1, slips: 2, tape: '' }); expect(facts).toMatchObject({ size: rung === 10 ? 10 : 9, tier: RUNGS[rung - 1]!.tier })
+    expect(row.trace!.at(-1)).toEqual([Math.floor(game.elapsed / 1000), 0]); expect(row.trace!.filter(([, kind]) => kind)).toHaveLength(2); expect(row.trace!.filter(([, kind]) => !kind)).toHaveLength([...givens].filter(sign => sign === '.').length)
+    expect(deviceRow('day', '2026-12-28', '', NOW)).toMatchObject({ boards: 0, trace: [] }); expect(deviceRow('day', '2026-12-28', '', NOW).rung).toBeUndefined(); expect(deviceRow('all', '', '', NOW).boards).toBe(0)
+  })
+  it('counts of a day the board that was finished first, whatever its level and its score', async () => {
+    serveDays()
+    await finish(dayId(DAY, 3), boardsOfDay[2]!.givens, { pace: 60_000 })
+    const { score } = deviceRow('day', DAY, '', NOW)
+    await finish(dayId(DAY, 3), boardsOfDay[2]!.givens, { pace: 500 }); await finish(dayId(DAY, 5), boardsOfDay[4]!.givens, { pace: 500, mode: 'strict' }, NOW + 1)
+    expect(deviceRow('day', DAY, '', NOW)).toMatchObject({ rung: 3, score, boards: 1 })
+  })
+  it('counts it as long as somebody on Earth still has this day, and not later', async () => {
+    serveDays()
+    const noon = Date.UTC(2026, 11, 28, 12)
+    await finish(dayId('2026-12-26', 2), readDay(JSON.parse(readFileSync(new URL(`../../${pathOf('2026-12-26')}`, import.meta.url), 'utf8')), '2026-12-26').boards[1]!.givens, {}, noon); await finish(dayId(DAY, 2), boardsOfDay[1]!.givens, {}, noon)
+    expect([deviceRow('day', '2026-12-26', '', noon).boards, deviceRow('day', DAY, '', noon).boards]).toEqual([0, 1])
   })
   it('traces the slips that the score counts, in every mode', () => {
     for (const mode of MODES) for (const back of [GRACE + 1, GRACE - 1]) {
@@ -288,9 +328,9 @@ describe('the outbox', () => {
   afterEach(() => { vi.useRealTimers() })
   /** An outbox with a server that answers what `reply` says. */
   function open(reply: (stage: string, nth: number) => SentAnswer | Promise<SentAnswer>, { shelf = new Map<string, string>(), full = false } = {}) {
-    const sent: { stage: string; player?: string }[] = [], said: string[] = [], counted: [string, number | undefined][] = [], world = { player: 'p1' as string | null }
+    const sent: { stage: string; player?: string }[] = [], said: string[] = [], counted: [string, number | undefined, boolean][] = [], world = { player: 'p1' as string | null }
     const place: Shelf = { getItem: key => shelf.get(key) ?? null, setItem: (key, value) => { if (full) throw new DOMException('full', 'QuotaExceededError'); shelf.set(key, value) }, removeItem: key => { shelf.delete(key) } }
-    const box = createOutbox({ shelf: () => place, player: () => world.player, say: line => said.push(line), counted: (stage, rank) => counted.push([stage, rank?.after]), api: { send: async run => { expect(readRunRequest(run)).toEqual(run); sent.push(run); return reply(run.stage, sent.length) } } })
+    const box = createOutbox({ shelf: () => place, player: () => world.player, say: line => said.push(line), counted: (stage, { rank }, shown) => counted.push([stage, rank?.after, shown]), api: { send: async run => { expect(readRunRequest(run)).toEqual(run); sent.push(run); return reply(run.stage, sent.length) } } })
     return { box, sent, said, counted, world, shelf }
   }
   const OFFLINE: SentAnswer = { ok: false, code: 'offline' }
@@ -298,7 +338,7 @@ describe('the outbox', () => {
     const { box, sent, counted, shelf } = open(() => good)
     expect(await box.send({ stage: '3-6', elapsed: 841_000.4, run: fresh() })).toEqual(good.ok && good.value)
     expect(sent).toEqual([{ stage: '3-6', elapsed: 841_000, run: expect.any(String), player: 'p1' }])
-    expect(counted).toEqual([['3-6', 5]]); expect(box.waiting.value).toBe(0); expect(shelf.size).toBe(0)
+    expect(counted).toEqual([['3-6', 5, true]]); expect(box.waiting.value).toBe(0); expect(shelf.size).toBe(0)
   })
   it('writes it down before it is sent, so that a page that closes loses nothing', async () => {
     const { box, shelf } = open(() => new Promise(() => {}))
@@ -307,6 +347,8 @@ describe('the outbox', () => {
     const later = open(() => good, { shelf })
     await later.box.flush()
     expect(later.sent.map(run => run.stage)).toEqual(['3-6']); expect(shelf.size).toBe(0)
+    // No finished board shows this answer any more.
+    expect(later.counted).toEqual([['3-6', 5, false]])
   })
   it('says null when there is no connection, and sends the oldest first when it is back', async () => {
     let line = false
@@ -338,20 +380,35 @@ describe('the outbox', () => {
     expect(box.waiting.value).toBe(0); expect(said).toEqual([])
   })
   it('says it aloud when no finished board waits for the answer any more', async () => {
-    vi.setSystemTime(Date.UTC(2026, 11, 30, 9)) // the run was made on the 27th and has waited since
     let line = false
-    const { box, said } = open(() => (line ? { ok: false, code: 'not_counted', why: 'closed' } : OFFLINE))
-    await box.send({ stage: 'd-2026-12-27', elapsed: 1000, run: fresh() })
+    const { box, said } = open(() => (line ? { ok: false, code: 'not_counted', why: 'fast' } : OFFLINE))
+    await box.send({ stage: dayId(DAY, 5), elapsed: 1000, run: fresh() })
     line = true; await box.flush()
-    expect(said).toEqual([ranking.en['rank.fault.closed']]); expect(box.waiting.value).toBe(0)
+    expect(said).toEqual([ranking.en['rank.fault.fast']]); expect(box.waiting.value).toBe(0)
   })
-  it('names the clock of the device when that alone thinks that the board is open', async () => {
-    // By the clock here it is the 28th, and the server has the 27th.
-    vi.setSystemTime(Date.UTC(2026, 11, 28, 5))
-    const { box } = open(() => ({ ok: false, code: 'not_counted', why: 'closed' }))
-    expect(await box.send({ stage: 'd-2026-12-28', elapsed: 1000, run: fresh() })).toMatchObject({ why: 'closed', line: ranking.en['rank.fault.clock'] })
-    vi.setSystemTime(Date.UTC(2026, 11, 31, 5))
-    expect(await box.send({ stage: 'd-2026-12-28', elapsed: 1000, run: fresh(2) })).toMatchObject({ line: ranking.en['rank.fault.closed'] })
+  it('names the clock of the device when that alone thinks that the day of a board has begun', async () => {
+    // By the clock here it is the 29th, and the server has the 27th.
+    vi.setSystemTime(Date.UTC(2026, 11, 29, 5))
+    const { box } = open(() => ({ ok: false, code: 'not_counted', why: 'closed' })), stage = dayId('2026-12-29', 5)
+    expect(await box.send({ stage, elapsed: 1000, run: fresh() })).toMatchObject({ why: 'closed', line: ranking.en['rank.fault.clock'] })
+    // It begins at 10:00 UTC of the day before, where the clocks are furthest ahead. Before that nobody has it, by this clock either.
+    vi.setSystemTime(Date.UTC(2026, 11, 28, 9))
+    expect(await box.send({ stage, elapsed: 1000, run: fresh(2) })).toMatchObject({ why: 'closed', line: ranking.en['rank.fault.closed'] })
+    // Days later the clock may be right or wrong. A day that is over is no reason any more.
+    vi.setSystemTime(Date.UTC(2027, 0, 5))
+    expect(await box.send({ stage, elapsed: 1000, run: fresh(3) })).toMatchObject({ line: ranking.en['rank.fault.clock'] })
+  })
+  it('hands on what the server says of a run whose day is over: a score, no rank, and no fault', async () => {
+    const late: SentAnswer = { ok: true, value: { score: { ...score, fit: 0.8 }, rank: null, best: false, late: true } }, { box, said, counted } = open(() => late)
+    const result = await box.send({ stage: dayId('2026-12-22', 5), elapsed: 1000, run: fresh() })
+    expect(result).toEqual(late.ok && late.value); expect(result?.line).toBeUndefined()
+    expect(counted).toEqual([[dayId('2026-12-22', 5), undefined, true]]); expect(said).toEqual([]); expect(box.waiting.value).toBe(0)
+  })
+  it('has a line for a run that was finished in time and has waited too long, and none for a board of the archive', () => {
+    const stage = dayId(DAY, 5), line = 'The ranking of 27 December is closed. Your board counts for you alone.'
+    for (const finish of [Date.UTC(2026, 11, 26, 10), Date.UTC(2026, 11, 27, 20), Date.UTC(2026, 11, 28, 11, 59)]) expect(lineOfLate(stage, finish)).toBe(line)
+    for (const finish of [Date.UTC(2026, 11, 28, 13), Date.UTC(2027, 11, 27), undefined]) expect(lineOfLate(stage, finish)).toBe('')
+    expect(lineOfLate('3-6', Date.UTC(2026, 11, 27))).toBe('')
   })
   it('keeps fifty runs and drops the oldest', async () => {
     let line = false
@@ -413,8 +470,9 @@ describe('the outbox', () => {
   })
 })
 
+const render = (is: Component, props: object): Promise<string> => renderToString(createSSRApp({ render: () => h(is, props) }))
 describe('a row', () => {
-  const html = (props: object) => renderToString(createSSRApp({ render: () => h(Row, { rank: '1', day: false, board: { par: 500, digits: 50 }, grid: gridFor(390, 2), height: 40, ...props } as never) }))
+  const html = (props: object) => render(Row, { rank: '1', asked: { par: 500, digits: 50 }, grid: gridFor(390, 2), height: 40, ...props })
   it('shows a name as text, whatever is in it', async () => {
     const [row] = sampleRanking('all').rows
     expect(await html({ row: { ...row!, name: '<img src=x onerror=alert(1)>' } })).toContain('<bdi class="rank-name">&lt;img src=x onerror=alert(1)&gt;</bdi>')
@@ -425,12 +483,69 @@ describe('a row', () => {
     const [row] = sampleRanking('all').rows
     expect(await html({ row: { ...row!, me: true, now: { stage: '7-3', share: 0.4 } } })).not.toContain('7-3')
     expect(await html({ row: { ...row!, now: { stage: '7-3', share: 0.414 } } })).toMatch(/data-zone="observe"[^>]*><span[^>]*>7-3 41%</)
-    expect(await html({ row: { ...row!, now: { stage: 'd-2026-12-27', share: null } } })).toMatch(/data-now=""[^>]*><span[^>]*>Daily</)
+    // The board of a day has the colour of its level too.
+    expect(await html({ row: { ...row!, now: { stage: dayId(DAY, 5), share: null } } })).toMatch(/data-zone="apps" data-now=""[^>]*><span[^>]*>Daily</)
+    expect([1, 5, 9, 12].map(rung => zoneOfBoard(dayId(DAY, rung)))).toEqual(['connect', 'apps', 'observe', 'money'])
+  })
+  it('says on a day how hard the board was, beside the name, and nowhere else', async () => {
+    const [row] = sampleRanking('day').rows, name = row!.name, words = async (props: object) => (await html({ row, ...props })).replace(/<!--.*?-->/g, '')
+    expect(await words({ day: 'day', rung: 9 })).toContain(`<bdi class="rank-name">${name}</bdi> <small class="rank-level">level 9</small></span>`)
+    expect(await words({ day: 'day' })).toContain(`<bdi class="rank-name">${name}</bdi> </span>`) // nobody knows it
+    expect(await words({ rung: 9 })).not.toContain('level')
+    // Whoever has not played yet reads which board waits for him.
+    expect(await words({ row: { ...row!, me: true, boards: 0, name: 'Kestrel' }, day: 'day', rung: 4, plays: true })).toMatch(/Kestrel<\/bdi> <small class="rank-level">level 4<.*Play</)
+  })
+  it('leads to the board that waits with an arrow in the colour of its level', async () => {
+    const [row] = sampleRanking('day', { me: 0 }).rows.slice(-1), arrow = async (rung: number) => /<strong class="rank-play" data-zone="(\w+)">Play</.exec(await html({ row, day: 'day', rung, plays: true }))?.[1]
+    for (const rung of RUNGS.map(one => one.rung)) expect(await arrow(rung), `level ${rung}`).toBe(zoneOfBoard(dayId(DAY, rung)))
+    expect(new Set(await Promise.all([1, 5, 9, 12].map(arrow))).size).toBe(4)
+  })
+  it('measures a run by the board of its own level', async () => {
+    const row = sampleRanking('day').rows.find(one => !one.slips)!, last = async (par: number) => Math.max(...blocks(/<path d="(M[^"]*h[^"]*)"/.exec(await html({ row: { ...row, modes: [1, 0, 0] }, day: 'day', asked: { par, digits: 50 } }))![1]!).map(([x]) => x))
+    // The same time stands twice as far on a board that asks for half as much.
+    const seconds = row.trace!.at(-1)![0], width = gridFor(390, 2).width
+    expect(await last(seconds)).toBe(Math.round(width / PARS)); expect(await last(2 * seconds)).toBe(Math.round(width / PARS / 2))
+    // As long as nobody knows what the board asks for, only the ground stands.
+    expect(await html({ row, day: 'day', asked: UNKNOWN })).not.toMatch(/<path d="M/)
   })
   it('stands empty as long as nothing is known, and hides the drawing from a screen reader', async () => {
-    for (const day of [true, false]) { const empty = await html({ day }); expect(empty).not.toMatch(/NaN|undefined|null/); expect(empty).toMatch(/<svg[^>]*aria-hidden="true"/) }
+    for (const day of ['day', undefined]) { const empty = await html({ day }); expect(empty).not.toMatch(/NaN|undefined|null/); expect(empty).toMatch(/<svg[^>]*aria-hidden="true"/) }
   })
-  it('draws a run of the day with the time of its last digit', async () => { const row = sampleRanking('day').rows.find(one => !one.slips)!; expect(await html({ row, day: true })).toContain('class="trace"') })
+  it('draws a run of the day with the time of its last digit', async () => { const row = sampleRanking('day').rows.find(one => !one.slips)!; expect(await html({ row, day: 'day' })).toContain('class="trace"') })
+})
+
+describe('what the boards of a day ask for', () => {
+  it('is known for each level, with the par that the server has', async () => {
+    const asked = serveDays()
+    expect([knows(DAY), askedOn(DAY, 5)]).toEqual([false, UNKNOWN])
+    await fetchBoards(DAY); await fetchBoards(DAY)
+    expect(knows(DAY)).toBe(true); expect(asked.length).toBeLessThanOrEqual(1) // a day that was played above is in memory
+    boardsOfDay.forEach(({ rung, effort, tier, shape, givens }) => expect(askedOn(DAY, rung)).toEqual({ par: parTime(effort, { size: Number(shape), tier }) / 1000, digits: [...givens].filter(sign => sign === '.').length }))
+    expect([askedOn(DAY, undefined), askedOn(DAY, 13)]).toEqual([UNKNOWN, UNKNOWN])
+  })
+  it('is asked for again when it could not be had', async () => {
+    let line = false
+    serveDays(() => line)
+    await fetchBoards('2026-12-23'); expect([knows('2026-12-23'), askedOn('2026-12-23', 5)]).toEqual([true, UNKNOWN])
+    line = true
+    await fetchBoards('2026-12-23'); expect(askedOn('2026-12-23', 5).par).toBeGreaterThan(300)
+  })
+})
+
+describe('the scale over a day', () => {
+  const words = async (par?: number) => Array.from((await render(Scale, { grid: gridFor(390, 2), day: true, par })).matchAll(/<text[^>]*>([^<]*)</g), match => match[1])
+  it('says the time of a single board, and of many only where the par of each one lies', async () => {
+    expect(await words(885)).toEqual(['0', 'par 14:45', '29:30'])
+    for (const par of [undefined, 0]) expect(await words(par)).toEqual(['0', 'par', '2 × par'])
+  })
+})
+
+describe('the end of a ranking', () => {
+  it('belongs to the day that ends with it', () => {
+    const { day, time } = endOf(new Date(2026, 11, 28).getTime()), later = endOf(new Date(2026, 11, 28, 9).getTime())
+    expect([day, time, later.day, later.time]).toEqual(['Sun', '24:00', 'Mon', '09:00'])
+    expect(apart('', 'a b')).toBe('a\u00a0b')
+  })
 })
 
 describe('the modes of a player', () => {
@@ -452,6 +567,15 @@ describe('the invented ranking', () => {
     const [all, week, day] = (['all', 'week', 'day'] as const).map(span => sampleRanking(span, { me: 5 }).rows.filter(row => row.me)); expect(all).toHaveLength(1); expect([week![0]!.id, day![0]!.id]).toEqual([all![0]!.id, all![0]!.id])
     expect(sampleRanking('all', { me: 0 }).rows.at(-1)).toMatchObject({ me: true, boards: 0 }); expect(sampleRanking('all', { me: null }).rows.some(row => row.me)).toBe(false)
     expect(sampleCard('nobody')).toBeNull()
+  })
+  it('has everybody on a board of his own level, and on another day with another run', () => {
+    const [today, before] = [DAY, '2026-12-26'].map(day => sampleRanking('day', { players: 40, day })) as [ReturnType<typeof sampleRanking>, ReturnType<typeof sampleRanking>]
+    expect(new Set(today.rows.map(row => row.rung)).size).toBeGreaterThan(8); expect(today.rows.every(({ rung, trace }) => dayOf(dayId(DAY, rung!)) && trace!.length > 30)).toBe(true)
+    // The ranks have nothing to do with the levels: the best quarter and the last one have easy boards and hard ones.
+    for (const part of [today.rows.slice(0, 10), today.rows.slice(-10)]) { const rungs = part.map(row => row.rung!); expect(Math.max(...rungs) - Math.min(...rungs)).toBeGreaterThan(4) }
+    const rowOf = ({ rows }: typeof today, id: string) => rows.find(row => row.id === id)!
+    for (const { id, rung, trace } of today.rows) { expect(rowOf(before, id).rung).toBe(rung); expect(rowOf(before, id).trace).not.toEqual(trace) }
+    expect(before.until).toBe(Date.UTC(2026, 11, 27, 13)); expect(sampleRanking('day', { players: 40, day: DAY })).toEqual(today)
   })
 })
 

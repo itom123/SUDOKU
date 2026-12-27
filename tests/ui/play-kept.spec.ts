@@ -56,7 +56,7 @@ describe('a board that was opened by hand, the hand and the views', () => {
   it('make room for the next board that is opened, and that one is not taken away by the first', async () => {
     const { slotFor } = await start(), first = slotFor('own', code), second = slotFor('own', other)
     first.save(state, 1000); second.save(state, 2000)
-    first.finish({ elapsed: 3000, clean: true })
+    first.finish({ elapsed: 3000, clean: true, hints: 0 })
     expect([first.load(), second.load()]).toEqual([null, { state, elapsed: 2000 }])
     expect(first.save(state, 4000)).toEqual({ state, elapsed: 4000 })
   })
