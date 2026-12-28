@@ -1,6 +1,6 @@
 <template>
-  <svg class="icon" :width="size" :height="size" :viewBox="`${from} 2 20 20`" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
-    <path stroke-linecap="square" stroke-linejoin="miter" :d="iconPaths[name]" />
+  <svg class="icon" :width="size" :height="size" :viewBox="`${from} 2 20 20`" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path :d="iconPaths[name]" />
   </svg>
 </template>
 <script setup lang="ts">
