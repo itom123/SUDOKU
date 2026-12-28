@@ -288,11 +288,11 @@ async function work() {
       await page.setViewportSize({ width, height })
       const at = `${width}${lang === 'en' ? '' : ' ' + lang}${theme === 'light' ? '' : ' ' + theme}`
       const noteOn = where => (gate, what, fault) => { const key = `${gate}|${where}|${what}|${fault}`, f = faults.get(key) ?? { gate, path: where, where: what, what: fault, at: [] }; if (!f.at.includes(at)) f.at.push(at); faults.set(key, f) }
-      await page.goto(base + path, { waitUntil: 'load' })
-      // On a busy computer a page comes late. One that is not there yet has no faults, and must never pass for that.
-      const stands = await page.locator('main').waitFor({ state: 'attached', timeout: 20_000 }).then(() => true, () => false)
-      if (!stands) { noteOn(name)('stands', 'page', 'it did not come within 20 seconds'); continue }
-      await page.waitForLoadState('networkidle')
+      // On a busy computer a page comes late, and once in many rounds the browser never says that its last request has ended. Then the page is
+      // opened once more. One that is not there yet has no faults, and must never pass for that.
+      const comes = async () => { await page.goto(base + path, { waitUntil: 'load' }); await page.locator('main').waitFor({ state: 'attached', timeout: 20_000 }); await page.waitForLoadState('networkidle', { timeout: 20_000 }) }
+      const stands = await comes().catch(comes).then(() => true, () => false)
+      if (!stands) { noteOn(name)('stands', 'page', 'it did not come within 20 seconds, and not at the second time either'); continue }
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(200)
       for (const [sheet, go] of steps) {
