@@ -226,7 +226,7 @@ class LifeTests(Life):
         self.assertIn("Issue #1: PR #3", self.work())
         self.assertIn("the desk had to close: RuntimeError: GitHub has a bad moment", self.log())
 
-    def test_missed_nights_are_covered_when_there_is_nothing_else_to_do(self):
+    def test_missed_events_are_covered_when_there_is_nothing_else_to_do(self):
         asked, real = [], base.run
 
         def run(args, **more):
@@ -890,7 +890,7 @@ class PullTests(Life):
         self.judge(self.push(MAIN, {"daily/2027/2027-01-03.json": "[]\n"}))
         self.work()
         self.now += LATE
-        self.assertIn("The next daily event makes these days again", self.work())
+        self.assertIn("The next event makes these days again", self.work())
         self.assertEqual((self.github.issues, self.prompts, self.notices()), ({}, [], []))
 
     # ----- Notes about what is live

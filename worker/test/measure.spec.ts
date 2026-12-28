@@ -55,13 +55,13 @@ describe('the sums of the runs', () => {
   })
   it.each<[string, Parameters<typeof put>[2]]>([
     ['with hints', { hints: 0.9 }], ['on a board that was finished before', { nth: 2 }], ['on a board that a guest had finished before', { again: 0.7 }],
-    ['of today, which is not over', { at: MIDNIGHT }], ['of the week before', { at: MIDNIGHT - 7 * DAY - 1 }],
+    ['of today, which is not over', { at: MIDNIGHT }], ['of the time before', { at: MIDNIGHT - 16 * DAY - 1 }],
   ])('leave out runs %s', (_name, more) => {
     put('Ada', 30, { ratio: () => 2 }); put('Ben', 30, { ratio: () => 5, ...more })
     expect(sums()).toEqual([{ size: 9, tier: 4, runs: 30, median: 2, slips: 0 }])
   })
-  it('go back seven days to the first moment', () => {
-    put('Ada', 30, { at: MIDNIGHT - 7 * DAY })
+  it('go back sixteen days to the first moment', () => {
+    put('Ada', 30, { at: MIDNIGHT - 16 * DAY })
     expect(sums()).toHaveLength(1)
   })
   it('leave out who does not want to be seen, or was taken out', async () => {
@@ -81,7 +81,7 @@ describe('the sums of the runs', () => {
   })
   it('move the factors by the same names under which the score looks them up', () => {
     put('Ada', 30, { ratio: () => 2 }); put('Ben', 40, { size: 15, tier: 8, ratio: () => 0.6 })
-    expect(calibrate({ day: null, factors: {} }, { day: YESTERDAY, groups: sums() })).toEqual({ day: YESTERDAY, factors: { '9-4': 1.05, '15-8': 0.95 } })
+    expect(calibrate({ day: null, factors: {} }, { day: YESTERDAY, groups: sums() })).toEqual({ day: YESTERDAY, factors: { '9-4': 1.25, '15-8': 0.75 } })
     const { size, tier } = factsOf('d-2027-01-04-12')!
     expect(`${size}-${tier}`).toBe('15-8')
   })

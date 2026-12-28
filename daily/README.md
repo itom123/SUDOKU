@@ -6,7 +6,7 @@ One file for each day, `YYYY/YYYY-MM-DD.json`, with twelve boards: one for each 
 
 ```
 node tools/daily.ts status                 which days are in stock
-node tools/daily.ts ensure --ahead 14      makes the days that are missing; call it again while it ends with 2
+node tools/daily.ts ensure --ahead 31      makes the days that are missing; call it again while it ends with 2
 node tools/daily.ts check                  proves every file
 node tools/daily.ts show 2027-01-10        draws the twelve boards
 node tools/daily.ts replace 2027-01-10 5   another board for rung 5
