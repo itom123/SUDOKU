@@ -7,7 +7,7 @@
  *   node tools/daily.ts check [--base COMMIT] [--all]        proves every file; ends with 1 on any fault
  *   node tools/daily.ts show DATE                            draws the twelve boards into scratch/daily/DATE.png
  *   node tools/daily.ts replace DATE RUNG                    another board, for a day that has not begun anywhere
- *   node tools/daily.ts measure FILE [--local]               writes down how long the players really took in the last seven days
+ *   node tools/daily.ts measure FILE [--local]               writes down how long the players really took in the last half month
  *   node tools/daily.ts calibrate FILE                       moves the factors in src/data/calibration.json by that
  *
  * The date and the days before it decide what a day holds, so every machine makes the same file. A call of ensure or replace works
@@ -546,7 +546,7 @@ function show(date: string): void {
 export interface Calibration { day: string | null; factors: { [group: string]: number } }
 /** `median`: of the time taken divided by par, with par as the formula gives it, without a factor. `slips`: wrong digits for each cell to fill. */
 export interface Sum { size: number; tier: number; runs: number; median: number; slips: number }
-const RUNS = 30, STEP = 0.05, LEAST = 0.5, MOST = 2
+const RUNS = 30, STEP = 0.05, STRIDE = 0.25, LEAST = 0.5, MOST = 2
 /** The sums in a file. Anything else in it is refused, so no name can come in this way. */
 export function readSums(value: unknown): { day: string; groups: Sum[] } {
   const { day, groups, ...rest } = value as { day: string; groups: Sum[] }, keys = ['median', 'runs', 'size', 'slips', 'tier'], isNumber = (one: unknown, low: number, high: number): boolean => typeof one === 'number' && one >= low && one <= high
@@ -558,15 +558,16 @@ export function readSums(value: unknown): { day: string; groups: Sum[] } {
   })
   return { day, groups }
 }
-const DAY = 86_400_000, WEEK = 7
+/** So many days are looked at: from one event to the next one, which are at most 16 days apart. */
+const DAY = 86_400_000, SPAN = 16
 /**
- * The question to the database: what the runs of this day and of the six before it come to. Only the first run on a board counts, one
+ * The question to the database: what the runs of this day and of the fifteen before it come to. Only the first run on a board counts, one
  * without hints, and only for players whom the others see in the ranking. The database works out the sums itself, so no name and no
  * single run leaves it. Par is that of src/game/score.ts without a factor.
  */
 export function sumsUpTo(day: string): string {
-  const until = Date.parse(`${day}T00:00:00Z`) + DAY, from = until - WEEK * DAY
-  // Player by player: so the index finds the week, and the runs of all the years are not read.
+  const until = Date.parse(`${day}T00:00:00Z`) + DAY, from = until - SPAN * DAY
+  // Player by player: so the index finds these days, and the runs of all the years are not read.
   return `WITH one AS (
     SELECT r.size, r.tier, 1.0 * r.slips / r.empty AS slips, r.elapsed / (1000 * round(360 * pow(r.effort / 65.0, 0.6))) AS ratio
     FROM players p LEFT JOIN faces f ON f.player_id = p.id CROSS JOIN runs r INDEXED BY runs_by_time ON r.player_id = p.id AND r.at >= ${from} AND r.at < ${until}
@@ -586,15 +587,18 @@ function measureInto(file: string, local: boolean): void {
   if (status !== 0) throw new Error(`The database has not answered: ${(stderr || stdout).trim().slice(-500)}`)
   const [answer] = JSON.parse(stdout) as [{ results: Sum[] }], sums = readSums({ day, groups: answer.results })
   writeFileSync(file, `${JSON.stringify(sums, null, 2)}\n`)
-  console.log(`${sums.groups.reduce((all, { runs }) => all + runs, 0)} runs in ${sums.groups.length} groups, seven days up to ${day}`)
+  console.log(`${sums.groups.reduce((all, { runs }) => all + runs, 0)} runs in ${sums.groups.length} groups, ${SPAN} days up to ${day}`)
 }
-/** The factors after one more day: each moves towards the median of its group, by five percent at most. */
+/**
+ * The factors after the next measurement: each moves towards the median of its group, by five percent for each day since the last one and
+ * by a quarter at most. The first measurement stands for half a month.
+ */
 export function calibrate(before: Calibration, { day, groups }: { day: string; groups: readonly Sum[] }): Calibration {
   if (before.day !== null && day <= before.day) return before
-  const factors = { ...before.factors }
+  const factors = { ...before.factors }, step = min(STRIDE, STEP * (before.day === null ? SPAN : dayNumber(day) - dayNumber(before.day)))
   for (const { size, tier, runs, median } of groups) {
     if (runs < RUNS) continue
-    const old = factors[`${size}-${tier}`] ?? 1, aim = min(MOST, max(LEAST, median)), next = min(old * (1 + STEP), max(old * (1 - STEP), aim))
+    const old = factors[`${size}-${tier}`] ?? 1, aim = min(MOST, max(LEAST, median)), next = min(old * (1 + step), max(old * (1 - step), aim))
     // Rounded towards the old one, or a step could be a little larger than allowed.
     factors[`${size}-${tier}`] = (next > old ? Math.floor(next * 1e4 + 1e-6) : Math.ceil(next * 1e4 - 1e-6)) / 1e4
   }

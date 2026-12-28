@@ -1,4 +1,4 @@
-"""Tests of the daily event: a whole night on a made-up GitHub, with a made-up maker of boards."""
+"""Tests of the half-monthly event: a whole one on a made-up GitHub, with a made-up maker of boards."""
 import contextlib
 import io
 import subprocess
@@ -58,7 +58,7 @@ class DailyEventTests(World):
             self.assertEqual(daily_event.main(list(args)), code)
         return said.getvalue().strip()
 
-    def test_a_whole_night(self):
+    def test_a_whole_event(self):
         said = self.tool("begin")
         self.assertEqual(self.calls.count("ensure"), 2)
         self.assertIn("New day 2027-01-11", said)
@@ -73,10 +73,10 @@ class DailyEventTests(World):
         self.assertIn("Co-Authored-By: Claude", self.g(self.origin, "log", "-1", "--format=%B", self.branch))
         self.assertTrue(issues.is_daily(made))
         self.judge(self.tip(self.branch), "pending")
-        self.assertIn("#1 of an earlier night is still open", self.tool("begin"))
+        self.assertIn("#1 of an earlier event is still open", self.tool("begin"))
         self.assertEqual(self.g(self.live, "status", "--porcelain"), "")
 
-    def test_missed_nights_are_covered_only_when_the_stock_runs_low(self):
+    def test_missed_events_are_covered_only_when_the_stock_runs_low(self):
         last = datetime(2027, 1, 10, tzinfo=timezone.utc)
         for ahead, words in ((daily_event.LOW, "Nothing to cover: boards for 10 days ahead"), (daily_event.LOW - 1, "Pull request #1 is open")):
             now = last - timedelta(days=ahead) + timedelta(hours=5)
@@ -85,9 +85,9 @@ class DailyEventTests(World):
                 self.assertIn(words, self.tool("cover"))
         self.assertIn("nobody has looked at these figures", self.github.pulls[1]["body"])
         with patch.object(daily_event, "days_ahead", lambda: 0):
-            self.assertIn("#1 of an earlier night is still open", self.tool("cover"))
+            self.assertIn("#1 of an earlier event is still open", self.tool("cover"))
 
-    def test_a_night_without_work_sends_nothing(self):
+    def test_an_event_without_work_sends_nothing(self):
         with patch.object(self, "node", self.node):
             self.push(MAIN, {NEW: "eleven\n"})
             self.tool("begin")

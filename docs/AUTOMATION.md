@@ -183,7 +183,7 @@ Each run of the fixing agent takes one step, in this order:
 
 ## Boards for every day
 
-A scheduled agent keeps two weeks of daily boards in stock. When it has made new ones, it opens a pull request from a branch `daily/…`, which goes the same way as every other change. [DAILY.md](DAILY.md) has the rules. **A day that is live never changes,** and CI refuses a branch that tries.
+A scheduled agent makes the boards of half a month on the 1st and the 16th, and opens a pull request from a branch `daily/…`, which goes the same way as every other change. When an event was missed and fewer than ten days are left, the fixing agent makes them. [DAILY.md](DAILY.md) has the rules. **A day that is live never changes,** and CI refuses a branch that tries.
 
 ## Notices
 

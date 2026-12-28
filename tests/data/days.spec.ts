@@ -379,21 +379,28 @@ describe('the picture', () => {
 })
 
 describe('the calibration', () => {
-  const start: Calibration = { day: null, factors: {} }, sum = { size: 9, tier: 5, runs: 30, median: 1.5, slips: 0.01 }
-  const days = (count: number, median: number, runs = 30): number => upTo(count).reduce((now, n) => calibrate(now, { day: dateAt(n), groups: [{ ...sum, median, runs }] }), start).factors['9-5'] ?? 1
+  const start: Calibration = { day: FIRST_DAY, factors: {} }, sum = { size: 9, tier: 5, runs: 30, median: 1.5, slips: 0.01 }
+  const days = (count: number, median: number, runs = 30): number => upTo(count).reduce((now, n) => calibrate(now, { day: dateAt(n + 1), groups: [{ ...sum, median, runs }] }), start).factors['9-5'] ?? 1
   it('moves a factor towards the median, by five percent a day at most', () => {
     expect([days(1, 1.5), days(1, 0.5), days(1, 1.02), days(2, 1.5)]).toEqual([1.05, 0.95, 1.02, 1.1025])
     for (const median of [0.3, 0.77, 1.4, 7]) for (const n of upTo(60)) expect(Math.abs(days(n + 1, median) / days(n, median) - 1)).toBeLessThanOrEqual(0.05 + 1e-9)
     // It arrives and stays, and it never goes beyond a half or two
     expect([days(60, 1.4), days(60, 0.77), days(60, 7), days(60, 0.1)]).toEqual([1.4, 0.77, 2, 0.5])
   })
+  it('moves by all the days since the last time, by a quarter at most', () => {
+    const after = (days: number, median = 9): number => calibrate(start, { day: dateAt(days), groups: [{ ...sum, median }] }).factors['9-5']!
+    expect([after(1), after(3), after(5), after(15), after(16), after(200)]).toEqual([1.05, 1.15, 1.25, 1.25, 1.25, 1.25])
+    expect([after(15, 1.1), after(15, 0.9), after(15, 0.1)]).toEqual([1.1, 0.9, 0.75])
+    // The first time stands for half a month.
+    expect(calibrate({ day: null, factors: {} }, { day: FIRST_DAY, groups: [sum] }).factors['9-5']).toBe(1.25)
+  })
   it('waits for thirty runs of a group', () => {
     expect([days(20, 1.5, 29), days(1, 1.5, 30)]).toEqual([1, 1.05])
-    const { factors } = calibrate(start, { day: FIRST_DAY, groups: [sum, { ...sum, size: 12, tier: 8, median: 0.7 }, { ...sum, size: 10, runs: 3 }] })
+    const { factors } = calibrate(start, { day: dateAt(1), groups: [sum, { ...sum, size: 12, tier: 8, median: 0.7 }, { ...sum, size: 10, runs: 3 }] })
     expect(factors).toEqual({ '9-5': 1.05, '12-8': 0.95 })
   })
   it('counts no day twice', () => {
-    const once = calibrate(start, { day: dateAt(5), groups: [sum] })
+    const once = calibrate({ ...start, day: dateAt(4) }, { day: dateAt(5), groups: [sum] })
     expect(once).toEqual({ day: dateAt(5), factors: { '9-5': 1.05 } })
     for (const n of [5, 4]) expect(calibrate(once, { day: dateAt(n), groups: [sum] })).toBe(once)
     expect(calibrate(once, { day: dateAt(6), groups: [sum] }).factors['9-5']).toBe(1.1025)
