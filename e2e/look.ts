@@ -129,23 +129,26 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
   return [...faults, ...[...found].map(([fault, texts]) => `${fault}: ${[...texts].slice(0, 3).join(', ')}${texts.size > 3 ? ` and ${texts.size - 3} more` : ''}`)]
 }, oneScreen)
 
-declare global { interface Window { shifts?: { value: number; what: string }[] } }
+declare global { interface Window { shifts?: { value: number; at: number; what: string }[] } }
 /** Not in the types of TypeScript, because only Chromium has it. */
 interface Shift extends PerformanceEntry { value: number; hadRecentInput: boolean; sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] }
 /** To be called before the page is opened. */
 export const watchShifts = (page: Page): Promise<unknown> => page.addInitScript(() => {
-  const found: { value: number; what: string }[] = window.shifts = []
+  const found: { value: number; at: number; what: string }[] = window.shifts = []
   const say = ({ node, previousRect: a, currentRect: b }: Shift['sources'][number]) => {
     const element = node instanceof Element ? node : node?.parentElement
     return `${element?.getAttribute('class') || element?.tagName || '?'} ${Math.round(a.x)},${Math.round(a.y)} ${Math.round(a.width)}x${Math.round(a.height)} -> ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`
   }
   new PerformanceObserver(list => {
-    for (const shift of list.getEntries() as Shift[]) if (!shift.hadRecentInput) found.push({ value: shift.value, what: shift.sources.map(say).join('; ') })
+    for (const shift of list.getEntries() as Shift[]) if (!shift.hadRecentInput) found.push({ value: shift.value, at: shift.startTime, what: shift.sources.map(say).join('; ') })
   }).observe({ type: 'layout-shift', buffered: true })
 })
-/** What has moved by itself since the page was opened. Only Chromium measures it. */
-export const shiftsOf = (page: Page): Promise<string[]> =>
-  page.evaluate(() => window.shifts!.filter(({ value }) => value > 0.0005).map(({ value, what }) => `moved by ${value.toFixed(4)}: ${what}`))
+/**
+ * What has moved by itself since the page was opened. Only Chromium measures it. It takes what moves within half a second after a press for the
+ * answer to that press. A slow computer needs longer for a long list: `answers` are the times from a press until everything stood.
+ */
+export const shiftsOf = (page: Page, answers: readonly (readonly [from: number, to: number])[] = []): Promise<string[]> =>
+  page.evaluate(answers => window.shifts!.filter(({ value, at }) => value > 0.0005 && !answers.some(([from, to]) => at >= from && at <= to)).map(({ value, what }) => `moved by ${value.toFixed(4)}: ${what}`), answers)
 
 /** Words that are not drawn with the fonts of the game, except those that a player has typed. Only Chromium tells. */
 export async function strangeFontsOf(page: Page): Promise<string[]> {

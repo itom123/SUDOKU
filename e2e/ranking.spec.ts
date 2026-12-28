@@ -77,10 +77,10 @@ for (const { value: locale } of LOCALES) for (const [name, options] of Object.en
     if (browserName === 'chromium') await watchShifts(page)
     await open(page, '/ranking')
     await expect(page.locator('.ranking-list > li').first()).toBeVisible()
-    const faults: string[] = []
+    const faults: string[] = [], answers: [number, number][] = [], now = () => page.evaluate(() => performance.now())
     // First what moves by itself, as long as the window keeps its size. What stands on a day is looked at last, because its words are those of no other view.
-    for (const view of ['week', 'all', 'yesterday', 'day'] as const) await choose(page, view)
-    if (browserName === 'chromium') faults.push(...await shiftsOf(page), ...await strangeFontsOf(page))
+    for (const view of ['week', 'all', 'yesterday', 'day'] as const) { const from = await now(); await choose(page, view); answers.push([from, await now()]) }
+    if (browserName === 'chromium') faults.push(...await shiftsOf(page, answers), ...await strangeFontsOf(page))
     // This week looks as all time does, and yesterday as today.
     for (const view of ['all', 'day'] as const) { await choose(page, view); faults.push(...await faultsAt(page, isMobile, view)) }
     expect(faults).toEqual([])
