@@ -209,7 +209,9 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play-done-picture { flex: 1 1 0; min-height: 0; background: var(--ag-ink); }
 /* Its rows of dots lie 10px apart, the first one on the edge. Only rows of whole dots are shown. */
 .play-done-rings { height: 100%; clip-path: inset(5px 0); clip-path: inset(5px 0 mod(100% - 5px, 10px)); }
-.play-done-hear { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; height: 44px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.play-done-hear { flex: none; display: flex; align-items: center; justify-content: center; gap: 32px; height: 44px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+/* An answer is wider for the finger than its word is. In the middle of the line stand the words. */
+.play-done-hear > .text-button { min-width: 0; margin-inline: -16px; padding-inline: 16px; }
 /* From edge to edge, by the width of its ink. What its first and its last sign leave empty reaches over both edges. */
 .play-done-time { display: grid; justify-content: center; padding-top: 16px; font-size: min(calc((100vw - 2 * var(--edge)) / var(--time)), 28vh); line-height: 0.73; }
 .play-done-time:focus-visible { outline: none; }
@@ -292,6 +294,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play[data-layout='low'] .play-done > :not(.play-done-field, .play-done-next) { margin-right: var(--right); }
 .play[data-layout='low'] .play-done-top > [data-at='left'] { width: calc(36px + var(--left)); padding-left: var(--left); }
 .play[data-layout='low'] .play-done-hear { gap: 8px; margin-bottom: env(safe-area-inset-bottom); padding-inline: var(--left) var(--edge); white-space: normal; text-wrap: balance; }
+.play[data-layout='low'] .play-done-hear > .text-button { min-width: 44px; margin-inline: 0; padding-inline: 0; }
 .play[data-layout='low'] .play-done-time { align-self: end; padding-top: 12px; justify-content: start; font-size: min(96px, 23vh, calc((62vw - var(--edge) - var(--right)) / var(--time))); }
 .play[data-layout='low'] .play-done-twins { padding-top: 8px; }
 .play[data-layout='low'] .play-done > .play-done-code { width: calc(100% - var(--edge) - var(--right)); margin-top: 8px; }

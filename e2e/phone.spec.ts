@@ -1023,6 +1023,10 @@ test.describe('one hand', () => {
     await solve(page, '1-1')
     await page.getByRole('button', { name: 'Play again' }).click()
     await expect(page.locator('.play-done-hear')).toContainText('Play it again?')
+    // Its words stand on the axis, however much wider an answer is for the finger.
+    const [left, right] = await page.locator('.play-done-hear > *').evaluateAll(parts => { const boxes = parts.map(part => { const range = document.createRange(); range.selectNodeContents(part); return range.getBoundingClientRect() }); return [Math.min(...boxes.map(box => box.left)), Math.max(...boxes.map(box => box.right))] }) as [number, number]
+    expect(Math.abs((left + right - await page.evaluate(() => innerWidth)) / 2)).toBeLessThan(1)
+    for (const { width, height } of await page.locator('.play-done-hear > button').evaluateAll(all => all.map(one => one.getBoundingClientRect()))) expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
     await page.locator('.play-done-hear > button').last().click()
     await expect(page.locator('.play-done')).toBeVisible()
     await page.getByRole('button', { name: 'Play again' }).click()
@@ -1054,16 +1058,20 @@ test.describe('one hand', () => {
     await expect(page.locator('.play-done-time')).toBeFocused()
   })
 
-  test('the settings show every line at once, also with the bars of the browser and while it asks for an icon', async ({ page, isMobile }) => {
+  test('the settings show every line at once, also with the bars of the browser, on its side, and while it asks for an icon', async ({ page, browserName, isMobile }) => {
     test.skip(!isMobile, 'a phone')
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const [width, height, asks] of [[390, 664, true], [412, 732, true], [360, 640, true], [320, 568, false]] as const) {
+    const hand = browserName === 'chromium' ? await handOn(page) : null
+    for (const [width, height, asks] of [[390, 664, true], [412, 732, true], [360, 640, true], [320, 568, false], [844, 390, true], [800, 360, true], [667, 375, true]] as const) {
       await page.setViewportSize({ width, height })
+      await hand?.bars(width === 844 ? { left: 59, right: 59, bottom: 21 } : {})
       await open(page, '/')
       if (asks) await page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { /* it asks */ } })))
       await settings(page)
       const at = `${width} x ${height}`, lines = page.locator('dialog .sheet-line')
       for (const name of ['Ranking', 'Language', 'Open a board', 'About', ...asks ? ['Add to Home Screen'] : []]) await expect(line(page, name), `${name} at ${at}`).toBeInViewport({ ratio: 1 })
+      // And above the bar of the phone.
+      expect(height - (await line(page, 'About').boundingBox())!.y - (await line(page, 'About').boundingBox())!.height, at).toBeGreaterThanOrEqual(hand && width === 844 ? 21 : 0)
       // Two that share a line are parted by a hair, and no word of them is cut or broken.
       expect(await faultsOf(page), at).toEqual([])
       expect(await lines.evaluateAll(all => all.filter(one => one.getBoundingClientRect().height > 70).map(one => one.textContent)), at).toEqual([])

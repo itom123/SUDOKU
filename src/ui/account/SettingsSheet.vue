@@ -120,6 +120,13 @@ label.sheet-line { cursor: pointer; }
 @media (max-height: 759px) and (min-width: 320px) and (max-width: 639px) {
   .sheet-body:has(> [data-half]) { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); grid-auto-rows: min-content; justify-content: center; }
   .sheet-body > .sheet-line:not([data-half]) { grid-column: 1 / -1; }
+}
+/* On its side a phone has two columns of lines, and two that are short share one of them. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .sheet > .sheet-body:has(> [data-half]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sheet-body:has(> [data-half]) > .sheet-line:not([data-half]) { grid-column: span 2; }
+}
+@media (max-height: 759px) and (min-width: 320px) and (max-width: 639px), (max-height: 480px) and (min-width: 640px) {
   .sheet-line[data-half] { gap: 4px; padding-right: 8px; }
   .sheet-line[data-half] + .sheet-line[data-half] { padding: 4px 16px 4px 8px; border-left: 1px solid var(--ag-wall); }
 }

@@ -52,7 +52,7 @@ Players sign in with the account they already have at `library.a-v-a-n-t-g-a-r-d
 
 After sign-in the game needs the library no more: play and saves go on when that server is off. New accounts are made at the library (it works by invitation), so the sign-in sheet links to `https://library.a-v-a-n-t-g-a-r-d-e.com/waitlist` and `/forgot-password`.
 
-**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
+**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. An iPhone may bring the cookie along and nothing else ([PHONE.md](PHONE.md)): there the server is asked first who that is, for a second at most. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
 
 ## Server contract
 

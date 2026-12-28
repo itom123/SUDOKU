@@ -97,6 +97,22 @@ test('the card of a player and the comparison are whole at every size', async ({
   expect(faults).toEqual([])
 })
 
+test('on an upright tablet the small words of a card stand beside its figure, as on every other page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a tablet')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking#p3')
+  await expect(page.locator('.player-card .modes').first()).toBeAttached()
+  for (const [width, height] of [[768, 1024], [600, 960]] as const) {
+    await resizeTo(page, width, height)
+    const [figure, left, right] = await page.locator('.player-card').evaluate(card => {
+      const range = document.createRange()
+      return ['.player-card-figure', '.instrument-twin[data-side=left]', '.instrument-twin[data-side=right]'].map(part => { const at = card.querySelector(part)!; if (part.startsWith('.instrument')) range.selectNodeContents(at); const box = (part.startsWith('.instrument') ? range : at).getBoundingClientRect(); return { left: box.left, right: box.right } })
+    }) as [{ left: number; right: number }, { left: number; right: number }, { left: number; right: number }]
+    expect([Math.abs(left.right - figure.left), Math.abs(right.left - figure.right)].every(far => far < 1), `${width} x ${height}: ${JSON.stringify([figure, left, right])}`).toBe(true)
+  }
+})
+
 for (const { value: locale } of LOCALES)
   test(`the card of somebody who is ranked on daily boards alone is whole at every size, and leads back, in ${locale}`, async ({ page, isMobile }) => {
     await speak(page.context(), locale)
