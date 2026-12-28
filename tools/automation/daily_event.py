@@ -25,7 +25,8 @@ import issues
 
 # The event comes on the 1st and the 16th, at most 16 days apart. Each time it adds half a month, and half a month is left when it comes.
 AHEAD = 31
-LOW = 10
+# Lower than what is left on the day of an event, so that the look at the figures comes first.
+LOW = 8
 ENSURE_SECONDS = 60 * 60
 ONE_CALL_SECONDS = 180
 MORE_TO_DO = 2

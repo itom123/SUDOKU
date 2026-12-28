@@ -78,7 +78,7 @@ class DailyEventTests(World):
 
     def test_missed_events_are_covered_only_when_the_stock_runs_low(self):
         last = datetime(2027, 1, 10, tzinfo=timezone.utc)
-        for ahead, words in ((daily_event.LOW, "Nothing to cover: boards for 10 days ahead"), (daily_event.LOW - 1, "Pull request #1 is open")):
+        for ahead, words in ((daily_event.LOW, "Nothing to cover: boards for %d days ahead" % daily_event.LOW), (daily_event.LOW - 1, "Pull request #1 is open")):
             now = last - timedelta(days=ahead) + timedelta(hours=5)
             with patch.object(daily_event, "datetime", wraps=datetime) as clock:
                 clock.now.side_effect = lambda zone: now
