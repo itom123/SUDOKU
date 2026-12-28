@@ -1,8 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
 import { decode } from '../src/engine/codec.ts'
+import { newGame, withTime, write } from '../src/game/game.ts'
+import { follow, joinRun, newRun } from '../src/game/run.ts'
+import { pack } from '../src/game/save.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import { faultsOf, resizeTo } from './look.ts'
-import { boardOf, expect, needle, open, readBoard, solve, speak, test } from './stand.ts'
+import { boardOf, expect, needle, open, PLAYER, readBoard, solve, speak, test } from './stand.ts'
 
 test.use({ who: 'player' })
 
@@ -655,3 +658,50 @@ test('the end of a board is whole in a low window, and up to its edges', async (
     expect(over, `${width} x ${height}`).toBeLessThanOrEqual(0.01)
   }
 })
+
+/** Board 3-6 but for its last digit, played no faster than a hand can. It is the sixth of its level, so its end has a line that says what it opens. */
+function nearlyDone(mode: 'classic' | 'strict') {
+  const { givens, solution } = boardOf('3-6'), { shape, grid } = decode(givens)!, right = decode(solution)!.grid, free = [...grid.keys()].filter(cell => !grid[cell]), last = free.pop()!
+  let game = newGame({ stage: '3-6', shape, givens: grid, solution: right }), run = newRun(mode)
+  for (const [i, cell] of free.entries()) { const after = withTime(write(game, [cell], right[cell]!), (i + 1) * 9000); run = follow(run, game, after); game = after }
+  const records = Array.from({ length: 29 }, (_, i) => ({ stage: `${Math.floor(i / 12) + 1}-${i % 12 + 1}`, first: 1_798_000_000_000 + i, best: 400_000, clean: true, plays: 1, hints: 0 }))
+  return { last, key: solution[last]!, kept: { records, games: [{ stage: '3-6', state: joinRun(pack(game), run), elapsed: game.elapsed, at: 1_798_000_001_000 }], settings: null } }
+}
+for (const { value: locale } of LOCALES) for (const [mode, factors] of [['classic', 4], ['strict', 5]] as const)
+  test(`on a short phone the picture of a finished board keeps its height while something is asked under it, ${mode} in ${locale}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await speak(page.context(), locale)
+    const { last, key, kept } = nearlyDone(mode)
+    await page.addInitScript(([name, kept]) => { if (!localStorage.getItem(name)) localStorage.setItem(name, kept) }, [`ag-sudoku:v1:p${PLAYER.id}`, JSON.stringify(kept)] as const)
+    await open(page, '/play/3-6')
+    await page.locator(`[role=gridcell][data-cell="${last}"]`).focus()
+    await page.keyboard.press(key)
+    await expect(page.locator('.play-done')).toBeVisible()
+    // Five factors take a second line
+    await expect(page.locator('.play-done-sum > li')).toHaveCount(factors)
+    await expect(page.locator('.play-done-line')).toBeVisible()
+    const faults: string[] = []
+    const look = async (what: string) => {
+      for (const [width, height] of [[375, 548], [375, 553], [360, 560], [320, 568], [375, 600]] as const) {
+        await resizeTo(page, width, height)
+        const found = await page.evaluate(() => {
+          const main = document.querySelector('main')!, out: string[] = [], size = parseFloat(getComputedStyle(document.querySelector('.play-done-time > .ink-big')!).fontSize)
+          const parts = ['top', 'picture', 'hear', 'time > .ink-big', 'twins', 'code', 'worth', 'sum', 'line', 'next'].flatMap(name => { const part = document.querySelector(`.play-done-${name}`); return part?.checkVisibility() ? [{ name, box: part.getBoundingClientRect() }] : [] })
+          const picture = parts.find(({ name }) => name === 'picture')!.box, next = parts.at(-1)!
+          if (picture.height < 63.9) out.push(`the picture is ${picture.height.toFixed(1)}px high`)
+          if (size < 63.9) out.push(`the time has ${size.toFixed(1)}px`)
+          if (next.name !== 'next' || next.box.height < 63.9 || next.box.bottom > innerHeight + 0.5) out.push('the way to the next board is not whole')
+          if (main.scrollHeight > main.clientHeight + 1) out.push(`it is ${main.scrollHeight - main.clientHeight}px longer than the window`)
+          parts.slice(1).forEach(({ name, box }, i) => { if (box.top < parts[i]!.box.bottom - 0.5) out.push(`${name} lies on ${parts[i]!.name}`) })
+          return out
+        })
+        // A large number is drawn by its ink: the box of its signs is wider.
+        faults.push(...[...found, ...(await faultsOf(page, { oneScreen: true })).filter(fault => !/ in \.ink-big/.test(fault))].map(fault => `${what}, ${width} x ${height}: ${fault}`))
+      }
+    }
+    await look('at its end')
+    await page.locator('.play-done-top > button').nth(1).click()
+    await expect(page.locator('.play-done-hear > button')).toHaveCount(2)
+    await look('with the question')
+    expect(faults).toEqual([])
+  })
