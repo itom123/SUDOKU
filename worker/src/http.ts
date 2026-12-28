@@ -1,6 +1,7 @@
 /** Every way the server can say no. The client owns the words. */
 export type Refusal =
   | 'bad_request' | 'check_failed' | 'invalid_credentials' | 'signed_out' | 'forbidden' | 'not_found' | 'wrong_method'
+  | 'invalid_code' | 'weak_password' | 'username_taken'
   | 'too_large' | 'wrong_type' | 'slow_down' | 'server_error' | 'library_offline'
 
 type Fields = { [name: string]: string }

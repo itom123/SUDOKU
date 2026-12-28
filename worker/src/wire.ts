@@ -147,6 +147,26 @@ export function readSync(value: unknown, now = Date.now()): SyncRequest | null {
   }
 }
 
+export type AccountStep = 'start' | 'finish'
+export type AccountRequest = { email: string; purpose: 'register' | 'recover' } & (
+  | { turnstileToken: string }
+  | { code: string; password: string; username?: string }
+)
+
+export function readAccount(step: AccountStep, value: unknown): AccountRequest | null {
+  if (!isObject(value)) return null
+  const { purpose, turnstileToken, code, password, username } = value
+  if (purpose !== 'register' && purpose !== 'recover') return null
+  if (!isText(value.email, 254)) return null
+  const email = value.email.trim()
+  if (!/^[^@\s\p{Cc}]+@[^@\s\p{Cc}]+$/u.test(email)) return null
+  if (step === 'start') return isText(turnstileToken, 2048) ? { email, purpose, turnstileToken } : null
+  if (typeof code !== 'string' || !/^[0-9]{8}$/.test(code) || !isText(password, 1024)) return null
+  if (purpose === 'recover' && username === undefined) return { email, purpose, code, password }
+  if (!isText(username, 254) || !username.trim() || /\p{Cc}/u.test(username)) return null
+  return { email, purpose, code, password, username: username.trim() }
+}
+
 /** The three fields of the sign-in. An e-mail address has at most 254 signs, a Turnstile token 2048. */
 export function readLogin(value: unknown): LoginRequest | null {
   if (!isObject(value)) return null

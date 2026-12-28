@@ -1,12 +1,12 @@
 import { parse } from '../../src/ui/app/pages.ts'
 import type { Assets, Context, Env } from './env.ts'
 import { cookieOf, guard, json, readJson, refuse } from './http.ts'
-import { askLibrary } from './library.ts'
+import { askAccount, askLibrary } from './library.ts'
 import { rankingRoutes } from './ranking.ts'
 import { closeSession, cookieFor, digest, erase, findSession, hashOf, openSession } from './session.ts'
 import { tellSkill } from './skill.ts'
 import { sync } from './sync.ts'
-import { isZone, LIMITS, readLogin, readSync, type MeAnswer } from './wire.ts'
+import { isZone, LIMITS, readAccount, readLogin, readSync, type AccountStep, type MeAnswer } from './wire.ts'
 
 export interface AppOptions {
   /** Only for http://localhost: plain HTTP, and a cookie that browsers take there. */
@@ -85,6 +85,25 @@ export function createApp({ local = false, now = Date.now, patience = 10_000, be
     return json({ player: found.player, skill } satisfies MeAnswer, 200, found.until ? { 'Set-Cookie': cookie.keep(token!, found.until, time) } : {})
   }
 
+  async function allowed(env: Env, visitor: string, identifier: string): Promise<boolean> {
+    const name = identifier.trim().toLowerCase()
+    return (await env.SIGN_IN.limit({ key: networkOf(visitor) })).success && (await env.SIGN_IN_NAME.limit({ key: await digest(name) })).success
+  }
+  const slowDown = () => refuse(429, 'slow_down', { 'Retry-After': '60' })
+
+  async function account({ request, env, context, origin }: Call, step: AccountStep): Promise<Response> {
+    guard(request, origin)
+    const wanted = readAccount(step, await readJson(request, LOGIN))
+    if (!wanted) return refuse(400, 'bad_request')
+    const visitor = request.headers.get('CF-Connecting-IP') ?? ''
+    if (!await allowed(env, visitor, wanted.email)) return slowDown()
+    const result = await askAccount(env.LIBRARY_ORIGIN, wanted, visitor, patience, task => context.waitUntil(task))
+    if (result === 'ok') return json({ ok: true }, step === 'start' ? 202 : 200)
+    if (result === 'slow_down') return slowDown()
+    if (result === 'library_offline') return refuse(503, result)
+    return refuse(result === 'username_taken' ? 409 : 400, result)
+  }
+
   async function login({ request, env, context, origin }: Call): Promise<Response> {
     const started = Date.now()
     /** One line for every sign-in, without a name or an address: enough to see trouble, or somebody who tries passwords. */
@@ -92,9 +111,8 @@ export function createApp({ local = false, now = Date.now, patience = 10_000, be
     guard(request, origin)
     const wanted = readLogin(await readJson(request, LOGIN))
     if (!wanted) return refuse(400, 'bad_request')
-    const visitor = request.headers.get('CF-Connecting-IP') ?? '', name = wanted.identifier.trim().toLowerCase()
-    const free = (await env.SIGN_IN.limit({ key: networkOf(visitor) })).success && (await env.SIGN_IN_NAME.limit({ key: await digest(name) })).success
-    if (!free) { note('slow_down'); return refuse(429, 'slow_down', { 'Retry-After': '60' }) }
+    const visitor = request.headers.get('CF-Connecting-IP') ?? ''
+    if (!await allowed(env, visitor, wanted.identifier)) { note('slow_down'); return slowDown() }
 
     const answer = await askLibrary(env.LIBRARY_ORIGIN, wanted, visitor, patience, task => context.waitUntil(task))
     if ('user' in answer) {
@@ -143,6 +161,8 @@ export function createApp({ local = false, now = Date.now, patience = 10_000, be
   const routes = new Map<string, [method: string, answer: (call: Call) => Promise<Response>]>([
     ['/api/me', ['GET', me]],
     ['/api/login', ['POST', login]],
+    ['/api/account/start', ['POST', call => account(call, 'start')]],
+    ['/api/account/finish', ['POST', call => account(call, 'finish')]],
     ['/api/logout', ['POST', logout]],
     ['/api/sync', ['POST', synchronise]],
     ['/api/erase', ['POST', eraseAll]],

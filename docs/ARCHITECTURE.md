@@ -41,7 +41,7 @@ tests/             unit tests (vitest)      e2e/  browser tests (Playwright)
 
 ## Accounts and product access
 
-All products use one shared identity provider. Sudoku is an ordinary client of its public sign-in endpoint; it does not create, copy or own the account database. Its `players` table is only a product projection keyed by the provider's stable identity id, and holds Sudoku progress, records and settings.
+All products use one shared identity provider. Sudoku is an ordinary client of its public account endpoints; it does not create, copy or own the account database. Its `players` table is only a product projection keyed by the provider's stable identity id, and holds Sudoku progress, records and settings.
 
 The provider authenticates the person and owns the shared account lifecycle. Each product owns its own entitlements: an active shared account has the open Sudoku entitlement, while locked products or features can require a separate application or waitlist approval. A future product must check its own entitlement with the identity provider; it must not infer access from a Sudoku player row or duplicate account data here.
 
@@ -51,6 +51,8 @@ The provider authenticates the person and owns the shared account lifecycle. Eac
 3. On success the Worker calls the provider's logout endpoint with the received cookies, so no provider session stays open. If that fails it is ignored.
 4. The Worker keeps the stable identity id, username and display name only. **It never stores or logs the password, the e-mail address, provider roles or provider cookies.**
 5. The Worker opens its own session (random 32 bytes, only the SHA-256 is stored), cookie `__Host-ag_sudoku`, HttpOnly, Secure, SameSite=Lax, 30 days sliding, 180 days at most.
+
+The sign-in sheet calls the Worker for `register` or `recover`. The Worker applies both sign-in limits, then forwards the request with a fresh CSRF cookie to the matching `/api/v2/auth/account/start` or `/finish` endpoint. Only the provider checks the eight-digit code (ten minutes, five attempts) and writes the account. Registration requires a user name. Neither call grants access to a locked product. Recovery ends provider sessions, not existing independent Sudoku sessions.
 
 After sign-in the game needs the identity service no more: play and saves go on when it is off. Account creation and password recovery belong to the shared account service, not to Sudoku. Sudoku does not show the provider's host name or a waitlist for its open game.
 
@@ -64,6 +66,8 @@ All bodies are JSON. Every write needs the header `Origin` equal to our own orig
 |---|---|---|
 | `GET /api/me?zone=` | | `200 { player: { id, username, displayName }, skill }` or `200 { player: null }` |
 | `POST /api/login` | `{ identifier, password, turnstileToken }` | `200 { player: { id, username, displayName } }`; `401 invalid_credentials`; `400 check_failed`; `429 slow_down`; `503 library_offline` when the shared identity service cannot answer |
+| `POST /api/account/start` | `{ email, purpose, turnstileToken }` | `202 { ok: true }` whether or not an account exists. The provider sends a code if eligible. |
+| `POST /api/account/finish` | `{ email, purpose, code, password, username? }` | `200 { ok: true }` without a session. The player then signs in. |
 | `POST /api/logout` | `{}` | `200 { ok: true }` |
 | `POST /api/sync` | `SyncRequest` | `200 SyncAnswer`; `401 signed_out` |
 | `POST /api/erase` | `{ confirm: true }` | deletes the player with all records, games and sessions; `200 { ok: true }` |
