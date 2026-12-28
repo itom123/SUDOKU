@@ -202,7 +202,7 @@ A scheduled Claude task, `Sudoku: boards for half a month`, runs on the 1st and 
 3. `daily_event.py finish --note "..."`: the proof once more, then a pull request from `daily/YYYY-MM-DD` that merges by itself when CI is green. The rest is done by the automation (docs/AUTOMATION.md). It sends only `daily/` and `src/data/calibration.json`.
 4. On trouble that it cannot cure: an issue with the label `agent-fix`. It never edits code, never pushes to `main`, never deploys.
 
-When an event is missed, half a month is still in stock. When fewer than ten days are left, the fixing agent makes the boards with the same tool, without the look at the figures. Only when that fails too until the stock is empty, the boards of earlier days come once more.
+When an event is missed, half a month is still in stock. When fewer than eight days are left, the fixing agent makes the boards with the same tool, without the look at the figures. Only when that fails too until the stock is empty, the boards of earlier days come once more.
 
 ## Wiring
 

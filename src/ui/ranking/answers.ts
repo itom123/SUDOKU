@@ -7,6 +7,7 @@ import { dayAfter } from '../../game/records.ts'
 import { rankingApi, type PlayerCard, type Ranking, type RankingRefusal } from '../../net/ranking.ts'
 import { session } from '../app/session.ts'
 import { today } from '../level/days.ts'
+import { pageStands } from '../motion/transition.ts'
 import { heardRank } from './standing.ts'
 import { dateIn, type View } from './view.ts'
 
@@ -35,6 +36,8 @@ export async function ask(view: View): Promise<void> {
   const who = session.player?.id, date = dateIn(view)
   if (!who) return
   const answer = await rankingApi.ranking(view === 'yesterday' ? 'day' : view, date)
+  // An answer that is quicker than the edge of its page is put there when that has passed.
+  await pageStands()
   if (session.player?.id !== who || dateIn(view) !== date) return
   trouble.value = answer.ok ? null : answer.code
   if (!answer.ok) return

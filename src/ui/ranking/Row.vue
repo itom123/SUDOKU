@@ -52,7 +52,7 @@ const aside = computed(() => (props.day ? (props.row?.boards ? clock(timeOf(prop
 </script>
 <style>
 /* The columns are as wide as the widest rank and the highest score of the list, so that every row has the same edges. What is not there takes no room, and a name of 24 signs has just enough on a phone, as long as no level stands beside it. */
-.rank-words { display: grid; grid-template-columns: calc(var(--ranks, 2) * 16px) minmax(0, 1fr) auto auto minmax(calc(var(--scores, 7) * 12px + 12px), auto); align-items: baseline; height: 32px; padding: 4px 16px 0; white-space: nowrap; }
+.rank-words { display: grid; grid-template-columns: calc(var(--ranks, 2) * 16px) minmax(0, 1fr) auto auto minmax(calc(var(--scores, 7) * 12px + 12px), auto); align-items: baseline; height: 40px; padding: 12px 16px 0; white-space: nowrap; }
 .rank-words > b { grid-column: 1; font-size: 28px; line-height: 28px; font-weight: 600; letter-spacing: -0.04em; }
 .rank-who { grid-column: 2; display: flex; align-items: baseline; column-gap: 8px; min-width: 0; margin-inline: 8px; }
 .rank-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }

@@ -24,7 +24,7 @@
       <button v-else-if="!session.player && result.finished && !late" type="button" class="play-done-sign text-button" @click="askSignIn()">{{ t('rank.signIn') }}</button>
     </div>
     <ul v-if="score" class="play-done-sum" :style="{ '--parts': columnsOf(sum.length) }"><li v-for="(part, i) in sum" :key="part.word" :data-side="sideOf(i, columnsOf(sum.length))" :data-pale="i > at || undefined"><b>{{ part.value }}</b><span>{{ part.word }}</span></li></ul>
-    <p v-if="lines.length" class="play-done-line"><span v-for="line in lines" :key="line">{{ line }}</span></p>
+    <p v-if="lines.length" class="play-done-line"><Sentence v-for="line in lines" :key="line" :text="line" /></p>
     <button type="button" class="play-done-next ink-press" :data-zone="ahead.zone" :aria-label="ahead.spoken" @click="$emit('next', ahead.path)">
       <span class="play-done-to" :data-day="ahead.day" :data-long="ahead.day && isOfAnotherYear(ahead.day) ? '' : undefined"><strong v-if="ahead.shape && !ahead.day" class="ink-big" data-edge="left" :style="bearings(ahead.big)">{{ ahead.big }}</strong><strong v-else>{{ ahead.big }}</strong><span v-if="ahead.about" class="play-done-about"><b>{{ ahead.about[0] }}</b><span>{{ ahead.about[1] }}</span></span></span>
       <span class="play-done-way"><span v-if="ahead.shape" class="play-done-figure"><BoardFigure :shape="ahead.shape" :givens="ahead.givens" /></span><svg class="ink-go" width="16" height="24" viewBox="0 0 16 24" aria-hidden="true"><path d="M0 0L16 12L0 24z" /></svg></span>
@@ -54,6 +54,7 @@ import Rings from '../micro/Rings.vue'
 import { timeOf } from '../motion/still.ts'
 import { bearings } from '../parts/bearing.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
 import type { RunResult } from '../ranking/outbox.ts'
 import { dayToPlay, offerOf } from './ahead.ts'
 import Barcode from './Barcode.vue'
@@ -196,10 +197,11 @@ onMounted(() => { begun = performance.now(); title.value?.focus({ preventScroll:
 onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 </script>
 <style>
-.play-done { --edge: 8px; --figure: min(64px, 9.5vh); flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: clip; background: var(--ag-ink); color: var(--ag-paper); font-size: var(--word); line-height: var(--lead); }
+/* As high as the window, and higher where its parts need more: then the page scrolls (GameTable.vue). Its widths are shares of its own, because a scroll bar takes some of the window. */
+.play-done { --edge: 8px; --figure: min(64px, 9.5vh); flex: 1 0 auto; container-type: inline-size; display: flex; flex-direction: column; overflow: clip; background: var(--ag-ink); color: var(--ag-paper); font-size: var(--word); line-height: var(--lead); }
 .play-done > :not(.play-done-field, .play-done-next) { flex: none; margin-inline: var(--edge); }
 .play-done b { font-weight: 600; }
-.play-done-field { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.play-done-field { flex: 1 0 auto; display: flex; flex-direction: column; }
 /* The acts have the line that the head of the game had, so that they cut nothing out of the picture and never lie on its middle. */
 .play-done-top { flex: none; display: flex; height: 48px; margin-top: env(safe-area-inset-top); }
 .play-done-top > button { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; }
@@ -213,7 +215,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 /* An answer is wider for the finger than its word is. In the middle of the line stand the words. */
 .play-done-hear > .text-button { min-width: 0; margin-inline: -16px; padding-inline: 16px; }
 /* From edge to edge, by the width of its ink. What its first and its last sign leave empty reaches over both edges. */
-.play-done-time { display: grid; justify-content: center; padding-top: 16px; font-size: min(calc((100vw - 2 * var(--edge)) / var(--time)), 28vh); line-height: 0.73; }
+.play-done-time { display: grid; justify-content: center; padding-top: 16px; font-size: min(calc((100cqw - 2 * var(--edge)) / var(--time)), max(28vh, 64px)); line-height: 0.73; }
 .play-done-time:focus-visible { outline: none; }
 .play-done-twins, .play-done-sum { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); row-gap: 8px; white-space: nowrap; }
 .play-done-twins { padding-top: 12px; }
@@ -226,7 +228,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 /* The score gives way to what stands beside it: a sign of the rank is 17px wide, the way to sign in 100px. */
 .play-done-worth { --beside: calc(var(--rank) * 17px); display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 8px; }
 .play-done-worth:has(> .play-done-sign) { --beside: 100px; }
-.play-done-score { flex: none; font-size: min(var(--figure), calc((100vw - 2 * var(--edge) - 16px - var(--beside)) / var(--score))); line-height: 0.73; }
+.play-done-score { flex: none; font-size: min(var(--figure), calc((100cqw - 2 * var(--edge) - 16px - var(--beside)) / var(--score))); line-height: 0.73; }
 .play-done-rank { display: grid; justify-items: end; gap: 8px; min-height: 44px; text-align: right; white-space: nowrap; }
 .play-done-rank > b { font-size: 28px; line-height: 0.73; }
 .play-done-rank i { font-style: normal; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
@@ -251,6 +253,8 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play-done-figure { width: min(72px, 11vh); height: min(72px, 11vh); }
 .play-done-way > svg { fill: var(--ag-zone); }
 @media (hover: hover) { .play-done-next:hover { background: var(--ag-hover); } .play-done-top > button:hover { background: var(--ag-ink-hover); } }
+/* What is asked stands on the line of its answers: they stand a pixel higher for the line under them (GameTable.vue). */
+.play-done-hear > span { padding-bottom: 2px; }
 .play-done :is(.play-done-top, .play-done-hear) > button:focus-visible { outline-color: var(--ag-paper); outline-offset: -4px; }
 /* These two are as wide as their words, so the frame stands outside. */
 .play-done :is(.play-done-rank, .play-done-sign):focus-visible { outline-color: var(--ag-paper); outline-offset: 4px; }
@@ -264,6 +268,8 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
   .play-done-next { height: calc(64px + env(safe-area-inset-bottom)); }
   .play-done-figure { width: 48px; height: 48px; }
 }
+/* A window without height, as at 400 percent: there the page scrolls, and the picture keeps so much of it that its last digit is whole. */
+@media (max-height: 547px) { .play:not([data-layout='low']) .play-done-picture { min-height: 64px; } }
 
 /* Wide: time and score stand on one line, the rank between them, and the run lies under both from edge to edge. */
 .play[data-layout='wide'] > .play-done { --edge: 32px; --large: min(208px, 24vh, calc(38vw / max(var(--time), var(--score)))); display: grid; font-size: 14px; line-height: 20px; grid-template: minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr) auto minmax(0, 1fr); }
@@ -303,6 +309,10 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play[data-layout='low'] .play-done-line { grid-row: 6; }
 .play[data-layout='low'] .play-done-next { grid-row: 7; height: 100%; padding: 0 var(--right) env(safe-area-inset-bottom) var(--edge); }
 .play[data-layout='low'] .play-done-figure { width: 48px; height: 48px; }
-/* The lowest phones have no room for the run. */
-@media (max-height: 350px) { .play[data-layout='low'] .play-done > .play-done-code { display: none; } }
+/* Low phones have less room for air, and the lowest ones none for the run. There a line that says why nothing counts would hang on the words above it. */
+@media (max-height: 365px) { .play[data-layout='low'] .play-done-time { padding-top: 8px; } }
+@media (max-height: 350px) {
+  .play[data-layout='low'] .play-done > .play-done-code { display: none; }
+  .play[data-layout='low'] .play-done-code + .play-done-line { padding-top: 8px; }
+}
 </style>

@@ -437,10 +437,10 @@ export function openTable(sheet: Sheet, world: World) {
   const led = computed(() => hint.value !== null && panel.value?.is === 'hint')
   const marks = computed((): BoardMarks | undefined => {
     if (!hint.value) return undefined
-    const { leads, at, stage } = hint.value, { step: { technique, units, cells, fins, links, digits, drop, place }, open } = leads[at]!, aside = !led.value
-    if (stage === 1) return technique === 'naked-single' || !units.length ? { cells: (place.length ? place.map(mark => mark.cell) : cells).slice(0, 1), aside } : { units: units.slice(0, 1), aside }
+    const { leads, at, stage } = hint.value, { step: { technique, units, cells, fins, links, digits, drop, place }, open } = leads[at]!, how = { aside: !led.value, alone: led.value }
+    if (stage === 1) return technique === 'naked-single' || !units.length ? { cells: (place.length ? place.map(mark => mark.cell) : cells).slice(0, 1), ...how } : { units: units.slice(0, 1), ...how }
     const keep = [...cells, ...fins ?? []].flatMap(cell => digitsOf(open[cell]!).filter(digit => digits.includes(digit)).map(digit => ({ cell, digit })))
-    return { units, cells, fins, links, keep, aside, ...(stage === 3 && { drop, place }) }
+    return { units, cells, fins, links, keep, ...how, ...(stage === 3 && { drop, place }) }
   })
   /** The digit that is inverted everywhere: that of a hint about one digit, the held one, or that of the cursor. */
   const active = computed(() => {

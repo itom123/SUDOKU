@@ -3,7 +3,7 @@
        place of its own, and the two large numbers stand on one height. -->
   <header class="play-head" :data-wide="wide || undefined" :data-free="free || undefined" :style="{ '--letters': Math.max(3, id.length, String(left).length) }">
     <div class="play-head-id">
-      <a class="play-head-back ink-press" :href="home" :aria-label="t('back')" @click.prevent="$emit('leave')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span v-if="wide" class="ink-line">{{ name }}</span></a>
+      <a class="play-head-back ink-press" :href="home" :aria-label="wide ? listed(t('back'), name) : t('back')" @click.prevent="$emit('leave')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span v-if="wide" class="ink-line">{{ name }}</span></a>
       <h1 tabindex="-1">
         <span class="sr-only">{{ title }}</span>
         <span v-if="wide" class="play-head-big ink-big" data-edge="left" :style="bearings(id)" aria-hidden="true"><Gauge :value="id" :shares="shares" /></span>
@@ -27,7 +27,7 @@
 import { computed } from 'vue'
 import type { Shape } from '../../engine/shape.ts'
 import type { Mode } from '../../game/score.ts'
-import { t } from '../../i18n/index.ts'
+import { listed, t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import Gauge from '../micro/Gauge.vue'
@@ -75,18 +75,20 @@ const boxes = computed(() => {
 .play-head-back:focus-visible, .play-head-time:focus-visible { outline-offset: -4px; }
 /* The second of the two words at each side and the word under the time stand on one line. */
 .play-head-id > h1 { position: relative; display: grid; min-width: 0; padding-top: 2px; font: inherit; pointer-events: none; }
-/* A long name takes a second line rather than losing its end. */
-.play-head:not([data-wide]) .play-head-id > h1 > span:last-child { white-space: normal; text-wrap: balance; line-height: 14px; }
+/* A long name takes a second line rather than losing its end, and its lines are 2px closer. One line of it stands in the middle of a whole one,
+   so that both sides of the head are equally high and their words stand on the same two lines. */
+.play-head:not([data-wide]) .play-head-id > h1 { grid-auto-rows: minmax(var(--lead), auto); align-items: center; }
+.play-head:not([data-wide]) .play-head-id > h1 > span:last-child { white-space: normal; text-wrap: balance; line-height: calc(var(--lead) - 2px); }
 .play-head-time { display: grid; align-content: center; justify-items: center; min-width: 88px; height: 100%; min-height: 48px; }
 /* Safari forgets a press when the words under the mouse are replaced before it ends, and these are every second. So the button alone takes it. */
 .play-head-time > * { pointer-events: none; }
 .play-head-time > b { margin-bottom: -2px; font-size: 20px; line-height: 20px; }
-@media (min-width: 600px) { .play-head-time > b { margin: 0; line-height: 22px; } }
+@media (min-width: 600px) { .play-head-time > b { line-height: 24px; } }
 .play-head-mode { display: flex; align-items: baseline; gap: 4px; }
 .play-head-mode > .play-sign { color: var(--ag-ink); }
 /* Without a clock its sign has the place of the time. */
 .play-sign[data-large] { width: 12px; height: 14px; margin-block: 3px 1px; }
-@media (min-width: 600px) { .play-sign[data-large] { margin-block: 4px; } }
+@media (min-width: 600px) { .play-sign[data-large] { margin-block: 5px 3px; } }
 /* The line says that it can be chosen, as long as it can. */
 .play-head[data-free] .play-head-mode > .glitch-value > span:last-child { text-decoration: underline; text-underline-offset: 2px; }
 @media (hover: hover) { .play-head-time:hover > .play-head-mode { color: inherit; } }

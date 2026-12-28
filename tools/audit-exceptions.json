@@ -35,9 +35,44 @@
     "reason": "Beside its digit a key carries the number of those that are still to come, and a map of the boxes. All of it stands in the middle by its frames; how much of the number and of the map is ink changes with every digit that is written, so the ink of the whole key has no middle that stands still."
   },
   {
+    "gate": "height",
+    "selector": ".instrument-hub:not([data-cap]) .vessel-room:has(.month-figure)",
+    "reason": "In the hub the calendar has the square of a board, so that the words under it stand where they stand on every other page. A month fills four to six of its seven rows, and its first and last row are seldom whole: so its ink ends elsewhere in every month."
+  },
+  {
     "gate": "target",
     "selector": ".play:not([data-columns='3']) .pad-key",
     "reason": "The keys stand in the shape of the box, so on boards of 10, 12 and 15 there are four or five in a row. Beside the board a key of 44 px would take its room from the cells, which are smaller still. The board keeps its size, and a key is narrower there and higher instead."
+  },
+  {
+    "gate": "type",
+    "selector": ".top-marks-leaf",
+    "reason": "The date stands in the mark of the days as the bars stand in that of the ranking: it is a part of the sign, and the same on every page."
+  },
+  {
+    "gate": "type",
+    "selector": ".instrument-ring",
+    "reason": "The numbers and the names round the ring grow with it, so their size is a share of the ring, as that of its hub is. The gate still sees to it that none is under 11 px."
+  },
+  {
+    "gate": "type",
+    "selector": ".record-board, .month-figure, .small-plate, .plate",
+    "reason": "The signs of the great board, of the calendar and of a historical square belong to a picture. Each fills its cell, so its size is a share of the cell, as on the board of the game."
+  },
+  {
+    "gate": "type",
+    "selector": ".certificate-sheet",
+    "reason": "The sheet is the picture of a page of A4 or Letter, made as small as the window asks for. Its type is that of the paper, where the names of the levels have their true size."
+  },
+  {
+    "gate": "type",
+    "selector": ".rings-last",
+    "reason": "The digit that was written last stands in the middle of the picture of a finished board. It belongs to that picture, and is as heavy there as a given on the board."
+  },
+  {
+    "gate": "small",
+    "selector": ".certificate-sheet",
+    "reason": "Nobody reads the sheet in the window: it shows how the paper will look. On the paper its smallest words are 9 points high, and whatever has to be read in the window stands around it."
   },
   {
     "gate": "edges",

@@ -1,13 +1,13 @@
 <template>
-  <!-- The players as tapes under one scale. They are printed once, when the player comes. In another view new tapes rise from their line, and whoever stands in
-       both goes to his new place, with every mark to its new height. -->
+  <!-- The players as tapes under one scale. They are printed once, when the player comes. In another view everybody stands in his place at once, with rank, name and
+       score: only the tapes rise, and one's own row slides to its new place. Whoever is overtaken while the player looks goes to his new place as well. -->
   <div class="ranking-scale"><Scale v-if="grid" :grid="grid" :day="Boolean(day)" :par="lone ? lines[0]!.asked.par : undefined" :stiff="stiff" /><i v-if="coming" class="ranking-coming ink-coming" aria-hidden="true" /></div>
-  <TransitionGroup ref="group" tag="ol" class="ranking-list" :css="false" :move-class="stiff ? 'ranking-still' : 'ink-travel'" :aria-label="t('rank.title')" :aria-busy="coming" :style="{ '--ranks': ranks, '--scores': scores }" @keydown="walk" @scroll.passive="scrolls">
-    <li v-for="(line, i) in drawn" :key="line.key" :data-me="(line.row?.me && !line.bare) || undefined" :style="{ '--wait': Math.min(i, 12) / 12, height: `${line.lone ? high : line.lead ? fit.row - fit.tape + fit.lead : fit.row}px` }">
+  <TransitionGroup ref="group" tag="ol" class="ranking-list" :css="false" :move-class="stiff || comes === 'rise' ? 'ranking-still' : 'ink-travel'" :aria-label="t('rank.title')" :aria-busy="coming" :style="{ '--ranks': ranks, '--scores': scores, '--own': `${own}px` }" @keydown="walk" @scroll.passive="scrolls">
+    <li v-for="(line, i) in drawn" :key="line.key" :data-me="(line.row?.me && !line.bare) || undefined" :style="{ '--wait': Math.min(i, 12) / 12, height: `${rowOf(line)}px` }">
       <component :is="line.href ? 'a' : 'div'" class="ranking-row" :class="{ 'ink-press': line.href }" :data-lone="line.lone || undefined" :href="line.href" :aria-label="line.href && line.spoken" :aria-hidden="!line.row || undefined">
         <Row :row="line.row" :rank="line.rank" :rung="line.rung" :asked="line.asked" :plays="line.plays" :lone="line.lone" :bare="line.bare" :day="day" :grid="grid" :long="long" :height="heightOf(line)" :comes="comes" :stiff="stiff" :near="i < near" />
       </component>
-      <p v-if="line.bare && notes.length" class="ranking-note"><span v-for="note in notes" :key="note">{{ note }}</span></p>
+      <p v-if="line.bare && notes.length" class="ranking-note"><Sentence v-for="note in notes" :key="note" :text="note" /></p>
     </li>
   </TransitionGroup>
 </template>
@@ -43,10 +43,11 @@ const STEP = 8
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { LEVEL_COUNT, placeOf } from '../../game/campaign.ts'
 import { t } from '../../i18n/index.ts'
-import { cameBack } from '../app/router.ts'
-import { timeOf } from '../motion/still.ts'
+import { still, timeOf } from '../motion/still.ts'
+import { useOnce } from '../motion/useOnce.ts'
+import Sentence from '../parts/Sentence.vue'
 import { marksIn } from './bend.ts'
-import type { Coming } from './moves.ts'
+import { travel, type Coming } from './moves.ts'
 import Row from './Row.vue'
 import Scale from './Scale.vue'
 import { WORDS, fitRows, gridFor, layTape, reachedBy, type Fit, type Marks } from './tape.ts'
@@ -99,10 +100,13 @@ function follow() {
 }
 onMounted(() => { watcher = new ResizeObserver(measure); watcher.observe(list.value!); follow() })
 onBeforeUnmount(() => { watcher?.disconnect(); density?.removeEventListener('change', follow) })
-const fit = computed((): Fit => (room.value ? fitRows(high.value, room.value.width > 700 && innerHeight > 700 ? 52 : 40, room.value.dpr, props.lines.length) : { row: 72, tape: 40, lead: 80 }))
+const fit = computed((): Fit => (room.value ? fitRows(high.value, room.value.width > 700 && innerHeight > 700 ? 44 : 32, room.value.dpr, props.lines.length) : { row: 72, tape: 32, lead: 64 }))
 /** So many rows are in sight. */
 const near = computed(() => Math.ceil(high.value / fit.value.row) + 1)
 const heightOf = (line: Line): number => (line.lone ? high.value - (line.bare ? HEAD : WORDS) : line.lead ? fit.value.lead : fit.value.tape)
+const rowOf = (line: Line): number => (line.lone ? high.value : line.lead ? fit.value.row - fit.value.tape + fit.value.lead : fit.value.row)
+/** So much of the list is covered by one's own row when it waits at an edge. */
+const own = computed(() => { const line = props.lines.find(line => line.row?.me); return line && !line.lone ? rowOf(line) : 0 })
 /** The furthest level that somebody in this list has reached. While nothing is known it is that of the last time, so that the scale stands still. */
 const reached = ref(Math.min(LEVEL_COUNT, Number(recall('reached')) || LEVEL_COUNT))
 watch(rows, now => {
@@ -113,12 +117,21 @@ watch(rows, now => {
 const grid = computed(() => room.value && gridFor(room.value.width, room.value.dpr, lone.value ? LEVEL_COUNT : reached.value))
 
 /* ----- how the tapes come */
-const comes = shallowRef<Coming>(cameBack() ? undefined : 'ticks')
-watch(() => props.view, () => { comes.value = 'flood' })
+const comes = shallowRef<Coming>(useOnce().value ? 'ticks' : undefined)
 watch(() => props.lines.length, (now, before) => { if (now && !before) comes.value = 'ticks' })
 watch(() => Boolean(drawn.value.length && grid.value) && comes.value, stands => { if (stands) comes.value = undefined }, { immediate: true, flush: 'post' })
-// The rows set out from where they are seen. So the list goes back to its beginning when the new places stand, and before the way there is measured.
-watch(() => props.view, () => { list.value!.scrollTop = 0 }, { flush: 'post' })
+
+/* ----- another view: whoever is there stands in his place at once, and his tape rises. One's own row alone sets out from where it was seen, also in the middle of its way */
+const ownRow = () => list.value!.querySelector<HTMLElement>(':scope > [data-me]:not(:has(> [data-lone]))')
+let seenAt: number | undefined, way: Animation | undefined
+watch(() => props.view, () => { comes.value = 'rise'; seenAt = ownRow()?.getBoundingClientRect().top })
+watch(() => props.view, () => {
+  // The list goes back to its beginning when the new places stand, and before the way there is measured.
+  way?.cancel()
+  list.value!.scrollTop = 0
+  const row = ownRow()
+  way = row && seenAt !== undefined && !still() ? travel(row, seenAt - row.getBoundingClientRect().top) : undefined
+}, { flush: 'post' })
 
 /* ----- with a row in focus the arrows lead to its neighbours; and the way to the card of a player and back */
 const links = (): HTMLElement[] => [...list.value!.querySelectorAll('a')], linkTo = (key: string) => links()[drawn.value.filter(line => line.href).findIndex(line => line.key === key)]
@@ -129,20 +142,22 @@ function walk(event: KeyboardEvent) {
   event.preventDefault()
   to.focus()
 }
-let scrolled = 0
+let scrolled = 0, framed: false | undefined
 defineExpose({
   /** Remembers where the list stands, and gives the tape of the player who was chosen, as it is seen in the window. A run of a day is no tape. */
   leave(key: string): Marks | null {
+    const line = props.lines.find(line => line.key === key), link = linkTo(key), at = link?.querySelector('.tape')
     scrolled = list.value!.scrollTop
-    const line = props.lines.find(line => line.key === key), at = linkTo(key)?.querySelector('.tape')
+    framed = link?.matches(':focus-visible') ? undefined : false
     return line?.row && at && grid.value ? marksIn(at, layTape(line.row.tape, grid.value, heightOf(line)), grid.value.dpr) : null
   },
-  /** The list stands where it stood, and the focus is on the row again. */
-  back(key: string): void { list.value!.scrollTop = scrolled; linkTo(key)?.focus({ preventScroll: true }) },
+  /** The list stands where it stood, and the focus is on the row again. Its frame is for the keys: WebKit would draw it for a finger too. */
+  back(key: string): void { list.value!.scrollTop = scrolled; linkTo(key)?.focus({ preventScroll: true, focusVisible: framed } as FocusOptions) },
 })
 </script>
 <style>
-.ranking-scale { position: relative; height: 24px; }
+/* Closer to its own lines than to the ink of the chosen field above it. */
+.ranking-scale { position: relative; height: 24px; margin-top: 8px; }
 /* Nothing has come after a moment: ticks run along the scale, under it, until the tapes stand there. */
 .ranking-coming { --tick: var(--ag-ink) 0 1px, transparent 1px; position: absolute; z-index: 2; inset: 100% 0 auto; height: 8px; pointer-events: none; forced-color-adjust: none; background: repeating-linear-gradient(90deg, var(--tick) 8px) 0 0 / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--tick) 40px); }
 .ranking-page > .ranking-list { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
@@ -159,6 +174,10 @@ defineExpose({
 }
 /* The own row is ink: its frame stands inside the field, or it would melt into the paper around. */
 [data-me] > .ranking-row:focus-visible { outline-color: var(--ag-paper); outline-offset: -6px; }
+/* The list scrolls so far that one's own row does not cover the one with the focus: it waits at the foot for all who stand before it, and at the top for those behind it. */
+.ranking-row { scroll-margin: 0 0 var(--own); }
+[data-me] ~ li > .ranking-row { scroll-margin: var(--own) 0 0; }
+[data-me] > .ranking-row { scroll-margin: 0; }
 .ranking-note { position: absolute; top: 16px; left: 16px; right: 16px; display: grid; pointer-events: none; font-size: 14px; line-height: 20px; font-weight: 600; }
 @media (forced-colors: active) { .ranking-row { forced-color-adjust: none; color: CanvasText; } [data-me] > .ranking-row { background: Highlight; color: HighlightText; } }
 </style>

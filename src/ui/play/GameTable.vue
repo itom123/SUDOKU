@@ -1,6 +1,6 @@
 <template>
   <!-- The game. Its state and its rules are in table.ts; here are the window, the keys, the voice and the sounds. -->
-  <main class="screen play" :data-layout="layout.name" :data-zone="names.zone" :data-swapped="settings.swapped || undefined" :data-done="shown || undefined" :data-pointed="!keyed || undefined" :data-under="under" :data-over="paper?.is" :data-columns="shape.c"
+  <main ref="page" class="screen play" :data-layout="layout.name" :data-zone="names.zone" :data-swapped="settings.swapped || undefined" :data-done="shown || undefined" :data-pointed="!keyed || undefined" :data-under="under" :data-over="paper?.is" :data-columns="shape.c"
     :style="{ '--rows': shape.r, '--columns': shape.c, '--floor': large ? '240px' : '276px', '--over': `${Math.round(views?.rest[0] ?? 0)}px`, '--under': `${Math.round(views?.rest[1] ?? 0)}px`, '--board': wide || layout.name === 'low' || !boardWide ? undefined : `${boardWide}px` }" @pointerdown="outside">
     <Finished v-if="shown" :table="table" :result="table.result.value!" :id="id" :name="below" :answer="answer" :next="next" :layout="layout.name" @next="goOn" @leave="leave" />
     <template v-else>
@@ -103,7 +103,7 @@ const names = namesOf(props.slot, shape, props.tier), { id, below, name, rank, t
 const layout = useLayout(shape), wide = computed(() => layout.value.name === 'wide'), settings = computed(() => session.settings)
 /** On a phone the notes of the chosen cell stand under a board whose own are too small to read: with their whole box, or in a line. */
 const under = computed(() => (layout.value.name !== 'stack' || !layout.value.phone || !(large || (shape.n > 9 && layout.value.narrow)) ? undefined : large && layout.value.lens ? 'lens' : 'line'))
-const board = useTemplateRef('board'), place = useTemplateRef('place'), tools = useTemplateRef('tools'), pane = useTemplateRef<{ focus(): void }>('pane')
+const page = useTemplateRef('page'), board = useTemplateRef('board'), place = useTemplateRef('place'), tools = useTemplateRef('tools'), pane = useTemplateRef<{ focus(): void }>('pane')
 
 useGate()
 /** The list of the keys lies over the board. */
@@ -239,6 +239,8 @@ const READING: readonly (readonly [Reading, Key])[] = [['where', 'read.where'], 
 // The end of a board
 
 const shown = ref(false), answer = shallowRef<RunResult | null>(null)
+/** The game and its end begin at their top, wherever the other one was scrolled to. */
+watch(shown, () => { page.value!.scrollTop = 0 }, { flush: 'post' })
 const next = computed(() => (names.place ? nextStage(session.records, props.slot) : session.next))
 watch(table.result, result => {
   if (!result) { shown.value = false; answer.value = null; forget(); void nextTick(ready); return }
@@ -315,10 +317,6 @@ onBeforeUnmount(() => {
 </script>
 <style>
 html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env(safe-area-inset-bottom, 0px); }
-/* A figure on the wall may be blended with its ground. On its way it is a board on paper, or it would travel as its own negative. */
-::view-transition-group(ink-figure) { mix-blend-mode: normal; }
-/* The picture of a finished board is no square. It fills the place on the wall, and nothing of its paper is seen beside it. */
-:root[data-shrinks]::view-transition-old(ink-figure) { object-fit: cover; overflow: clip; }
 /* The frame of the focus is for who plays with keys: it comes with the first one, and goes with the next press of a finger or the mouse. */
 .play[data-pointed] :focus-visible, .play[data-pointed] .board-window[data-keyed] .board-cell:focus { outline: none; }
 /* All small words round the board have one size: --word on a line of --lead. Where one stands under a sign, both together are a pixel lower
@@ -335,7 +333,7 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 @media (max-width: 359px) { .play-says { font-size: 11px; } }
 /* The board is as wide as the phone and gives way only when the keys would be too small to be hit. What is left over lies
    evenly between the parts. The height of the lower part is the same with keys, a question or the pause, so the board never moves.
-   A paper that is not up lies below its place: it is cut off there, or a low window could be pulled up to it. The arrows of the close view reach over the free paper under them. */
+   The arrows of the close view reach over the free paper under them. */
 .play-board { position: relative; z-index: 1; flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 1; padding: 8px; }
 .play[data-under='line'] { --notes: 24px; }
 /* The lens is a board as well, so the tools keep their distance from it */
@@ -346,7 +344,6 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play-lens { flex: none; height: 134px; }
 /* What lies under the paper is out of sight as soon as the paper covers it, and there again when it goes. */
 .play-lower > [inert]:not(.play-over) { visibility: hidden; transition: visibility 0s var(--ink-shut); }
-.play[data-layout='stack'] > .play-lower { overflow: clip; }
 .play[data-layout='stack'] .play-over { container: over / size; }
 /* The three modes have the columns of the board, and so do the acts under them, but never less than the longest words need: a low window has a
    smaller board. The narrowest phones need every pixel for the words. */
@@ -378,7 +375,6 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
   .play-pause-acts > .play-tool { min-height: 44px; }
   .play-pause-acts .play-tool-face { gap: 2px; }
   .play-pause-acts .play-tool-face > svg { width: 20px; height: 20px; }
-  .play-panel-words { padding-block: 4px; }
   .play-panel-sentence { font-size: 14px; line-height: 20px; }
   [data-steps] > .play-panel-sentence { min-height: 40px; }
 }
@@ -425,7 +421,8 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play[data-layout='wide'] .play-lower > .play-keys .pad { --pad-most: var(--row); }
 /* The tools beside the board stay in sight, pale as long as they cannot be used. */
 .play[data-layout='wide'] .play-lower > .play-tools[inert] { visibility: visible; opacity: 0.29; }
-.play[data-layout='wide'] .play-over > :is(.play-panel, .play-ring) { min-height: calc(64px + var(--rows) * var(--row)); }
+/* All papers have one height, that of the keys or of the pause, which is made of 3 x 48, 144 and 48: so nothing of one is cut when the next takes its place. */
+.play[data-layout='wide'] .play-over :is(.play-panel, .play-ring) { min-height: max(336px, 64px + var(--rows) * var(--row)); }
 /* That is not the foot of the window, so it leaves no room for the bar of a phone. */
 .play:is([data-layout='wide'], [data-layout='low']) .play-over .ink-button { --high: 48px; --bar: 0px; padding-block: 4px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-foot { grid-template-columns: 1fr; }
@@ -438,8 +435,9 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play:is([data-layout='wide'], [data-layout='low']) .play-mode > span { justify-content: space-between; }
 .play[data-layout='wide'] .play-pause-acts { flex: 1 0 144px; }
 
-/* The finished board has the window to itself, up to its very edge. */
-.play.play[data-done] { display: flex; padding: 0; }
+/* The finished board has the window to itself, up to its very edge. Where the window is too low for it, it scrolls as the game does, and begins at its top:
+   from the middle, as the columns of the game stand, its first part would be out of reach. */
+.play.play[data-done] { display: flex; justify-content: flex-start; padding: 0; overflow-y: auto; }
 .app:has(> .play[data-done]) { padding-top: 0; }
 /* A board opened by hand lies over the page that opened it, under the notch of a phone. */
 :not(.app) > .play[data-layout='stack'] { padding-top: env(safe-area-inset-top); }
@@ -453,13 +451,16 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 }
 .play[data-layout='low'] .play-lower > .play-tools { row-gap: 4px; }
 .play[data-layout='low'] .play-head-time { justify-self: stretch; }
+/* As high as the way back at the other side of the board, so that the words of both stand on the same lines. */
+.play[data-layout='low'] .play-head-count { min-height: 48px; }
 .play[data-layout='low'] .play-says { top: 16px; max-height: calc(100% - 16px); font-size: 12px; line-height: 16px; }
 /* There is no height to spare: the paper takes the whole column, and nothing moves. The modes and the way on stand where the keys were, the acts where the tools were. */
-.play[data-layout='low'] .play-over { display: contents; }
+.play[data-layout='low'] .play-over, .play[data-layout='low'] .play-over > .shutter-paper { display: contents; }
+.play[data-layout='low'] .play-over > .shutter-paper::before { content: none; }
 .play[data-layout='low'] .play-over:not([data-open]) { display: none; }
-.play[data-layout='low'] .play-over > :is(.play-panel, .play-ring) { z-index: 1; grid-area: 2 / 3 / 7 / 4; height: auto; background: var(--ag-paper); }
-.play[data-layout='low'] .play-over > .play-ring { grid-row-start: 4; }
-.play[data-layout='low'] .play-over > .play-pause { display: contents; }
+.play[data-layout='low'] .play-over :is(.play-panel, .play-ring) { z-index: 1; grid-area: 2 / 3 / 7 / 4; height: auto; background: var(--ag-paper); }
+.play[data-layout='low'] .play-over .play-ring { grid-row-start: 4; }
+.play[data-layout='low'] .play-over .play-pause { display: contents; }
 .play[data-layout='low'] .play-modes { grid-area: 2 / 3 / 6 / 4; align-self: start; }
 .play[data-layout='low'] .play-pause-acts { grid-area: 5 / 1 / 7 / 2; align-self: end; height: min(100%, 200px); padding-top: 8px; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
 /* The lowest phones have 171px for the acts over their bar, and the narrowest ones 53px for the longest word. So there all of the paper is as small as it may be. */
@@ -470,7 +471,7 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
   .play[data-layout='low'] .play-pause-acts .play-tool-face > svg { width: 20px; height: 20px; }
 }
 .play[data-layout='low'] .play-pause > .ink-button { grid-area: 6 / 3; align-self: end; }
-.play[data-swapped][data-layout='low'] .play-over > *, .play[data-swapped][data-layout='low'] .play-pause > * { grid-column: 1; }
+.play[data-swapped][data-layout='low'] .play-over .shutter-paper > *, .play[data-swapped][data-layout='low'] .play-pause > * { grid-column: 1; }
 .play[data-swapped][data-layout='low'] .play-pause > .play-pause-acts { grid-column: 3; }
 .play[data-layout='low'][data-over] .play-head-count { visibility: hidden; }
 @media (max-width: 1023px) { .play[data-layout='wide'] .play-says > span:not(.ink-slip) { display: none; } .play[data-layout='wide'] .play-lower > .play-over { grid-row: 2 / 7; } .play[data-layout='wide'][data-over] .play-head-count { visibility: hidden; } }

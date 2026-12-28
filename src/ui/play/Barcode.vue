@@ -17,13 +17,15 @@ onBeforeUnmount(() => eye?.disconnect())
 
 const TALL = 32, BAR = 2, MINUTE = 60_000
 const drawing = computed(() => {
-  const { run: { log, mode }, solution, elapsed, par } = props, at = (ms: number) => Math.round(ms / Math.max(1, elapsed) * (width.value - BAR)), block = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`
+  const { run: { log, mode }, solution, elapsed, par } = props, block = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`
+  /** Where the mark of a moment stands. One that is wider than a bar reaches back at the end of the run, and not over the edge. */
+  const at = (ms: number, wide = BAR) => Math.min(Math.round(ms / Math.max(1, elapsed) * (width.value - BAR)), width.value - wide)
   const written = log.filter(({ digit }) => digit), last = written.at(-1), step = [1, 2, 5, 10, 30, 60].find(step => at(step * MINUTE) >= 5) ?? 60
   let ruler = ''
   for (let i = 0; i * step * MINUTE <= elapsed; i++) ruler += block(at(i * step * MINUTE), TALL + 3, 1, i % 5 ? 3 : 6)
   return {
-    bars: written.slice(0, -1).map(entry => block(at(entry.at), 0, BAR, TALL)).join(''), last: last ? block(at(last.at), 0, BAR + 1, TALL) : '', ruler,
-    par: par && par < elapsed ? block(at(par), TALL + 3, 1, 9) : '', slips: slipsOf(log, solution, mode).map(entry => block(at(entry.at), TALL + 3, BAR + 1, 9)).join(''),
+    bars: written.slice(0, -1).map(entry => block(at(entry.at), 0, BAR, TALL)).join(''), last: last ? block(at(last.at, BAR + 1), 0, BAR + 1, TALL) : '', ruler,
+    par: par && par < elapsed ? block(at(par), TALL + 3, 1, 9) : '', slips: slipsOf(log, solution, mode).map(entry => block(at(entry.at, BAR + 1), TALL + 3, BAR + 1, 9)).join(''),
   }
 })
 </script>

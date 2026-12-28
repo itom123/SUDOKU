@@ -112,7 +112,7 @@ test('a pause that is called back half-way goes on from where it is', async ({ p
   await open(page, '/play/1-1')
   await slowly(page, 3000)
   await page.evaluate(() => {
-    const paper = document.querySelector<HTMLElement>('.play-over')!, places: [number, number][] = Object.assign(window, { places: [] }).places
+    const paper = document.querySelector<HTMLElement>('.play-over > .shutter-paper')!, places: [number, number][] = Object.assign(window, { places: [] }).places
     const look = (now: number) => { if (paper.offsetHeight) places.push([now, new DOMMatrixReadOnly(getComputedStyle(paper).transform).m42 / paper.offsetHeight]); requestAnimationFrame(look) }
     requestAnimationFrame(look)
   })
@@ -131,10 +131,13 @@ test('a question asked from the pause leads back to it', async ({ page }) => {
   await page.keyboard.press('p')
   await expect(goOn(page)).toBeFocused()
   await rest(page)
+  const room = await paper(page).boundingBox()
   await page.locator('.play-pause-acts > .play-tool').nth(3).click()
   const acts = page.locator('.play-panel-foot > .ink-button')
   await expect(acts).toHaveCount(2)
   await rest(page)
+  // One paper takes the place of the other, so both are equally high, or one of them would be cut on its way.
+  expect(await paper(page).boundingBox()).toEqual(room)
   await acts.first().click()
   await expect(goOn(page)).toBeVisible()
   await expect(page.locator('[data-picture]')).toHaveCount(0)
@@ -264,6 +267,8 @@ test('who asks for no movement gets none round the board', async ({ page }) => {
   await page.evaluate(() => { const seen: string[] = Object.assign(window, { seen: [] }).seen; const look = () => { for (const a of document.getAnimations()) if ((a.effect?.getComputedTiming().activeDuration as number) > 1) seen.push(`${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'script'} on ${(a.effect as KeyframeEffect).target?.className}`); requestAnimationFrame(look) }; look() })
   // The mark on a wrong note is no movement, so it is there all the same
   await expect((await noteInVain(page, '1-1')).struck).toBeVisible()
+  await page.locator(`[role=gridcell][data-cell="${[...boardOf('1-1').givens].findIndex(given => given !== '.')}"]`).click({ force: true })
+  await page.keyboard.press('5')
   await solve(page, '1-1', 1)
   await time(page).click()
   await page.locator('.play-pause-acts > .play-tool').nth(3).click()
@@ -372,3 +377,281 @@ for (const { value: locale } of LOCALES)
     await offer.last().click()
     await expect(offer).toHaveCount(0)
   })
+
+// For other eyes and hands: with the keyboard, for ears, in low windows.
+
+/** This run is guided from its first digit on, so a hint asks nothing. */
+async function guided(page: Page): Promise<void> {
+  await time(page).click()
+  await page.getByRole('radio', { name: /Guided/ }).click()
+  await goOn(page).click()
+  await expect(page.locator('.play-pause')).toHaveCount(0)
+}
+/** The frame of the chosen cell, as it is drawn. */
+const frame = (page: Page): Locator => page.locator('.play-board .board-chosen')
+
+test('while a hint is read the board has its frames alone, and the keyboard still sees where it is', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await guided(page)
+  // Not the first ones: where there is a mouse a board opens with its first empty cell chosen, and one more press would let that go
+  const [cell, other] = [...boardOf('1-1').givens].flatMap((given, at) => (given === '.' && at > 40 ? [page.locator(`[role=gridcell][data-cell="${at}"]`)] : []))
+  await cell!.click({ force: true })
+  await expect(frame(page)).toHaveAttribute('d', /^M/)
+  await page.keyboard.press('h')
+  await expect(page.locator('.play-panel-steps b')).toHaveCount(1)
+  await expect(frame(page)).toHaveAttribute('d', '')
+  await page.keyboard.press('ArrowRight')
+  await expect(frame(page)).toHaveAttribute('d', '')
+  const line = () => page.evaluate(() => { const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement!); return [document.activeElement!.getAttribute('role'), outlineStyle, outlineWidth] })
+  expect(await line()).toEqual(['gridcell', 'solid', '2px'])
+  await page.keyboard.press('h'); await page.keyboard.press('h')
+  // The cell that takes the digit has a frame, and no square of the step before sticks out of it
+  await expect(page.locator('.play-panel-steps b')).toHaveCount(3)
+  await expect(page.locator('.play-board .board-next')).toHaveAttribute('d', /^M/)
+  await expect(page.locator('.play-board .board-corner')).toHaveAttribute('d', '')
+  await other!.click({ force: true })
+  await expect(frame(page)).toHaveAttribute('d', /^M/)
+})
+
+test('the words of a hint hang from the board', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'beside the board they stand over their acts')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/play/1-1')
+  await guided(page)
+  await tool(page, 'Hint').click()
+  for (const [width, height, most] of [[320, 568, 24], [390, 664, 24], [390, 844, 40]] as const) {
+    await resizeTo(page, width, height)
+    const far = await page.evaluate(() => document.querySelector('.play-panel-words')!.firstElementChild!.getBoundingClientRect().top - document.querySelector('.play-board .board-window')!.getBoundingClientRect().bottom)
+    expect(far, `${width} x ${height}`).toBeGreaterThan(8)
+    expect(far, `${width} x ${height}`).toBeLessThanOrEqual(most)
+  }
+})
+
+test('a tool that is switched on shows the focus as well', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await guided(page)
+  const hint = tool(page, 'Hint')
+  await hint.click()
+  await expect(page.locator('.play-panel-steps b')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.play-panel')).toHaveCount(0)
+  await expect(hint).toHaveAttribute('aria-pressed', 'true')
+  await hint.focus()
+  await rest(page)
+  const seen = await hint.screenshot()
+  await hint.blur()
+  expect(seen.equals(await hint.screenshot())).toBe(false)
+})
+
+test('the pens take the focus from their tool, and give it back; the arrows belong to the board', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'beside the board all pens lie open')
+  await open(page, '/play/1-1')
+  const notes = page.locator('.play-tool[aria-haspopup]'), pens = page.locator('.play-tools .play-pens').getByRole('radio')
+  await notes.focus()
+  await notes.dispatchEvent('contextmenu') // what the menu key sends
+  await expect(pens.nth(0)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(pens.nth(1)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(notes).toHaveAttribute('aria-expanded', 'false')
+  await expect(notes).toHaveAttribute('aria-pressed', 'true')
+  await expect(notes).toBeFocused()
+  await notes.dispatchEvent('contextmenu')
+  await expect(pens.nth(1)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(notes).toBeFocused()
+  // So nothing here may be called a toolbar, whose arrows would go from tool to tool
+  await expect(page.getByRole('toolbar')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Tools' })).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('[role=gridcell]:focus')).toHaveCount(1)
+})
+
+test('the way back is called what one reads on it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone it is an arrow alone')
+  await open(page, '/play/1-1')
+  const back = page.locator('.play-head-back')
+  await expect(back).toHaveAccessibleName(`Back, ${(await back.innerText()).trim()}`)
+})
+
+test('a list of keys that is longer than its room is a stop with a name, and its frame is seen whole', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await resizeTo(page, 390, 480)
+  await page.keyboard.press('?')
+  const list = page.getByRole('region', { name: 'Keys' })
+  await list.focus()
+  await expect(list).toBeFocused()
+  await page.keyboard.press('End')
+  await expect.poll(() => list.evaluate(room => room.scrollTop)).toBeGreaterThan(0)
+  expect(await list.evaluate(room => getComputedStyle(room).outlineOffset)).toBe('-2px')
+  // Where all of it is seen there is nothing to stop for
+  await resizeTo(page, 1440, 1100)
+  await expect(page.getByRole('dialog', { name: 'Keys' })).toBeVisible()
+  await expect(list).toHaveCount(0)
+})
+
+test('both sides of the head stand on the same two lines', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'on a wide window the head has no lines')
+  await open(page, '/play/1-1')
+  for (const [width, height] of [...PHONES, [844, 390], [768, 1024]] as const) {
+    await resizeTo(page, width, height)
+    const [id, left, name, word] = await page.evaluate(() => ['.play-head-id b', '.play-head-count b', '.play-head-id h1 > span:last-child', '.play-head-count p > span:last-child'].map(part => { const words = document.createRange(); words.selectNodeContents(document.querySelector(part)!); return words.getBoundingClientRect().bottom }))
+    expect(Math.abs(id! - left!) + Math.abs(name! - word!), `${width} x ${height}`).toBeLessThan(0.1)
+  }
+})
+
+/** The line on which the last letters of this part stand. */
+const lineOf = (page: Page, part: string): Promise<number> => page.locator(part).first().evaluate(words => {
+  const end = Object.assign(document.createElement('i'), { style: 'display:inline-block' })
+  words.append(end)
+  const { bottom } = end.getBoundingClientRect()
+  end.remove()
+  return bottom
+})
+test('the time stands on the middle of the small words beside it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'on a wide window the head has no lines')
+  await open(page, '/play/1-1')
+  for (const [width, height] of PHONES) {
+    await resizeTo(page, width, height)
+    // Digits are 0.73 of their size high.
+    const [time, id] = await Promise.all(['.play-head-time > b', '.play-head-id b'].map(async part => await lineOf(page, part) - 0.365 * await page.locator(part).evaluate(words => parseFloat(getComputedStyle(words).fontSize))))
+    expect(Math.abs(time! - id!), `${width} x ${height}`).toBeLessThan(0.6)
+  }
+})
+
+for (const { value: locale } of LOCALES)
+  test(`the first words beside the tools share their line, and no tool moves when the tape takes their place, in ${locale}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'beside a wide board the tape has a line to itself')
+    await speak(page.context(), locale)
+    await open(page, '/play/1-1')
+    const sizes = [[320, 568], [375, 548], [390, 844], [768, 1024]] as const, lines: number[] = []
+    for (const [width, height] of sizes) {
+      await resizeTo(page, width, height)
+      lines.push(await lineOf(page, '.play-tool-face > span'))
+      expect(await lineOf(page, '.play-tools-begin'), `${width} x ${height}`).toBeCloseTo(lines.at(-1)!, 1)
+    }
+    await solve(page, '1-1', 1)
+    await expect(page.locator('.play-tools-begin')).toHaveCount(0)
+    for (const [i, [width, height]] of sizes.entries()) { await resizeTo(page, width, height); expect(await lineOf(page, '.play-tool-face > span'), `${width} x ${height}`).toBeCloseTo(lines[i]!, 1) }
+  })
+
+test('a number of steps never stands without its word before the next tool', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a wide tape has room for all its words')
+  await open(page, '/play/1-1')
+  await solve(page, '1-1', 1)
+  await page.keyboard.press('u'); await page.keyboard.press('u')
+  const redo = page.locator('.play-tape > button').last()
+  await resizeTo(page, 430, 932)
+  expect((await redo.innerText()).trim()).toMatch(/^2\s*Redo$/)
+  await resizeTo(page, 320, 568)
+  expect((await redo.innerText()).trim()).toBe('')
+  await expect(redo).toHaveAccessibleName('Redo, 2 steps')
+})
+
+test('a paper that is on its way has a line for its edge, and is no part of the page before it has come', async ({ page }) => {
+  await open(page, '/play/1-1')
+  // Nobody scrolls into empty paper: the page ends where its last part does
+  for (const [width, height] of [[844, 340], [667, 331], [320, 460], [320, 200], [390, 844], [1440, 900]] as const) {
+    await resizeTo(page, width, height)
+    const beyond = await page.evaluate(() => {
+      const main = document.querySelector('main')!, app = document.querySelector('.app')!, from = main.getBoundingClientRect().top - main.scrollTop
+      const foot = Math.max(main.clientHeight, ...[...document.querySelectorAll('.play-board, .play-tools, .play-keys')].map(part => part.getBoundingClientRect().bottom - from))
+      return Math.max(main.scrollHeight - foot, app.scrollHeight - app.clientHeight)
+    })
+    expect(beyond, `${width} x ${height}`).toBeLessThanOrEqual(1)
+  }
+  await resizeTo(page, 390, 844)
+  const edge = () => page.evaluate(() => { const room = document.querySelector('.play-over')!, own = room.firstElementChild!, line = getComputedStyle(own, '::before'); return { from: own.getBoundingClientRect().top - room.getBoundingClientRect().top, line: [line.content, line.borderTopWidth, line.top], cut: getComputedStyle(room).overflowY } })
+  await slowly(page, 30_000)
+  await time(page).dispatchEvent('click')
+  await expect(paper(page)).toHaveAttribute('data-open')
+  await page.waitForTimeout(300)
+  const way = await edge()
+  expect(way.from).toBeGreaterThan(20)
+  expect(way.line).toEqual(['""', '2px', '-2px'])
+  // Once it lies in its place the line is over the edge of the window, which cuts it off
+  await page.evaluate(() => { for (const running of document.getAnimations()) running.finish() })
+  await expect.poll(async () => (await edge()).from).toBe(0)
+  expect((await edge()).cut).toMatch(/clip|hidden/)
+})
+
+test('a large board grows and shrinks round its cell when the view changes', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'on a large screen the whole board is close enough')
+  await open(page, `/open#${boardOf('12-1').givens}`)
+  await page.locator('main button').last().click({ force: true })
+  await expect(page.locator('.pad-key')).toHaveCount(15)
+  // The built style sheet writes 0.24s where the source says 240ms, and that is the same time
+  const zoom = () => page.evaluate(async () => {
+    [...document.querySelectorAll<HTMLElement>('.play-tools > .play-tool')].at(-1)!.click()
+    for (let i = 0; i < 20; i++) { await new Promise(requestAnimationFrame); const [move] = document.querySelector('.board-ground')!.getAnimations(); if (move) return move.effect!.getComputedTiming().duration }
+    return 0
+  })
+  await expect(tool(page, 'Zoom')).toBeVisible()
+  await page.waitForTimeout(900) // a board that needs the close view opens it by itself
+  const first = await zoom()
+  await rest(page)
+  expect([first, await zoom()]).toEqual([240, 240])
+})
+
+test('a given that is to be changed shakes its head like every other digit', async ({ page }) => {
+  await open(page, '/play/1-1')
+  await slowly(page, 3000)
+  const cell = [...boardOf('1-1').givens].findIndex(given => given !== '.'), sign = page.locator(`svg > .board-sign[data-cell="${cell}"]`)
+  await page.locator(`[role=gridcell][data-cell="${cell}"]`).click({ force: true })
+  await page.keyboard.press('5')
+  await expect(sign).toHaveClass(/ink-shake/)
+  const at = () => sign.evaluate(part => { const [move] = part.getAnimations(); return [(move as CSSAnimation).animationName, Number(move!.currentTime)] as const })
+  await page.waitForTimeout(500)
+  const [name, before] = await at()
+  expect(name).toBe('ink-shake')
+  // Another try is another answer
+  await page.keyboard.press('5')
+  expect((await at())[1]).toBeLessThan(before)
+  await expect(sign).not.toHaveClass(/ink-shake/)
+})
+
+test('the end of a board is whole in a low window, and up to its edges', async ({ page }) => {
+  test.slow() // a whole board, and a dozen windows
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/play/1-1')
+  await solve(page, '1-1')
+  await expect(page.locator('.play-done')).toBeVisible()
+  const next = page.locator('.play-done-next'), top = () => page.evaluate(() => { document.querySelector('main')!.scrollTop = 0 }), gaps: number[] = []
+  // A window at 400 percent: nothing lies on anything, and the page scrolls to its last act
+  for (const [width, height] of [[320, 200], [320, 256], [480, 270], [640, 360], [568, 320]] as const) {
+    await resizeTo(page, width, height)
+    await top()
+    const air = await page.evaluate(() => { const box = (part: string) => document.querySelector(part)!.getBoundingClientRect(), acts = box('.play-done-top'), time = box('.play-done-time > .ink-big'); return { over: time.top, beside: time.left >= acts.right ? 0 : time.top - acts.bottom, all: document.querySelector('.play-done')!.scrollHeight - document.querySelector('.play-done')!.clientHeight } })
+    expect(Math.min(air.over, air.beside), `${width} x ${height}`).toBeGreaterThanOrEqual(0)
+    expect(air.all, `${width} x ${height}`).toBeLessThanOrEqual(1)
+    // Where the run has no room, the line that says why nothing counts comes right after other words
+    gaps.push(...await page.evaluate(() => { const [twins, run, line] = ['twins', 'code', 'line'].map(part => document.querySelector(`.play-done-${part}`)!), words = document.createRange(); words.selectNodeContents(line!); return run!.checkVisibility() ? [] : [words.getBoundingClientRect().top - twins!.getBoundingClientRect().bottom] }))
+    await next.scrollIntoViewIfNeeded()
+    await expect(next, `${width} x ${height}`).toBeInViewport({ ratio: 0.99 }) // it may end on a part of a pixel
+  }
+  expect(gaps.length).toBeGreaterThan(0)
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8)
+  // Another run has more to say, as six factors and two sentences. Then the page begins with its time all the same, wherever the columns of the game stood
+  const more = (room: string) => page.evaluate(room => { document.querySelector<HTMLElement>('.play-done-twins')!.style.paddingBottom = room }, room)
+  await more('160px')
+  for (const [width, height] of [[568, 320], [640, 360], [667, 375], [320, 200]] as const) {
+    await resizeTo(page, width, height)
+    await top()
+    expect(await page.evaluate(() => document.querySelector('.play-done-time > .ink-big')!.getBoundingClientRect().top), `${width} x ${height}, with much to say`).toBeGreaterThanOrEqual(0)
+    await next.scrollIntoViewIfNeeded()
+    await expect(next, `${width} x ${height}, with much to say`).toBeInViewport({ ratio: 0.99 })
+  }
+  await more('')
+  // The digit in the picture is a whole square, however little height is left for it, or it is not there. Only whole rows of dots are shown, 10px each
+  for (const [width, height] of [[320, 568], [360, 560], [360, 640], [390, 664], [390, 844], [960, 500], [480, 270]] as const) {
+    await resizeTo(page, width, height)
+    const cut = await page.evaluate(() => { const [heart, field] = ['.rings-last', '.rings'].map(part => document.querySelector(part)!.getBoundingClientRect()) as [DOMRect, DOMRect], from = field.top + 5; return heart.height ? Math.max(from - heart.top, heart.bottom - from - Math.floor((field.height - 5) / 10) * 10) : 0 })
+    expect(cut, `${width} x ${height}, the square is cut by`).toBeLessThanOrEqual(0)
+  }
+  // The last bar of the run ends where everything else does
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900]] as const) {
+    await resizeTo(page, width, height)
+    const over = await page.evaluate(() => { const drawing = document.querySelector('.play-barcode')!, { right } = drawing.getBoundingClientRect(); return Math.max(...[...drawing.querySelectorAll('path')].map(part => part.getBoundingClientRect().right - right)) })
+    expect(over, `${width} x ${height}`).toBeLessThanOrEqual(0.01)
+  }
+})

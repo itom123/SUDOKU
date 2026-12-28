@@ -4,6 +4,7 @@ import { RUNGS } from '../../data/days.ts'
 import { dayId } from '../../game/campaign.ts'
 import { boardOf } from '../../game/daily.ts'
 import { parTime } from '../../game/score.ts'
+import { pageStands } from '../motion/transition.ts'
 
 /** `par` in seconds, 0 as long as nobody knows it; and so many digits to write. */
 export interface Asked { par: number; digits: number }
@@ -18,5 +19,7 @@ export const askedOn = (date: string, rung: number | undefined): Asked => days.g
 export async function fetchBoards(date: string): Promise<void> {
   if (days.get(date)?.length) return
   const boards = await Promise.all(RUNGS.map(({ rung }) => boardOf(dayId(date, rung)))).catch(() => [])
+  // The list of a day is drawn when they are here, and not while the edge of its page still passes.
+  await pageStands()
   days.set(date, boards.flatMap(board => (board ? { par: parTime(board.effort, { size: Number(board.shape), tier: board.tier }) / 1000, digits: board.givens.split('.').length - 1 } : [])))
 }
