@@ -10,10 +10,10 @@ import { campaign } from '../../src/i18n/words/campaign.ts'
 import { VALUE_SIGNS, glitchFrames, landingFrames } from '../../src/ui/brand/glitchValue.ts'
 import { shareOf, turnOf } from '../../src/ui/instrument/growth.ts'
 import { placeIn, styleOf } from '../../src/ui/instrument/place.ts'
-import { BASE, HUB, LONG, drawMarks, drawRing, halfOf, placed, reach, shortWay, stepFor, type RingMark } from '../../src/ui/instrument/ring.ts'
+import { BASE, HUB, LONG, drawMarks, drawRing, halfOf, placed, pullOn, reach, shortWay, stepFor, type RingMark } from '../../src/ui/instrument/ring.ts'
 import { PLATES } from '../../src/ui/learn/plates.ts'
 import { asksFor } from '../../src/ui/level/asks.ts'
-import { daysOf, monthBeside, strengthOf, tierOf, weekIn } from '../../src/ui/level/days.ts'
+import { dayIn, daysOf, monthBeside, monthsOf, spanInWords, weekdayOf, weekIn } from '../../src/ui/level/days.ts'
 import { linesIn, opening, widthOf } from '../../src/ui/level/lines.ts'
 import { inLines, inRows, readBoard, sideOf, signsIn, typeInto } from '../../src/ui/level/read.ts'
 import { levelBeside } from '../../src/ui/level/stage.ts'
@@ -44,6 +44,17 @@ describe('the ring', () => {
     for (const from of [0, 100, 350, -700, 1234]) for (let to = 0; to < 360; to += 7) {
       const turned = shortWay(from, to)
       expect(Math.abs(turned - from)).toBeLessThanOrEqual(180); expect(((turned - to) % 360 + 360) % 360).toBeCloseTo(0)
+    }
+  })
+  it('goes over its ends by the way of the finger, however many steps the browser makes of it', () => {
+    const end = 180, pull = (from: number, by: number, steps: number) => Array.from({ length: steps }).reduce((turn: number) => pullOn(turn, by / steps, end), from)
+    expect([pullOn(60, 30, end), pullOn(60, -60, end), pullOn(150, 30, end)]).toEqual([90, 0, 180])
+    for (const steps of [1, 3, 50, 400]) {
+      // Four tenths of what lies behind the end, on both sides.
+      expect(pull(0, -40, steps)).toBeCloseTo(-16); expect(pull(12, -52, steps)).toBeCloseTo(-16)
+      expect(pull(180, 40, steps)).toBeCloseTo(196); expect(pull(150, 70, steps)).toBeCloseTo(196)
+      // Back under the finger, a mark stands where it was.
+      expect(pull(pull(6, -46, steps), 46, steps)).toBeCloseTo(6)
     }
   })
   it.each(LOCALES)('has room for the name of every level round it (%s)', locale => {
@@ -201,15 +212,24 @@ describe('the calendar', () => {
       expect([...new Set(days)].sort()).toEqual(days)
       expect(weekIn(days[0]!)).toBe(1)
       days.forEach((day, i) => {
-        expect(strengthOf(day)).toBe((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7 + 1)
-        if (i) expect(weekIn(day) - weekIn(days[i - 1]!)).toBe(strengthOf(day) === 1 ? 1 : 0)
+        expect(weekdayOf(day)).toBe((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7 + 1)
+        if (i) expect(weekIn(day) - weekIn(days[i - 1]!)).toBe(weekdayOf(day) === 1 ? 1 : 0)
       })
     }
     expect(monthBeside('2027-01', -1)).toBe('2026-12'); expect(monthBeside('2026-12', 1)).toBe('2027-01')
-    expect(strengthOf('2026-12-21')).toBe(1); expect(strengthOf('2026-12-27')).toBe(7)
+    expect(weekdayOf('2026-12-21')).toBe(1); expect(weekdayOf('2026-12-27')).toBe(7)
   })
-  it('gets harder from day to day, on the scale of the levels', () => {
-    expect(daysOf('2026-12').slice(20, 27).map(tierOf)).toEqual([1, 2, 3, 4, 5, 6, 8])
+  it('keeps the day from month to month, and goes back to the last one of a shorter month', () => {
+    expect([dayIn('2027-03', '2027-12-14'), dayIn('2027-02', '2027-01-31'), dayIn('2028-02', '2028-03-30')]).toEqual(['2027-03-14', '2027-02-28', '2028-02-29'])
+  })
+  it('has all months of the years with boards, in their order', () => {
+    expect(monthsOf('2026-12-21', '2026-12-27')).toEqual(Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`))
+    const months = monthsOf('2026-12-21', '2029-01-02')
+    expect([months.length, months[11], months[12], months.at(-1)]).toEqual([48, '2026-12', '2027-01', '2029-12'])
+    expect([...months].sort()).toEqual(months)
+  })
+  it('says how long it is until the next day', () => {
+    expect([312, 60, 59, 1].map(spanInWords)).toEqual(['5 h 12 min', '1 h 0 min', '59 min', '1 min'])
   })
 })
 

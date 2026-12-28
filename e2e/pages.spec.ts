@@ -7,7 +7,7 @@ import { account, expect, needle, open, speak, stands, test } from './stand.ts'
 const PHONES = [[320, 568], [360, 640], [390, 664], [390, 844], [430, 932], [844, 390]] as const
 const SCREENS = [[768, 1024], [1024, 768], [1280, 720], [1440, 900]] as const
 /** History, About and the certificate are pages to read; everything else fits the screen. Levels 6, 8 and 11 have the longest and the shortest names of techniques at their foot. */
-const PAGES = { '/': true, '/level/3': true, '/level/6': true, '/level/8': true, '/level/11': true, '/play/1-1': true, '/daily': true, '/lessons': true, '/lessons/x-wing': true, '/ranking': true, '/record': true, '/open': true, '/history': false, '/about': false, '/certificate': false }
+const PAGES = { '/': true, '/level/3': true, '/level/6': true, '/level/8': true, '/level/11': true, '/play/1-1': true, '/daily': true, '/daily/months': true, '/lessons': true, '/lessons/x-wing': true, '/ranking': true, '/record': true, '/open': true, '/history': false, '/about': false, '/certificate': false }
 
 /** Looks at a page in several sizes. Each fault comes once, with the sizes in which it shows. */
 async function faultsIn(page: Page, sizes: readonly (readonly [number, number])[], oneScreen: boolean): Promise<string[]> {

@@ -2,7 +2,7 @@
   <!-- Five marks, the AG mark on the axis. Each shows its own reading instead of a word. The line under the chosen one slides to the next, and
        a mark that has just been chosen draws itself once: the leaf of the day falls, the corners join up, the bars rise. In no frame is it empty. -->
   <nav class="top-marks" :aria-label="t('marks')">
-    <a class="ink-press" href="/daily" :aria-current="here === 'daily' ? 'page' : undefined" :aria-label="t('daily')" :title="t('daily')" :data-arrive="answers === 'daily' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1.75 1.75h20.5v20.5h-20.5z" fill="none" stroke="currentColor" stroke-width="1.5" /><g class="top-marks-leaf ink-rise" data-from="above" :data-full="played || undefined"><path d="M1.75 1.75h20.5v20.5h-20.5z" /><text x="12" y="12.5">{{ date }}</text></g></svg><small>{{ t('markDaily') }}</small></a>
+    <a class="ink-press" href="/daily" :aria-current="here === 'daily' ? 'page' : undefined" :aria-label="listed(t('daily'), t(played ? 'days.done' : 'days.left'))" :title="t('daily')" :data-arrive="answers === 'daily' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1.75 1.75h20.5v20.5h-20.5z" fill="none" stroke="currentColor" stroke-width="1.5" /><g class="top-marks-leaf ink-rise" data-from="above" :data-full="played || undefined"><path d="M1.75 1.75h20.5v20.5h-20.5z" /><text x="12" y="12.5">{{ date }}</text></g></svg><small>{{ t('markDaily') }}</small><i v-if="!played" class="top-marks-attention" :data-zone="zoneOf(rungFor(today).rung)" /></a>
     <a class="ink-press" href="/lessons" :aria-current="here === 'lessons' ? 'page' : undefined" :aria-label="t('lessons')" :title="t('lessons')" :data-arrive="answers === 'lessons' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1 1h7v7h-7zM16 16h7v7h-7z" fill="currentColor" /><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.75 1.75h5.5v5.5h-5.5zM1.75 16.75h5.5v5.5h-5.5z" /><path v-for="(way, i) in JOINS" :key="way" class="ink-stroke" pathLength="1" :d="way" :style="{ '--wait': i / 3 }" /></g></svg><small>{{ t('lessons') }}</small></a>
     <a class="ink-press" href="/" :aria-current="here === 'home' ? 'page' : undefined" :aria-label="`AG_> ${t('game')}`" @click="glitchNow()"><AgMark :size="46" decorative /></a>
     <a class="ink-press" href="/ranking" :aria-current="here === 'ranking' ? 'page' : undefined" :aria-label="listed(t('rank.title'), ownRank ? t('rank.card', { n: ownRank }) : '')" :title="t('rank.title')" :data-arrive="answers === 'ranking' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path v-for="(bar, i) in BARS" :key="bar" class="ink-rise" :d="bar" fill="currentColor" :style="{ '--wait': i / 2 }" /></svg><small>{{ t('rank.title') }}</small><b v-if="ownRank">{{ ownRank }}</b></a>
@@ -17,14 +17,15 @@ import { attentionOf } from '../account/names.ts'
 import AgMark from '../brand/AgMark.vue'
 import { glitchNow } from '../brand/glitchClock.ts'
 import { today } from '../level/days.ts'
+import { zoneOf } from '../level/zone.ts'
 import { timeOf } from '../motion/still.ts'
 import { ownRank } from '../ranking/standing.ts'
 import { howCome, route } from './router.ts'
-import { askSettings, session, stateOf } from './session.ts'
+import { askSettings, rungFor, session } from './session.ts'
 
 const PLACES = ['daily', 'lessons', 'home', 'ranking'] as const
 type Place = typeof PLACES[number]
-const placeOf = (page: string): Place | null => PLACES.find(place => place === page) ?? null
+const placeOf = (page: string): Place | null => PLACES.find(place => place === (page === 'months' ? 'daily' : page)) ?? null
 /** The lines between the corners in the order in which they are drawn, round the clock; the bars; the knobs of the settings. */
 const JOINS = ['M9.5 4.5h6', 'M19.5 9.5v6', 'M15.5 19.5h-6', 'M4.5 15.5v-6'], BARS = ['M2 12h5v10h-5z', 'M9.5 2h5v20h-5z', 'M17 7h5v15h-5z']
 const KNOBS = 'M6 1.5h4v7h-4zM15 8.5h4v7h-4zM4 15.5h4v7h-4z'
@@ -48,7 +49,7 @@ watch(route, ({ page }) => {
 })
 onBeforeUnmount(() => clearTimeout(timer))
 const date = computed(() => Number(today.value.slice(8)))
-const played = computed(() => ['done', 'clean'].includes(stateOf(`d-${today.value}`)))
+const played = computed(() => session.archive.played.has(today.value))
 /** Only what needs the player: a sign-in that has run out, boards that wait to be sent, or a browser that keeps nothing. The square is a colour; its words are in the name of the button. */
 const attention = computed(() => attentionOf(session))
 </script>
@@ -72,5 +73,7 @@ const attention = computed(() => attentionOf(session))
 .top-marks-leaf[data-full] > text { fill: var(--ag-paper); }
 .top-marks b { position: absolute; top: 6px; left: calc(50% + 14px); font-size: var(--ag-type-note); line-height: 12px; }
 .top-marks-attention { position: absolute; top: 8px; right: calc(50% - 18px); width: 6px; height: 6px; background: var(--ag-warn); }
-@media (max-height: 520px) { .top-marks { height: 48px; } .top-marks small { display: none; } }
+/* The board of today waits: the square has the colour of its level, and is gone when the leaf is full. */
+.top-marks-attention[data-zone] { right: calc(50% - 20px); background: var(--ag-zone); }
+@media (max-height: 520px) { .top-marks { height: 48px; } .top-marks small { display: none; } .top-marks-attention[data-zone] { top: 11px; } }
 </style>

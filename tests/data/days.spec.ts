@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { crc32, inflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { stageOf } from '../../src/data/boards.ts'
+import { STAGES, stageOf } from '../../src/data/boards.ts'
 import calibration from '../../src/data/calibration.json'
 import { FIRST_DAY, RUNGS, beginOf, boardsOf, dateAt, dayNumber, hasBegun, indexOf, isOpen, pathOf, readDay, readIndex, sourceOf, type DayBoard, type DayFile, type DayIndex, type Reader } from '../../src/data/days.ts'
 import { decode } from '../../src/engine/codec.ts'
@@ -291,9 +291,7 @@ describe('the check', () => {
     expect([4, 5].map(between)).toEqual([true, false])
   })
   it('knows the boards of the campaign', () => {
-    const names = [...marks.values()]
-    expect(names.filter(name => /^\d+-\d+$/.test(name))).toHaveLength(144)
-    expect(names).toEqual(expect.arrayContaining(['1-1', '12-12']))
+    expect([...marks.values()]).toEqual(STAGES.map(({ id }) => id))
   })
   it('finds each kind of damage to a board', () => {
     const { givens } = boards[4]!, at = [...givens].findIndex(sign => sign !== '.')

@@ -8,12 +8,12 @@ import { rng } from '../../src/engine/rng.ts'
 import { conflictsOf } from '../../src/engine/shape.ts'
 import { fill, solverFor } from '../../src/engine/solver.ts'
 import { LEVEL_COUNT, STAGE_COUNT, dayId, stageId } from '../../src/game/campaign.ts'
-import { countHint, newGame, write } from '../../src/game/game.ts'
+import { newGame, write } from '../../src/game/game.ts'
 import { follow, joinRun, newRun } from '../../src/game/run.ts'
 import { pack } from '../../src/game/save.ts'
 import { parTime } from '../../src/game/score.ts'
 import { emptySkill, USUAL } from '../../src/game/skill.ts'
-import { nameOf, type Shelf } from '../../src/game/store.ts'
+import { nameOf, openStore, type Shelf } from '../../src/game/store.ts'
 import { createApi } from '../../src/net/api.ts'
 import type { Page } from '../../src/net/sync.ts'
 import { createSession, DEFAULTS } from '../../src/ui/app/session.ts'
@@ -64,7 +64,7 @@ describe('without an account', () => {
     expect(session.totals).toMatchObject({ done: 0, clean: 0, time: 0, days: 0 })
     expect([...session.openLevels]).toEqual([1])
     expect(session.states.size).toBe(144)
-    expect([stateOf('1-1'), stateOf('7-3'), stateOf('d-2026-12-27')]).toEqual(['open', 'locked', 'open'])
+    expect([stateOf('1-1'), stateOf('7-3'), stateOf('d-2026-12-27-5')]).toEqual(['open', 'locked', 'open'])
     expect(loadGame('1-1')).toBeNull()
   })
   it('keeps a board, shows it as started and gives it back after a reload', () => {
@@ -100,14 +100,14 @@ describe('without an account', () => {
   it('writes a record, and says what is new', () => {
     const tab = openTab()
     tab.saveGame('1-1', A, 1000)
-    expect(tab.finishGame('1-1', { elapsed: 5 * MINUTE, clean: false })).toMatchObject({ firstTime: true, best: true, opened: [], record: { stage: '1-1', best: 5 * MINUTE, clean: false, plays: 1 } })
+    expect(tab.finishGame('1-1', { elapsed: 5 * MINUTE, clean: false, hints: 1 })).toMatchObject({ firstTime: true, best: true, opened: [], record: { stage: '1-1', best: 5 * MINUTE, clean: false, plays: 1 } })
     expect(tab.stateOf('1-1')).toBe('done')
     expect(tab.loadGame('1-1')).toBeNull()
-    expect(tab.finishGame('1-1', { elapsed: 6 * MINUTE, clean: true })).toMatchObject({ firstTime: false, best: false, record: { best: 5 * MINUTE, clean: true, plays: 2 } })
+    expect(tab.finishGame('1-1', { elapsed: 6 * MINUTE, clean: true, hints: 0 })).toMatchObject({ firstTime: false, best: false, record: { best: 5 * MINUTE, clean: true, plays: 2 } })
     expect(tab.stateOf('1-1')).toBe('clean')
-    expect(tab.finishGame('2-1', { elapsed: MINUTE, clean: true }).opened).toEqual([2])
+    expect(tab.finishGame('2-1', { elapsed: MINUTE, clean: true, hints: 0 }).opened).toEqual([2])
     expect(tab.session.openLevels.has(2)).toBe(true)
-    expect(tab.finishGame('d-2026-12-27', { elapsed: MINUTE, clean: true }).firstTime).toBe(true)
+    expect(tab.finishGame('d-2026-12-27-5', { elapsed: MINUTE, clean: true, hints: 0 }).firstTime).toBe(true)
     expect(tab.session.totals).toMatchObject({ done: 2, clean: 2, time: 7 * MINUTE, days: 1 })
   })
   it('is followed by whatever reads it', async () => {
@@ -115,7 +115,7 @@ describe('without an account', () => {
     watch(() => tab.stateOf('1-2'), state => seen.push(state))
     tab.saveGame('1-2', filled('1-2', 1), 1000)
     await nextTick()
-    tab.finishGame('1-2', { elapsed: 1000, clean: true })
+    tab.finishGame('1-2', { elapsed: 1000, clean: true, hints: 0 })
     await nextTick()
     expect(seen).toEqual(['started', 'clean'])
   })
@@ -142,9 +142,9 @@ describe('without an account', () => {
   it('goes into a file and comes out of it', async () => {
     const tab = openTab(), other = openTab(), replaced: string[] = []
     tab.saveGame('1-1', A, 1000)
-    tab.finishGame('1-2', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-2', { elapsed: MINUTE, clean: true, hints: 0 })
     tab.setSetting('large', true)
-    other.finishGame('1-3', { elapsed: MINUTE, clean: false })
+    other.finishGame('1-3', { elapsed: MINUTE, clean: false, hints: 1 })
     other.onReplaced(id => replaced.push(id))
     expect(other.importFile(await tab.exportFile().text())).toBe(true)
     expect(replaced).toEqual(['1-1'])
@@ -154,7 +154,7 @@ describe('without an account', () => {
   })
   it('is emptied when the player asks for it', async () => {
     const tab = openTab()
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     expect(await tab.erase()).toBeNull()
     expect(tab.session.records.size).toBe(0)
     expect(openTab({ shelf: tab.shelf }).session.records.size).toBe(0)
@@ -195,16 +195,19 @@ describe('the board of a day', () => {
     expect([tab.session.archive.played.size, tab.session.totals.daily]).toEqual([12, 12])
   })
   it('is easier or harder when he wants it, for this day and this visit', async () => {
-    const time = calendar(9), tab = openTab(time), [day, other] = [dateAt(9), dateAt(3)] as const
+    const time = calendar(), tab = openTab(time), [day, other] = [dateAt(9), dateAt(3)] as const
+    for (const played of [0, 1, 2, 4]) { time.day.value = played; playOn(tab, time.today()) }
+    time.day.value = 9
+    const { rung, moved } = tab.session.fit
     tab.changeRung(day, 1)
     tab.changeRung(day, 1)
-    expect([tab.rungFor(day), tab.rungFor(other)]).toEqual([{ rung: 3, why: 'chosen', moved: 0 }, { rung: 1, why: 'start', moved: 0 }])
+    expect([tab.rungFor(day), tab.rungFor(other)]).toEqual([{ rung: rung + 2, why: 'chosen', moved: 0 }, { rung, why: 'fits', moved }])
     tab.changeRung(day, -1)
-    expect(tab.rungFor(day).rung).toBe(2)
+    expect(tab.rungFor(day).rung).toBe(rung + 1)
     for (let i = 0; i < 20; i++) tab.changeRung(day, 1)
     for (let i = 0; i < 20; i++) tab.changeRung(other, -1)
     expect([tab.rungFor(day).rung, tab.rungFor(other).rung]).toEqual([12, 1])
-    expect(openTab({ ...time, shelf: tab.shelf }).rungFor(day).rung).toBe(1)
+    expect(openTab({ ...time, shelf: tab.shelf }).rungFor(day).rung).toBe(rung)
     // What he does on the day counts for more
     tab.saveGame(dayId(day, 4), A, 1000)
     expect(tab.rungFor(day)).toEqual({ rung: 4, why: 'started', moved: 0 })
@@ -214,6 +217,25 @@ describe('the board of a day', () => {
     await tab.erase()
     expect(tab.rungFor(day)).toEqual({ rung: 1, why: 'start', moved: 0 })
   })
+  it('is as hard as he chose it last, on every day, as long as nobody knows how strong he is', () => {
+    const time = calendar(6), tab = openTab(time), days = [6, 5, 4, 3].map(dateAt) as [string, string, string, string], [today, second, third] = days
+    const rungs = () => days.map(day => tab.rungFor(day).rung)
+    for (let i = 0; i < 7; i++) tab.changeRung(today, 1)
+    tab.finishGame(dayId(today, 8), { elapsed: 3 * MINUTE, clean: true, hints: 0 })
+    // The next board is not the first one again.
+    expect([rungs(), tab.rungFor(second)]).toEqual([[8, 8, 8, 8], { rung: 8, why: 'chosen', moved: 0 }])
+    tab.changeRung(second, 1)
+    tab.changeRung(third, 1); tab.changeRung(third, 1)
+    expect(rungs()).toEqual([8, 9, 11, 11])
+    // The last choice is that of the day that he has touched last, whatever he chose there before.
+    tab.changeRung(second, -1); tab.changeRung(second, -1)
+    expect(rungs()).toEqual([8, 7, 11, 7])
+    // From the next day on his boards tell, and only a day that he chose himself stays as it was.
+    time.day.value = 7
+    expect(['fits', 'chosen', 'chosen', 'fits']).toEqual([dateAt(7), second, third, days[3]].map(day => tab.rungFor(day).why))
+    // And with the page the choice is gone.
+    expect(openTab(calendar(6)).rungFor(second)).toEqual({ rung: 1, why: 'start', moved: 0 })
+  })
   describe('stays the one that he was offered first on the day', () => {
     type Tab = ReturnType<typeof openTab>
     /** What he sees of it. The chance is that of the moment. */
@@ -221,7 +243,7 @@ describe('the board of a day', () => {
     /** So many days somebody who finds everything plays the board of the day, and on the last evening he leaves these boards. This is the next morning. */
     function morning(days = 4, left = ['3-3', '3-4', '3-5'], shelf?: Shelf) {
       const time = calendar(), tab = openTab({ ...time, ...(shelf && { shelf }) })
-      for (; time.day.value < days; time.day.value++) { const { rung } = tab.rungFor(time.today()); tab.finishGame(dayId(time.today(), rung), { elapsed: parTime(USUAL[rung - 1]!.effort), clean: true }) }
+      for (; time.day.value < days; time.day.value++) { const { rung } = tab.rungFor(time.today()); tab.finishGame(dayId(time.today(), rung), { elapsed: parTime(USUAL[rung - 1]!.effort), clean: true, hints: 0 }) }
       time.day.value = days - 1
       time.hour.value = 22
       for (const id of left) tab.saveGame(id, filled(id, 30), MINUTE)
@@ -231,7 +253,7 @@ describe('the board of a day', () => {
     }
     /** How much a board that was left weighs is the matter of skill.ts. So there are several stories, and at least one of them has to show what the test is about. */
     const stories = [3, 4, 5, 6].flatMap(days => [['3-3'], ['3-3', '3-4', '3-5'], ['4-3', '4-4', '4-5']].map((left): [number, string[]] => [days, left]))
-    const finish = (tab: Tab, id: string) => { tab.finishGame(id, { elapsed: parTime(stageOf(id)!.effort), clean: true }) }
+    const finish = (tab: Tab, id: string) => { tab.finishGame(id, { elapsed: parTime(stageOf(id)!.effort), clean: true, hints: 0 }) }
     it.each<[string, (tab: Tab, id: string) => void]>([
       ['goes on with a board that he had left', (tab, id) => { tab.saveGame(id, filled(id, 35), 2 * MINUTE) }],
       ['finishes it', finish],
@@ -336,7 +358,8 @@ describe('the board of a day', () => {
     tab.setSetting('daily', 7)
     expect(tab.rungFor(dateAt(9))).toEqual({ rung: 7, why: 'fixed', moved: 0 })
     tab.changeRung(dateAt(9), -1)
-    expect(tab.rungFor(dateAt(9))).toEqual({ rung: 6, why: 'chosen', moved: 0 })
+    // One day of his own choice changes none of the others.
+    expect([9, 8].map(day => tab.rungFor(dateAt(day)))).toEqual([{ rung: 6, why: 'chosen', moved: 0 }, { rung: 7, why: 'fixed', moved: 0 }])
     expect(openTab({ ...time, shelf: tab.shelf }).rungFor(dateAt(9)).rung).toBe(7)
     const name = nameOf(null), entry = JSON.parse(tab.shelf.getItem(name)!)
     for (const daily of [13, -1, 2.5, '7', null]) {
@@ -344,6 +367,18 @@ describe('the board of a day', () => {
       const next = openTab({ ...time, shelf: tab.shelf })
       expect([next.session.settings.daily, next.rungFor(dateAt(9)).rung]).toEqual([0, 1])
     }
+  })
+  it('is the one that he has just set, whatever he had chosen for a day before', () => {
+    const time = calendar(9), tab = openTab(time), day = time.today()
+    tab.changeRung(day, 1)
+    tab.setSetting('sound', true)
+    expect(tab.rungFor(day)).toEqual({ rung: 2, why: 'chosen', moved: 0 })
+    tab.setSetting('daily', 8)
+    expect(tab.rungFor(day)).toEqual({ rung: 8, why: 'fixed', moved: 0 })
+    tab.changeRung(day, 1)
+    expect(tab.rungFor(day)).toEqual({ rung: 9, why: 'chosen', moved: 0 })
+    tab.setSetting('daily', 0)
+    expect(tab.rungFor(day)).toEqual({ rung: 1, why: 'start', moved: 0 })
   })
   it('is followed by whatever reads it, also when midnight has passed', async () => {
     const time = calendar(), tab = openTab(time), seen: string[] = []
@@ -361,25 +396,19 @@ describe('the board of a day', () => {
   })
   it('is offered where the browser keeps nothing, and where its clock is wrong', () => {
     const time = calendar(5), nowhere = createSession({ ...time, shelf: () => { throw new Error('forbidden') } })
-    nowhere.finishGame(dayId(dateAt(5), 1), { elapsed: MINUTE, clean: true })
+    nowhere.finishGame(dayId(dateAt(5), 1), { elapsed: MINUTE, clean: true, hints: 0 })
     expect([nowhere.rungFor(dateAt(5)), nowhere.session.archive.played.size]).toEqual([{ rung: 1, why: 'finished', moved: 0 }, 1])
     for (const today of ['1970-01-01', '2099-12-31']) {
       const tab = openTab({ today: () => today, now: () => Date.parse(`${today}T12:00:00Z`) })
-      tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+      tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
       expect(tab.rungFor(dateAt(0)), today).toEqual({ rung: 1, why: 'start', moved: 0 })
       expect(tab.session.archive.days, today).toBeGreaterThan(0)
     }
   })
   it('leaves a record that knows how many hints there were', () => {
-    const { givens } = stageOf('1-1')!, { shape, grid } = decode(givens)!, game = countHint(countHint(newGame({ stage: '1-1', shape, givens: grid, solution: grid }))), state = joinRun(pack(game), newRun('guided')), tab = openTab()
-    const finish = (id: string, how: Parameters<typeof tab.finishGame>[1]) => tab.finishGame(id, how).record.hints
-    // The page says it, else the last copy does. Without a copy nobody knows.
-    tab.saveGame('1-1', state, 1000)
-    expect(finish('1-1', { elapsed: MINUTE, clean: false })).toBe(2)
-    tab.saveGame('1-2', state, 1000)
-    expect(finish('1-2', { elapsed: MINUTE, clean: false, hints: 5 })).toBe(5)
-    expect(finish('1-3', { elapsed: MINUTE, clean: false })).toBeUndefined()
-    expect(finish('1-4', { elapsed: MINUTE, clean: true })).toBe(0)
+    const tab = openTab(), finish = (id: string, hints: number) => tab.finishGame(id, { elapsed: MINUTE, clean: !hints, hints }).record.hints
+    // The fewest of all finishes stay.
+    expect([finish('1-1', 5), finish('1-1', 2), finish('1-1', 3), finish('1-2', 0)]).toEqual([5, 2, 2, 0])
     expect(openTab({ shelf: tab.shelf }).session.records.get('1-1')!.hints).toBe(2)
   })
   it('has a factor in the ranking of its day, which a board of the campaign has not', () => {
@@ -400,7 +429,7 @@ describe('the board of a day', () => {
   it('has that factor from five boards on, and one before which he may still be sitting is none of them', () => {
     const time = calendar(), tab = openTab(time)
     time.hour.value = 22
-    for (const id of ['1-1', '1-2', '1-3', '1-4']) tab.finishGame(id, { elapsed: parTime(stageOf(id)!.effort), clean: true })
+    for (const id of ['1-1', '1-2', '1-3', '1-4']) tab.finishGame(id, { elapsed: parTime(stageOf(id)!.effort), clean: true, hints: 0 })
     tab.saveGame('1-5', filled('1-5', 20), MINUTE)
     time.day.value = 1
     const factors = [0, 3].map(hour => { time.hour.value = hour; return tab.fitFor(dayId(time.today(), 9)) })
@@ -433,7 +462,7 @@ describe('with an account', () => {
     const tab = openTab({ at: world.browser() })
     await tab.start()
     tab.saveGame('1-1', A, 1000)
-    tab.finishGame('1-2', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-2', { elapsed: MINUTE, clean: true, hints: 0 })
     expect(await tab.signIn({ ...login(), password: 'wrong' })).toBe('invalid_credentials')
     expect(tab.session.player).toBeNull()
     expect(await tab.signIn(login())).toBeNull()
@@ -452,7 +481,7 @@ describe('with an account', () => {
   it('asks before something is lost, and stays signed in when the server cannot be told', async () => {
     const tab = await signedIn()
     tab.line(false)
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     expect(await tab.signOut()).toBe('unsaved')
     expect(tab.session.sync).toBe('offline')
     expect(await tab.signOut(true)).toBe('offline')
@@ -547,6 +576,27 @@ describe('with an account', () => {
     await until(() => expect(world.rows('SELECT settings FROM players')[0]!.settings).toContain('"large":true'))
     expect((await signedIn()).session.settings.large).toBe(true)
   })
+  it('goes on without the boards of the first hours, whose ids had no rung', async () => {
+    const at = world.browser(), then = openTab({ at }), day = 'd-2026-12-27', shelf = then.shelf as ReturnType<typeof openShelf>
+    await then.start()
+    await then.signIn(login())
+    then.finishGame('1-2', { elapsed: MINUTE, clean: true, hints: 0 }); then.finishGame(`${day}-5`, { elapsed: MINUTE, clean: true, hints: 0 })
+    then.saveGame('1-1', A, 1000); then.saveGame(`${day}-6`, B, 1000)
+    await saved(then)
+    then.elsewhere()
+    // As the browser and the account have them from then: one id for the record, the board in progress and the notes of the sync.
+    for (const [key, text] of shelf.all) shelf.all.set(key, text.replaceAll(/(d-2026-12-27)-[56]/g, '$1'))
+    world.db.raw.exec(`UPDATE records SET stage = '${day}' WHERE stage LIKE 'd-%'; UPDATE games SET stage = '${day}' WHERE stage LIKE 'd-%'`)
+
+    const now = openTab({ at, shelf })
+    expect([...now.session.archive.played, ...now.session.games.keys()]).toEqual(['1-1'])
+    await now.start()
+    await saved(now)
+    expect([[...now.session.records.keys()], [...now.session.games.keys()], now.session.conflicts]).toEqual([['1-2'], ['1-1'], []])
+    // The notes hold from now on. Without them each visit would compare everything again, and ask about boards that have grown here.
+    expect(openStore(() => shelf).notes()).not.toBeNull()
+    expect(world.rows('SELECT stage FROM records ORDER BY stage')).toEqual([{ stage: '1-2' }, { stage: day }])
+  })
   it('goes on in another tab without a question', async () => {
     const at = world.browser(), one = openTab({ at }), two = openTab({ at, shelf: one.shelf })
     await one.start()
@@ -618,7 +668,7 @@ describe('with an account', () => {
   it('remembers what the server says of his skill in the answer to a run', async () => {
     const time = calendar(3), tab = openTab({ ...time, at: world.browser() })
     await tab.start()
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     await tab.signIn(login())
     await saved(tab)
     time.day.value = 4
@@ -645,7 +695,7 @@ describe('with an account', () => {
       tab.line(false)
       turn(6)
       const first = tab.session.fit, factor = (rung: number, day = time.today()) => tab.fitFor(dayId(day, rung)), stays = { rung: first.rung, moved: first.moved }
-      for (const id of left) tab.finishGame(id, { elapsed: 9 * MINUTE, clean: true })
+      for (const id of left) tab.finishGame(id, { elapsed: 9 * MINUTE, clean: true, hints: 0 })
       for (const { session } of [tab, openTab({ ...time, shelf: tab.shelf })]) expect(session.fit).toMatchObject(stays)
       expect([factor(first.rung), factor(first.rung - first.moved, dateAt(5)), factor(first.rung - 2)]).toEqual([1, 1, 0.64])
 
@@ -671,7 +721,7 @@ describe('with an account', () => {
   })
   it('is another one after another player has signed in', async () => {
     const tab = await signedIn()
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     await saved(tab)
     await tab.signOut()
     expect(await tab.signIn(login(GRACE))).toBeNull()
@@ -682,7 +732,7 @@ describe('with an account', () => {
   it('says when the session is over, and goes on after a new sign-in', async () => {
     const tab = await signedIn()
     world.db.raw.exec('DELETE FROM sessions')
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     await until(() => expect(tab.session.sync).toBe('signed-out'))
     expect(tab.stateOf('1-1')).toBe('clean')
     expect(await tab.signIn(login())).toBeNull()
@@ -700,7 +750,7 @@ describe('with an account', () => {
       await exchange(tab)
       over()
       tab.saveGame('1-1', B, 2000)
-      tab.finishGame('1-2', { elapsed: MINUTE, clean: true })
+      tab.finishGame('1-2', { elapsed: MINUTE, clean: true, hints: 0 })
       tab.setSetting('large', true)
       await ended(tab)
       return tab
@@ -717,7 +767,7 @@ describe('with an account', () => {
       expect(tab.session.player).toMatchObject({ username: GRACE.username })
       expect([tab.session.records.size, tab.session.games.size, tab.session.settings]).toEqual([0, 0, DEFAULTS])
       expect(tab.exportFile().size).toBeLessThan(100)
-      tab.finishGame('1-3', { elapsed: MINUTE, clean: false })
+      tab.finishGame('1-3', { elapsed: MINUTE, clean: false, hints: 1 })
       await saved(tab)
       expect(await tab.signOut()).toBeNull()
       expect([tab.session.records.size, tab.session.games.size, keysOf(tab)]).toEqual([0, 0, [nameOf({ id: idOf(ADA) })]])
@@ -741,7 +791,7 @@ describe('with an account', () => {
       await exchange(tab)
       isFirst(tab)
       over()
-      tab.finishGame('1-4', { elapsed: MINUTE, clean: false })
+      tab.finishGame('1-4', { elapsed: MINUTE, clean: false, hints: 1 })
       await ended(tab)
       expect(await tab.signIn(login(GRACE))).toBeNull()
       await saved(tab)
@@ -764,7 +814,7 @@ describe('with an account', () => {
     })
     it('nothing stays when the account has everything', async () => {
       const tab = await signedIn()
-      tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+      tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
       tab.saveGame('1-2', A, 1000)
       await exchange(tab)
       over()
@@ -785,7 +835,7 @@ describe('with an account', () => {
   })
   it('is deleted there and here', async () => {
     const tab = await signedIn()
-    tab.finishGame('1-1', { elapsed: MINUTE, clean: true })
+    tab.finishGame('1-1', { elapsed: MINUTE, clean: true, hints: 0 })
     await saved(tab)
     expect(await tab.erase()).toBeNull()
     expect(tab.session.player).toBeNull()
@@ -798,8 +848,8 @@ describe('with an account', () => {
   })
 })
 
-describe('what the game page keeps beside the progress', () => {
-  const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view'], OTHERS = ['ag-sudoku:locale', 'theme']
+describe('what the pages keep beside the progress', () => {
+  const BESIDE = ['ag-sudoku:own', 'ag-sudoku:hand', 'ag-sudoku:view', 'ag-sudoku:told'], OTHERS = ['ag-sudoku:locale', 'theme']
   const played = (tab: ReturnType<typeof openTab>) => { for (const key of [...BESIDE, ...OTHERS]) tab.shelf.setItem(key, 'x') }
   const kept = (tab: ReturnType<typeof openTab>) => [...BESIDE, ...OTHERS].filter(key => tab.shelf.getItem(key) !== null)
 
@@ -841,6 +891,6 @@ describe('the great board', () => {
     const ids = Array.from({ length: LEVEL_COUNT * STAGE_COUNT }, (_, i) => stageId(Math.floor(i / STAGE_COUNT) + 1, i % STAGE_COUNT + 1))
     expect(ids.map(greatCell)).toEqual(ids.map((_, i) => i))
     expect(ids.map(greatSign).join('')).toBe(encode(GREAT))
-    expect([greatSign('d-2026-12-27'), greatCell('d-2026-12-27')]).toEqual(['', -1])
+    expect([greatSign('d-2026-12-27-5'), greatCell('d-2026-12-27-5')]).toEqual(['', -1])
   })
 })

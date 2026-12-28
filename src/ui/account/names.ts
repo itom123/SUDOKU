@@ -1,12 +1,13 @@
-import { dateOf } from '../../game/campaign.ts'
-import { localeTag, t } from '../../i18n/index.ts'
+import { dayOf } from '../../game/campaign.ts'
+import { listed, localeTag, t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
 import type { Session } from '../app/session.ts'
+import { dayNamed } from '../level/days.ts'
 
-/** What a board is called in a sentence: `7-3`, or the daily board with its day. */
+/** What a board is called in a sentence: `7-3`, or the daily board with its day and how hard it is. */
 export function boardName(id: string): string {
-  const date = dateOf(id)
-  return date ? `${t('daily')} ${new Intl.DateTimeFormat(localeTag.value, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))}` : id
+  const day = dayOf(id)
+  return day ? listed(`${t('daily')} ${dayNamed(day.date)}`, t('days.level', { n: day.rung })) : id
 }
 /** A time that only grows: to the second at first, from ten hours on in full hours. */
 export const longTime = (ms: number): string =>

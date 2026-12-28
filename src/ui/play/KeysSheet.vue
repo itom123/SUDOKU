@@ -1,10 +1,10 @@
 <template>
-  <!-- What the keyboard can do. -->
+  <!-- What the keyboard can do, at a board or on the ring of the days. -->
   <Sheet :title="t('tool.keys')" @close="$emit('close')">
     <dl class="play-key-list">
       <div v-for="line in lines" :key="line.word"><dt><kbd v-for="(cap, i) in line.caps" :key="i">{{ cap.text }}<template v-if="cap.arrow"><Icon class="play-key-arrow" name="arrowRight" :style="{ rotate: `${ARROWS[cap.arrow].turn}deg` }" /><span class="sr-only">{{ t(ARROWS[cap.arrow].word) }}</span></template></kbd></dt><dd>{{ t(line.word) }}</dd></div>
     </dl>
-    <p v-if="!letters" class="play-key-off">{{ t('keys.off') }}</p>
+    <p v-if="!letters" class="play-key-off">{{ t(about === 'days' ? 'keys.offSigns' : 'keys.off') }}</p>
   </Sheet>
 </template>
 <script setup lang="ts">
@@ -15,22 +15,26 @@ import Sheet from '../account/Sheet.vue'
 import Icon from '../parts/Icon.vue'
 
 /** `n`: the signs of this board. `letters`: the single letters are commands. */
-const props = defineProps<{ n: number; notes: boolean; letters: boolean }>()
+const props = withDefaults(defineProps<{ about?: 'board' | 'days'; n?: number; notes?: boolean; letters: boolean }>(), { about: 'board', n: 9 })
 defineEmits<{ close: [] }>()
 const mac = /Mac|iP(hone|ad)/.test(navigator.platform)
 /** One arrow, turned: the fonts have only two of the four. */
 const ARROWS = { up: { turn: -90, word: 'viewUp' }, down: { turn: 90, word: 'viewDown' }, left: { turn: 180, word: 'viewLeft' }, right: { turn: 0, word: 'viewRight' } } as const
 interface Cap { text?: string; arrow?: keyof typeof ARROWS }
 const capsOf = (keys: readonly (string | Cap)[]): Cap[] => keys.map(key => (typeof key === 'string' ? { text: key } : key))
+type Line = [Key, (string | Cap)[]]
+const DAYS: Line[] = [
+  ['keys.day', [{ arrow: 'left' }, { arrow: 'right' }]], ['keys.week', [{ arrow: 'up' }, { arrow: 'down' }]], ['keys.monthEnds', ['Home', 'End']], ['keys.month', [{ text: 'Page', arrow: 'up' }, { text: 'Page', arrow: 'down' }]], ['keys.play', ['Enter']],
+]
+const DAY_SIGNS: Line[] = [['keys.easier', ['−', '+']], ['keys.today', ['T']], ['keys.left', ['L']], ['keys.months', ['M']], ['keys.list', ['?']]]
 const lines = computed(() => {
   const digits = '1–9', signs = props.n > 9 ? [digits, `A${props.n > 10 ? `–${symbol(props.n)}` : ''}`] : [digits]
-  type Line = [Key, (string | Cap)[]]
-  const always: Line[] = [
+  const always: Line[] = props.about === 'days' ? DAYS : [
     ['keys.move', [{ arrow: 'up' }, { arrow: 'down' }, { arrow: 'left' }, { arrow: 'right' }]], ['keys.box', [{ text: 'Page', arrow: 'up' }, { text: 'Page', arrow: 'down' }]], ['keys.ends', ['Home', 'End']], ['keys.sign', signs],
     ...(props.notes ? [['keys.corner', ['Shift', digits]], ['keys.centre', [mac ? 'Cmd' : 'Ctrl', digits]]] as Line[] : []),
     ['keys.penTurn', [t('keys.space')]], ['keys.erase', ['Delete', '0']], ['keys.out', ['Esc']],
   ]
-  const letters: Line[] = [
+  const letters: Line[] = props.about === 'days' ? DAY_SIGNS : [
     ['keys.pens', props.notes ? ['Z', 'X', 'V', 'N'] : ['Z', 'N']], ['keys.empty', ['J']], ['keys.undo', ['U', 'Y']], ['keys.hint', ['H']], ['keys.check', ['K']], ['keys.pause', ['P']], ['keys.only', ['G']],
     ...(props.n > 10 ? [['keys.view', ['Q']]] as Line[] : []), ['keys.where', ['W']], ['keys.missing', ['M']], ['keys.read', ['R', 'L', 'O']], ['keys.list', ['?']],
   ]

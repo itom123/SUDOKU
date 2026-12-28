@@ -16,7 +16,7 @@ export const common = area({
   ko: {
     game: '스도쿠', marks: '주요 화면', markDaily: '오늘의 판', close: '닫기', cancel: '취소', back: '뒤로', done: '완료', retry: '다시 시도',
     language: '언어', toHome: '홈', skip: '본문 바로가기',
-    daily: '오늘의 판', lessons: '기법', history: '역사', record: '기록', about: '소개', settings: '설정',
+    daily: '매일 한 판', lessons: '기법', history: '역사', record: '기록', about: '소개', settings: '설정',
     missingTitle: '찾는 페이지가 없습니다', missingAct: '홈으로 돌아가기',
   },
 })

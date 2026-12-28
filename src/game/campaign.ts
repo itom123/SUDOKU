@@ -32,10 +32,8 @@ export function dayOf(id: string): { date: string; rung: number } | null {
   const [, date = '', rung] = /^d-(20\d\d-\d\d-\d\d)-([1-9]|1[0-2])$/.exec(id) ?? []
   return Number.isNaN(dayNumber(date)) ? null : { date, rung: Number(rung) }
 }
-/** The old form of the id, from the time when a day had one board. It goes with src/data/boards/daily.json. */
-export const dailyId = (date: string): string => `d-${date}`
-/** The day of a board of a day as YYYY-MM-DD, whatever its rung; null for anything else, a day that does not exist too. */
-export const dateOf = (id: string): string | null => dayOf(id)?.date ?? (id.startsWith('d-') && id.length === 12 && isStage(id) ? id.slice(2) : null)
+/** The day alone, as YYYY-MM-DD. */
+export const dateOf = (id: string): string | null => dayOf(id)?.date ?? null
 export const shapeOfLevel = (level: number): ShapeKey => (level < 10 ? '9' : level === 10 ? '10' : level === 11 ? '12' : '15')
 
 export const finishedIn = (done: Ids, level: number): number => STAGE_NUMBERS.filter(stage => done.has(stageId(level, stage))).length

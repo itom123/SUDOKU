@@ -3,7 +3,7 @@
  * of a process can change its time zone. It prints what it found wrong.
  */
 import { rng } from '../../src/engine/rng.ts'
-import { dailyId } from '../../src/game/campaign.ts'
+import { dateOf, dayId } from '../../src/game/campaign.ts'
 import { dateHere, dayAfter, daysInTime, streakOf, type StageRecord } from '../../src/game/records.ts'
 
 /** Summer time that begins at midnight, at two or at half past; clocks that move by half an hour; the first and the last zone on Earth. */
@@ -12,6 +12,8 @@ const ZONES = ['Europe/London', 'America/New_York', 'America/Santiago', 'America
 const MINUTE = 60_000, HOUR = 60 * MINUTE, START = Date.UTC(2026, 11, 21, 12), random = rng('zones'), faults: string[] = []
 const check = (good: boolean, what: () => string) => { if (!good && faults.length < 20) faults.push(what()) }
 const live = (zone: string) => { process.env.TZ = zone }
+/** The board of a day, finished at this moment. */
+const finish = (records: Map<string, StageRecord>, date: string, at: number) => { const stage = dayId(date, 5); records.set(stage, { stage, first: at, best: 1, clean: true, plays: 1 }) }
 /** The date in a zone as the platform's own calendar writes it. */
 const calendar = new Map(ZONES.map(zone => [zone, new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })]))
 const dateIn = (zone: string, at: number): string => calendar.get(zone)!.format(at)
@@ -42,7 +44,7 @@ for (const zone of ZONES) {
     if (look) { const { now, today } = streakOf(records, date); check(now === count && !today, () => `${zone}: ${now} days before the board of ${date} instead of ${count}`) }
     if (random() < 0.03) { count = 0; continue }
     const at = [first, last, first + random.int(last - first)][random.int(3)]!
-    records.set(dailyId(date), { stage: dailyId(date), first: at, best: 1, clean: true, plays: 1 })
+    finish(records, date, at)
     longest = Math.max(longest, ++count)
     if (look) { const streak = streakOf(records, dateHere(at)); check(streak.now === count && streak.longest === longest && streak.today, () => `${zone}: ${JSON.stringify(streak)} on ${date} instead of ${count} and ${longest}`) }
   }
@@ -57,8 +59,8 @@ for (let journey = 0; journey < 30; journey++) {
     live(ZONES[random.int(ZONES.length)]!)
     const today = dateHere(at)
     first ||= today
-    for (let date = today; date >= first && !records.has(dailyId(date)); date = dayAfter(date, -1)) records.set(dailyId(date), { stage: dailyId(date), first: at, best: 1, clean: true, plays: 1 })
-    const latest = [...records.keys()].sort().at(-1)!.slice(2)
+    for (let date = today; date >= first && !records.has(dayId(date, 5)); date = dayAfter(date, -1)) finish(records, date, at)
+    const latest = dateOf([...records.keys()].sort().at(-1)!)
     if (latest === today) { const lived = Math.round((Date.parse(today) - Date.parse(first)) / 24 / HOUR) + 1, { now } = streakOf(records, today); check(now === lived, () => `journey ${journey}: ${now} days instead of ${lived} on ${today}`) }
   }
 }

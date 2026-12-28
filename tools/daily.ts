@@ -285,10 +285,10 @@ export function readStock(): Map<string, string> {
 }
 /** The mark of a board: all its copies have the same one, see kinOf. */
 const markOf = (givens: string): string => { const { shape, grid } = decode(givens)!; return kinOf(shape, solverFor(shape)(grid).solution!) }
-/** The marks of the boards of the campaign, and of the old bank as long as it is there. */
+/** The marks of the boards of the campaign, with their ids. */
 export function readMarks(): Map<string, string> {
-  const bank = 'src/data/boards/daily.json', { levels } = JSON.parse(read('src/data/boards/campaign.json')) as { levels: { stages: (BoardFile & { id: string })[] }[] }, { days } = (existsSync(at(bank)) ? JSON.parse(read(bank)) : { days: [] }) as { days: BoardFile[][] }
-  return new Map([...levels.flatMap(({ stages }) => stages.map(({ id, givens }): [string, string] => [markOf(givens), id])), ...days.flatMap((list, day) => list.map(({ givens }, week): [string, string] => [markOf(givens), `bank ${day + 1}-${week + 1}`]))])
+  const { levels } = JSON.parse(read('src/data/boards/campaign.json')) as { levels: { stages: (BoardFile & { id: string })[] }[] }
+  return new Map(levels.flatMap(({ stages }) => stages.map(({ id, givens }): [string, string] => [markOf(givens), id])))
 }
 /** The boards of the days around a day, where no figure may come back. */
 const around = (days: ReadonlyMap<string, readonly DayBoard[]>, date: string): { date: string; rung: number; givens: string }[] =>

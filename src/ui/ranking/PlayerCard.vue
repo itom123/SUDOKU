@@ -1,12 +1,13 @@
 <template>
-  <!-- One player on the instrument: his tape is the ring, his rank the reading. Compare puts one's own ring inside his. Whatever is compared stands in one order: you, then the other. -->
+  <!-- One player on the instrument: his tape is the ring, his rank the reading. Compare puts one's own ring inside his. Whatever is compared stands in one order: you, then the other.
+       Where there is nothing to read, one sentence stands in the place of the numbers, and the hub leads back. -->
   <section ref="root" class="player-card" :data-compare="compared || undefined" :data-bends="bent ? '' : undefined" :data-zone="zoneOf(board.level)" :style="{ '--both': Math.max(ahead.text.length, board.id.length) }" @keydown.esc="$emit('close')" @pointerdown.capture="straighten()">
-    <h2 ref="title" class="sr-only" tabindex="-1">{{ row ? listed(name, t('rank.card', { n: rank })) : said }}</h2>
+    <h2 ref="title" class="sr-only" tabindex="-1">{{ listed(name, played ? t('rank.card', { n: rank }) : said) }}</h2>
     <svg class="player-card-tones" width="0" height="0" aria-hidden="true"><pattern id="rank-half" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1.5v1.5h-1.5zM1.5 1.5h1.5v1.5h-1.5z" /></pattern></svg>
-    <Instrument :marks="marks" :at="at" :name="compared ? t('rank.ahead') : name || '\u00a0'" :typed="!compared && Boolean(row?.name)" :heading="row ? undefined : said || undefined" :big="compared ? ahead.text : rank" :shares="compared ? ahead.shares : [1]" :left="left" :right="right" :score="score"
+    <Instrument :marks="marks" :at="at" :name="compared ? t('rank.ahead') : name || '\u00a0'" :typed="!compared && Boolean(row?.name)" :heading="said || undefined" :big="compared ? ahead.text : rank" :shares="compared ? ahead.shares : [1]" :left="left" :right="right" :score="score"
       :hub="hub" :words="words" :label="t('rank.ring', { name })" :spoken="spoken" @turn="turn" @settle="seen = $event" @press="press">
       <template #figure>
-        <div v-if="row" class="player-card-figure">
+        <div v-if="played" class="player-card-figure">
           <Modes :bars="bars" />
           <BoardFigure :shape="shown.shape" :givens="shown.givens" :full="done" :shut="!done" ticks />
           <p v-if="compared" class="player-card-both"><span>{{ here(mineCard, mine)[0] }}</span><span>{{ board.id }}</span><span>{{ here(card, row)[0] }}</span></p>
@@ -16,7 +17,7 @@
       <!-- On a wide window the two players stand under the reading, and what is known of the board under the needle hangs under the second number. -->
       <template #under><div v-if="compared" class="player-card-sums"><Modes :bars="bars" /></div></template>
       <template #beside>
-        <div v-if="row" class="player-card-side">
+        <div v-if="played" class="player-card-side">
           <Modes v-if="!compared" :bars="bars" />
           <p v-for="(side, i) in sides" :key="i"><component :is="side.typed ? 'bdi' : 'span'">{{ side.name }}</component><span>{{ apart(...side.here.slice(0, 2)) }}</span><span class="player-card-more">{{ apart(...side.here.slice(2)) }}</span></p>
         </div>
@@ -65,8 +66,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; compare: [] }>()
 const STATES: readonly MarkState[] = ['locked', 'open', 'started', 'done']
-const name = computed(() => (props.row ? nameOf(props.row) : '')), rank = computed(() => (props.row?.boards ? String(props.row.rank) : props.row ? '–' : ''))
-const said = computed(() => (props.trouble ? t(props.trouble === 'not_found' ? 'rank.gone' : props.trouble === 'offline' ? 'rank.offline' : 'rank.failed') : ''))
+/**
+ * Whose numbers stand here. The card knows the campaign alone, so somebody who is ranked on boards of a day only has none. A page of zeros would
+ * make him look weak, and he may lead the day. One's own card stays as it is, because it leads to the record.
+ */
+const played = computed(() => (props.row?.boards || props.row?.me ? props.row : null))
+const name = computed(() => (props.row ? nameOf(props.row) : '')), rank = computed(() => (played.value?.boards ? String(played.value.rank) : played.value ? '–' : ''))
+const said = computed(() => (played.value ? '' : props.row ? t('rank.onlyDays') : props.trouble ? t(props.trouble === 'not_found' ? 'rank.gone' : props.trouble === 'offline' ? 'rank.offline' : 'rank.failed') : ''))
 const words = computed(() => LEVEL_TEXTS.map(level => `${level.level} ${pick(level.name)}`))
 
 /* ----- the ring and the board under its needle, which starts on the best one. As long as the card has not come that is reckoned from the tape, which knows how strong each run was */
@@ -82,10 +88,10 @@ function turn(to: number): void { turned = true; straighten(); at.value = to }
 const board = computed(() => STAGES[at.value]!)
 /** The board of the figure. While the ring turns, it is still the one before. */
 const seen = ref(at.value), shown = computed(() => STAGES[seen.value]!), done = computed(() => marks.value[seen.value]!.state !== 'locked')
-/** What is known of a player on this board: everything of his twelve best, of the others the mode. */
+/** What is known of a player on this board: everything of his twelve best, of the others the mode. How well a board fitted him is a part of its score as well, where that made a difference. */
 function here(card: PlayerCard | null, row: RankRow | null): string[] {
   const run = card?.best.find(run => run.stage === board.value.id), mark = readTape(row?.tape ?? '')[at.value]
-  if (run) return [number(run.score.total), clock(run.elapsed), t('rank.slipsHere', { n: run.slips }), t(`rank.${run.mode}`)]
+  if (run) return [number(run.score.total), clock(run.elapsed), t('rank.slipsHere', { n: run.slips }), t(`rank.${run.mode}`), ...(run.score.fit === 1 ? [] : [`× ${number(run.score.fit)} ${t('sum.fit')}`])]
   return [mark ? t(`rank.${mark.mode}`) : t('rank.notDone')]
 }
 const spoken = computed(() => (compared.value ? listed(board.value.id, `${t('rank.you')}: ${listed(...here(props.mineCard, props.mine))}`, `${name.value}: ${listed(...here(props.card, props.row))}`) : listed(board.value.id, ...here(props.card, props.row))))
@@ -93,8 +99,8 @@ const spoken = computed(() => (compared.value ? listed(board.value.id, `${t('ran
 /* ----- one player, or two of them */
 const compared = ref(false)
 function press() {
-  if (!props.row) { emit('close'); return }
-  if (props.row.me) { go('/record'); return }
+  if (!played.value) { emit('close'); return }
+  if (played.value.me) { go('/record'); return }
   straighten()
   compared.value = !compared.value
   if (!compared.value) return
@@ -106,17 +112,17 @@ function press() {
 }
 const ahead = computed(() => { const { mine, theirs } = lead(props.mine?.tape ?? '', props.row?.tape ?? ''), all = Math.max(1, mine + theirs); return { text: `${mine}:${theirs}`, shares: [mine / all, theirs / all] } })
 const hub = computed((): HubWords => {
-  if (!props.row) return { word: said.value ? t('back') : t('rank.compare'), line: '', off: !said.value }
+  if (!played.value) return { word: said.value ? t('back') : t('rank.compare'), line: '', off: !said.value }
   if (compared.value) return { word: t('done'), line: '' }
   // Nobody is compared with himself: his own card leads to the record.
-  const line = t('rank.score', { n: number(props.row.score) })
-  return props.row.me ? { word: t('record'), line } : { word: t('rank.compare'), line, off: !props.mine }
+  const line = t('rank.score', { n: number(played.value.score) })
+  return played.value.me ? { word: t('record'), line } : { word: t('rank.compare'), line, off: !props.mine }
 })
 /** While two are compared, their points stand beside their names, over the bars. */
-const left = computed((): [string, string] => (compared.value || !props.row ? ['', ''] : [props.row.slips.toFixed(1), t('rank.slips')]))
-const right = computed((): [string, string] => (compared.value || !props.row ? ['', ''] : [props.row.tempo.toFixed(2), t('rank.tempo')]))
-const score = computed((): Score | undefined => (compared.value ? { value: board.value.id, name: pick(levelText(board.value.level).name) } : props.row ? { value: String(props.row.boards), over: t('home.of', { n: STAGES.length }) } : undefined))
-const bars = computed(() => (props.row ? [...(compared.value && props.mine ? [{ name: t('rank.you'), points: number(props.mine.score), modes: props.mine.modes }] : []), { name: name.value, typed: Boolean(props.row.name), points: number(props.row.score), modes: props.row.modes }] : []))
+const left = computed((): [string, string] => (compared.value || !played.value ? ['', ''] : [played.value.slips.toFixed(1), t('rank.slips')]))
+const right = computed((): [string, string] => (compared.value || !played.value ? ['', ''] : [played.value.tempo.toFixed(2), t('rank.tempo')]))
+const score = computed((): Score | undefined => (compared.value ? { value: board.value.id, name: pick(levelText(board.value.level).name) } : played.value ? { value: String(played.value.boards), over: t('home.of', { n: STAGES.length }) } : undefined))
+const bars = computed(() => (played.value ? [...(compared.value && props.mine ? [{ name: t('rank.you'), points: number(props.mine.score), modes: props.mine.modes }] : []), { name: name.value, typed: Boolean(played.value.name), points: number(played.value.score), modes: played.value.modes }] : []))
 
 /** The board under the needle, for the second column of a wide window: of one player, or of both. */
 const sides = computed(() => (compared.value ? [{ name: t('rank.you'), typed: false, here: here(props.mineCard, props.mine) }, { name: name.value, typed: Boolean(props.row?.name), here: here(props.card, props.row) }] : [{ name: board.value.id, typed: false, here: here(props.card, props.row) }]))

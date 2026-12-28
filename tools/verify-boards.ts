@@ -1,7 +1,8 @@
 /**
- * Proves the boards of the game from the files that ship. Nothing here comes from the generator: what the boards have to be is
+ * Proves the boards of the campaign from the file that ships. Nothing here comes from the generator: what the boards have to be is
  * read from docs/LEVEL-PLAN.md, and the geometry, the second solver, the figures and the search for copies are written once more.
- * Only the ladder is the engine's own, because the hints of the game are given by it.
+ * Only the ladder is the engine's own, because the hints of the game are given by it. The boards of the days have a check of their
+ * own, node tools/daily.ts check, and it proves each board with `judge` from here.
  *
  *   node tools/verify-boards.ts
  *
@@ -19,9 +20,8 @@ import { SHAPES, type ShapeKey } from '../src/engine/shape.ts'
 import { solverFor } from '../src/engine/solver.ts'
 
 export interface Campaign { version: number; made: string; levels: LevelFile[] }
-export interface Daily { version: number; made: string; days: BoardFile[][] }
 
-const STAGES = 12, WEEKS = 53, DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const STAGES = 12
 const upTo = (count: number): number[] => Array.from({ length: count }, (_, i) => i)
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
@@ -29,7 +29,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 
 type Span = [low: number, high: number]
 export interface PlanRow { level: number; n: number; /** One for each stage. */ tiers: Span[]; givens: Span; /** The givens fall from the first number to the second. */ falling: boolean; effort: Span }
-export interface Plan { levels: PlanRow[]; /** The tier of each weekday. */ days: number[]; /** The givens of a Monday. */ monday: Span }
+export interface Plan { levels: PlanRow[] }
 
 export function readPlan(text: string): Plan {
   const numbers = (cell: string): number[] => (cell.replaceAll(',', '').match(/\d+/g) ?? []).map(Number)
@@ -42,10 +42,9 @@ export function readPlan(text: string): Plan {
     })
     return { level: Number(level), n: numbers(board)[0]!, tiers, givens: numbers(givens) as Span, falling: givens.includes('falling'), effort: numbers(effort) as Span }
   })
-  const days = DAYS.map(day => Number(new RegExp(`${day}(?: tier)? (\\d+)`).exec(text)?.[1])), monday = numbers(/\((\d+ to \d+) givens\)/.exec(text)?.[1] ?? '') as Span
-  const isWhole = levels.length === 12 && levels.every(row => row.effort.length === 2 && row.givens.length === 2 && row.tiers.flat().every(Boolean)) && days.every(Boolean) && monday.length === 2
-  if (!isWhole) throw new Error('docs/LEVEL-PLAN.md does not read as twelve levels and seven days')
-  return { levels, days, monday }
+  const isWhole = levels.length === 12 && levels.every(row => row.effort.length === 2 && row.givens.length === 2 && row.tiers.flat().every(Boolean))
+  if (!isWhole) throw new Error('docs/LEVEL-PLAN.md does not read as twelve levels')
+  return { levels }
 }
 
 // One board --------------------------------------------------------------------------------------------------------------------
@@ -203,7 +202,7 @@ export function twinsIn(boards: readonly { id: string; key: ShapeKey; solution: 
   })
 }
 
-// Levels and days --------------------------------------------------------------------------------------------------------------
+// Levels -----------------------------------------------------------------------------------------------------------------------
 
 const TOLERANCE = 0.04, LIKENESS = 0.8
 /** The only stages that may need a forcing chain. */
@@ -239,53 +238,40 @@ export function levelFaults({ level, n, tiers, givens: [from, to], falling, effo
   return faults
 }
 
-/** Everything that is wrong with the two files. */
-export function faultsOf({ levels, ...campaign }: Campaign, { days, ...daily }: Daily, plan: Plan): string[] {
+/** Everything that is wrong with the file. */
+export function faultsOf({ levels, ...head }: Campaign, plan: Plan): string[] {
   const faults: string[] = [], solved: { id: string; key: ShapeKey; solution: string }[] = []
-  const look = (id: string, key: ShapeKey, board: BoardFile): void => {
-    const { faults: own, solution } = judge(key, board)
-    faults.push(...own.map(text => `${id}: ${text}`))
-    if (solution) solved.push({ id, key, solution })
-  }
-  for (const file of [campaign, daily]) if (!Number.isInteger(file.version) || !/^\d{4}-\d\d-\d\d$/.test(file.made) || Object.keys(file).length !== 2) faults.push(`a file begins with ${JSON.stringify(file)}`)
+  if (!Number.isInteger(head.version) || !/^\d{4}-\d\d-\d\d$/.test(head.made) || Object.keys(head).length !== 2) faults.push(`the file begins with ${JSON.stringify(head)}`)
 
   const ids = levels.flatMap(({ stages }) => stages.map(({ id }) => id)), wanted = plan.levels.flatMap(({ level }) => upTo(STAGES).map(i => `${level}-${i + 1}`))
   if (!same(ids, wanted) || !same(levels.map(({ level, shape }) => [level, Number(shape)]), plan.levels.map(({ level, n }) => [level, n]))) return [...faults, 'the campaign is not 1-1 to 12-12 on the boards of the plan']
   levels.forEach(({ shape, stages }, i) => {
-    stages.forEach(board => look(board.id, shape, board))
+    for (const board of stages) {
+      const { faults: own, solution } = judge(shape, board), { id } = board
+      faults.push(...own.map(text => `${id}: ${text}`))
+      if (solution) solved.push({ id, key: shape, solution })
+    }
     faults.push(...levelFaults(plan.levels[i]!, stages))
   })
   const all = levels.flatMap(({ stages }) => stages), crown = all.at(-1)!
   if (all.some(board => board !== crown && (board.effort >= crown.effort || board.rating > crown.rating))) faults.push(`${crown.id}: is not the hardest of all`)
-
-  if (!same(days.map(list => list.length), DAYS.map(() => WEEKS))) return [...faults, `there are not ${WEEKS} boards for each of seven days`]
-  days.forEach((list, day) => list.forEach((board, week) => {
-    const id = `${DAYS[day]} ${week + 1}`, count = givensIn(board), [low, high] = day ? [25, 30] : plan.monday, before = days[day - 1]?.[week]
-    look(id, '9', board)
-    if (board.tier !== plan.days[day]) faults.push(`${id}: tier ${board.tier}, not ${plan.days[day]}`)
-    if (count < low || count > high) faults.push(`${id}: ${count} givens`)
-    if (board.techniques['forcing-chain']) faults.push(`${id}: needs a forcing chain`)
-    if (before && before.effort >= board.effort) faults.push(`${id}: is not harder than the day before`)
-  }))
   return [...faults, ...twinsIn(solved).map(([id, first]) => `${id}: has the solution of ${first}`)]
 }
 
-/** A line for each level and each weekday. */
-function table({ levels }: Campaign, { days }: Daily): string {
+/** A line for each level. */
+function table({ levels }: Campaign): string {
   const range = (list: number[]): string => (Math.min(...list) === Math.max(...list) ? String(list[0]) : `${Math.min(...list)} to ${Math.max(...list)}`)
-  const line = (name: string, boards: BoardFile[], efforts: string) => [name, range(boards.map(givensIn)), range(boards.map(({ rating }) => rating)), range(boards.map(({ tier }) => tier)), efforts, new Set(boards.map(topOf)).size].map((cell, i) => String(cell).padEnd([10, 11, 12, 8, 26, 0][i]!)).join('')
+  const line = (...cells: (string | number)[]): string => cells.map((cell, i) => String(cell).padEnd([10, 11, 12, 8, 26, 0][i]!)).join('')
   return [
-    `${'level'.padEnd(10)}${'givens'.padEnd(11)}${'rating'.padEnd(12)}${'tier'.padEnd(8)}${'effort of 1, 6, 12'.padEnd(26)}hardest rungs`,
-    ...levels.map(({ level, stages }) => line(String(level), stages, [0, 5, 11].map(i => stages[i]!.effort).join(', '))),
-    ...days.map((list, day) => line(DAYS[day]!, list, range(list.map(({ effort }) => effort)))),
+    line('level', 'givens', 'rating', 'tier', 'effort of 1, 6, 12', 'hardest rungs'),
+    ...levels.map(({ level, stages }) => line(level, range(stages.map(givensIn)), range(stages.map(({ rating }) => rating)), range(stages.map(({ tier }) => tier)), [0, 5, 11].map(i => stages[i]!.effort).join(', '), new Set(stages.map(topOf)).size)),
   ].join('\n')
 }
 
 if (import.meta.main) {
   const read = (path: string): string => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8'), started = performance.now()
-  const campaign = JSON.parse(read('src/data/boards/campaign.json')) as Campaign, daily = JSON.parse(read('src/data/boards/daily.json')) as Daily
-  const faults = faultsOf(campaign, daily, readPlan(read('docs/LEVEL-PLAN.md')))
-  console.log(faults.map(fault => `FAULT ${fault}`).concat(table(campaign, daily)).join('\n'))
-  console.log(`${campaign.levels.flatMap(({ stages }) => stages).length + daily.days.flat().length} boards, ${faults.length} faults, ${((performance.now() - started) / 1000).toFixed(1)} s`)
+  const campaign = JSON.parse(read('src/data/boards/campaign.json')) as Campaign, faults = faultsOf(campaign, readPlan(read('docs/LEVEL-PLAN.md')))
+  console.log(faults.map(fault => `FAULT ${fault}`).concat(table(campaign)).join('\n'))
+  console.log(`${campaign.levels.flatMap(({ stages }) => stages).length} boards, ${faults.length} faults, ${((performance.now() - started) / 1000).toFixed(1)} s`)
   if (faults.length) process.exitCode = 1
 }
