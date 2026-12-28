@@ -7,8 +7,8 @@
       <!-- A sign-in that has ended leaves the data of the account here. There is a way to take them out without signing in again. -->
       <button v-if="session.player && session.sync === 'signed-out'" type="button" class="sheet-line" @click="askLeave">{{ t('signOut') }}<Icon name="logout" flush="right" /></button>
       <a class="sheet-line" href="/record" @click="stay">{{ t('record') }}<span class="settings-count">{{ session.totals.done }} / 144<Icon class="ink-go" name="chevronRight" flush="right" /></span></a>
-      <button v-if="session.player && session.sync !== 'signed-out'" type="button" class="sheet-line" data-level="ranking" @click="level = 'ranking'">{{ t('set.ranking') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
-      <button type="button" class="sheet-line" data-level="board" @click="level = 'board'">{{ t('set.board') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
+      <button v-if="ranked" type="button" class="sheet-line" data-half data-level="ranking" @click="level = 'ranking'">{{ t('set.ranking') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
+      <button type="button" class="sheet-line" :data-half="ranked || undefined" data-level="board" @click="level = 'board'">{{ t('set.board') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <button type="button" class="sheet-line" data-level="daily" @click="level = 'daily'">{{ t('daily') }}<span class="settings-count">{{ session.settings.daily ? t('days.level', { n: session.settings.daily }) : t('set.fits') }}<Icon class="ink-go" name="chevronRight" flush="right" /></span></button>
       <!-- The whole screen, as this browser can give it: at once, or by an icon of its own. Without bars there is nothing to ask for. -->
       <label v-if="way === 'full'" class="sheet-line"><span>{{ t('set.full') }}</span><Switch :model-value="isFull" @update:model-value="turnFull" /></label>
@@ -69,6 +69,8 @@ watch(level, async (now, before) => {
   if (now) frame.value?.toTitle(); else document.querySelector<HTMLElement>(`.sheet [data-level='${before}']`)?.focus()
 })
 const attention = computed(() => attentionOf(session))
+/** Only then is there a line for the ranking, and that of the board has something to share its own with. */
+const ranked = computed(() => session.player !== null && session.sync !== 'signed-out')
 /** Which board of a day the player gets: the one that fits him, or always the same. The levels have the ranks of those of the campaign, and the last three are larger boards. */
 const LEVELS = computed(() => [{ value: 0, label: t('set.fits'), says: t('set.fitsSays') }, ...RUNGS.map(({ rung, shape }) => {
   const { n } = SHAPES[shape], rank = pick(levelText(rung).rank)
@@ -131,4 +133,6 @@ label.sheet-line { cursor: pointer; }
   .sheet-line[data-half] + .sheet-line[data-half] { padding: 4px 16px 4px 8px; border-left: 1px solid var(--ag-wall); }
 }
 @media (max-height: 655px) { .sheet-body > .sheet-line { min-height: 45px; } .sheet-body > .sheet-line[data-two] { min-height: 53px; padding-block: 2px; } }
+/* The lowest phones, as with the bars of the browser: 44 with the hairline. The odd pixel goes under the words, so that they stand on whole ones. */
+@media (max-height: 567px) and (max-width: 639px) { .sheet > .sheet-body > .sheet-line:not([data-two]) { min-height: 44px; padding-bottom: 5px; } }
 </style>
