@@ -246,6 +246,8 @@ function tap(cell: number) {
   .lesson-room > .lesson-acts { grid-row: 3; grid-template-columns: minmax(0, 1fr); }
   .lesson-acts > .ink-button:first-child { --high: 48px; }
 }
+/* From here on there is room for the line more that this can need in Safari, and no word stands alone in the last one. */
+@container (min-width: 1000px) and (min-aspect-ratio: 115 / 100) { .lesson-sentence { text-wrap: pretty; } }
 @container lesson-top (min-width: 300px) { .lesson-top > h1 { font-size: 42px; } }
 /* What is told by colour alone would vanish in forced colours. */
 @media (forced-colors: active) { .lesson-steps > i { border: 1px solid GrayText; } .lesson-steps > i[data-on] { border: 2px solid CanvasText; } }

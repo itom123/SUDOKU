@@ -319,17 +319,20 @@ test('the calendar stands on the axis, its numbers in the middle of their square
   await open(page, '/daily/months')
   for (const [width, height] of isMobile ? [[320, 568], [390, 844]] as const : [[768, 1024], [1440, 900]] as const) {
     await resizeTo(page, width, height)
-    const { off, beside, side, begun } = await page.locator('.month-figure > svg:visible').evaluate(svg => {
+    const { off, beside, side, begun, closed } = await page.locator('.month-figure > svg:visible').evaluate(svg => {
       const middle = (box: DOMRect) => [box.x + box.width / 2, box.y + box.height / 2] as const
       const off = [...svg.querySelectorAll('g')].map(day => { const square = middle(day.querySelector('rect:last-of-type')!.getBoundingClientRect()), number = middle(day.querySelector('text')!.getBoundingClientRect()); return Math.max(Math.abs(square[0] - number[0]), Math.abs(square[1] - number[1])) })
       const boxes = [...svg.querySelectorAll('rect:last-of-type')].map(square => square.getBoundingClientRect()), left = Math.min(...boxes.map(box => box.left)), right = Math.max(...boxes.map(box => box.right))
       const day = svg.querySelector('[data-is=started]')!, [frame, number] = [day.querySelector('rect:last-of-type')!, day.querySelector('text')!].map(part => getComputedStyle(part))
-      return { off: Math.max(...off), beside: (left + right - innerWidth) / 2, side: svg.getBoundingClientRect().width / 7, begun: [frame!.fill, frame!.stroke !== frame!.color, number!.fill === number!.color] }
+      const closed = getComputedStyle(svg.querySelector('[data-is=locked] > rect:last-of-type')!).stroke
+      return { off: Math.max(...off), beside: (left + right - innerWidth) / 2, side: svg.getBoundingClientRect().width / 7, begun: [frame!.fill, frame!.stroke !== frame!.color, number!.fill === number!.color], closed }
     })
     expect(off, `${width} x ${height}`).toBeLessThan(0.6)
     expect(Math.abs(beside), `${width} x ${height}`).toBeLessThan(0.5)
     expect(side % 1, `${width} x ${height}`).toBeCloseTo(0, 2)
     expect(begun).toEqual(['none', true, true])
+    // A closed day is as grey as a closed mark on the ring, on paper and on ink: 42 hundredths.
+    expect(closed, `${width} x ${height}`).toMatch(/ \/ 0\.42\)$/)
   }
 })
 

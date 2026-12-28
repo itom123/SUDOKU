@@ -74,7 +74,7 @@ test.describe('for other eyes', () => {
       test.skip(!isMobile, 'a window of a phone')
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const faults: string[] = []
-      for (const [path, oneScreen] of [['/', true], ['/daily', true], ['/lessons', true], ['/lessons/als-xz', true], ['/lessons/hidden-single-line', true], ['/open', true], ['/level/3', true], ['/level/7', true], ['/level/12', true], ['/record', true], ['/certificate', false], ['/history', false], ['/about', false]] as const) {
+      for (const [path, oneScreen] of [['/', true], ['/daily', true], ['/daily/months', true], ['/lessons', true], ['/lessons/als-xz', true], ['/lessons/hidden-single-line', true], ['/open', true], ['/level/3', true], ['/level/7', true], ['/level/12', true], ['/record', true], ['/certificate', false], ['/history', false], ['/about', false]] as const) {
         await open(page, path)
         await stands(page)
         await resizeTo(page, width, height)
@@ -95,7 +95,20 @@ test.describe('for other eyes', () => {
     await page.addStyleTag({ content: ':root { font-size: 20px }' })
     expect(await sizes()).toEqual([13.75, 15])
     await page.addStyleTag({ content: ':root { font-size: 40px !important }' })
+    await page.setViewportSize({ width: 430, height: 932 })
     expect(await sizes()).toEqual([16, 16])
+  })
+  test('and even then the five marks and the days are whole on the smallest phone', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const faults: string[] = []
+    for (const path of ['/', '/daily', '/daily/months']) {
+      await open(page, path)
+      await page.addStyleTag({ content: ':root { font-size: 40px }' })
+      await resizeTo(page, 320, 568)
+      faults.push(...(await faultsOf(page, { oneScreen: true })).map(fault => `${path}: ${fault}`))
+    }
+    // A large number is drawn by its ink: the box of its signs is wider.
+    expect(faults.filter(fault => !/ in \.ink-big/.test(fault))).toEqual([])
   })
   test('with more room between lines, words and letters every act can still be reached', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

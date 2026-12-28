@@ -37,7 +37,7 @@ interface Before { marks: Standing[]; first: string; big?: string; shares?: read
 let stood = null as Before | null
 </script>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
 import { cameBack } from '../app/router.ts'
 import { widthOf } from '../level/lines.ts'
 import { land } from '../motion/feel.ts'
@@ -110,9 +110,10 @@ function leave(): void {
   setTimeout(() => { stood = null })
 }
 
-const reads = computed((): Readings => {
+const slots = useSlots()
+const reads = computed((): Readings & { own: boolean } => {
   const { name, typed, big, heading, shares, left, right, brief, score, opens, openLabel } = props
-  return { name, typed, heading, left, right: aside.value && props.hub.shut ? ['', ''] : right, brief, score, opens, openLabel, ...(before.value ? { big: before.value.big, shares: before.value.shares } : { big, shares }) }
+  return { name, typed, heading, left, right: aside.value && props.hub.shut ? ['', ''] : right, brief, score, opens, openLabel, own: Boolean(slots.default), ...(before.value ? { big: before.value.big, shares: before.value.shares } : { big, shares }) }
 })
 let watcher: ResizeObserver | undefined
 onMounted(() => { measure(); watcher = new ResizeObserver(measure); watcher.observe(root.value!); setTurn(props.at * step.value, true); addEventListener('keydown', pageKey); void nextTick(begin) })
@@ -342,7 +343,9 @@ defineExpose({ focus: () => slider.value?.focus({ preventScroll: true }) })
 .instrument-hub-figure { width: 55%; aspect-ratio: 1; background: var(--ground); box-shadow: 0 0 0 1px var(--ground); }
 .instrument-hub-figure[data-low] { width: 57%; margin-top: 4px; }
 .instrument-hub-figure[data-low] ~ .instrument-hub-line { font-size: 11px; line-height: 13px; white-space: nowrap; }
-.instrument-say { margin-top: 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
+/* As large as the words over it. In the narrowest low window a long name over it takes two lines, and three of its own have room only if they are small. */
+.instrument-say { margin-top: 8px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: balance; }
+@media (max-width: 599px) { .instrument-say { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 /* First the instrument unfolds, then ink runs into the numbers. */
 .instrument[data-arrive] .gauge-part.ink-gauge { animation-delay: var(--ink-grow); }
 </style>

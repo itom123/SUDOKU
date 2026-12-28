@@ -54,10 +54,10 @@ const played = computed(() => session.archive.played.has(today.value))
 const attention = computed(() => attentionOf(session))
 </script>
 <style>
-/* 78 apart, and further where the words are set larger in the browser. */
+/* 78 apart, and further where the words are set larger in the browser. In a narrow window the longest one, of eight signs, still has a fifth of it. */
 .top-marks { --ink-spread: calc(var(--ink-shut) - var(--ink-slide)); position: relative; flex: none; display: grid; grid-template-columns: repeat(5, minmax(44px, clamp(78px, 4.875rem, 96px))); justify-content: center; height: 60px; padding-top: 4px; }
 .top-marks > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.top-marks small { font-size: var(--ag-type-note); line-height: var(--ag-lead-note); white-space: nowrap; }
+.top-marks small { font-size: clamp(11px, 4.1vw, var(--ag-type-note)); line-height: var(--ag-lead-note); white-space: nowrap; }
 @media (hover: hover) { .top-marks > :is(a, button):hover { background: var(--ag-hover); } }
 .top-marks > :focus-visible { outline-offset: -2px; }
 /* As wide as one mark, and so many marks further. */

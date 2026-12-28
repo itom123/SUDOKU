@@ -330,13 +330,13 @@ test.describe('a large number', () => {
     test.skip(isMobile, 'a tablet')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await finished(page, 143)
-    for (const path of ['/', '/lessons'] as const) for (const [width, height] of [[768, 1024], [600, 960]] as const) {
+    for (const path of ['/', '/lessons', '/daily/months'] as const) for (const [width, height] of [[768, 1024], [600, 960]] as const) {
       await resizeTo(page, width, height)
       await open(page, path)
       const figure = await boxOf(page, '.instrument-figure'), left = await inkOf(page, '.instrument-twin[data-side=left]'), right = await inkOf(page, '.instrument-twin[data-side=right]')
       expect(Math.abs(left.right - figure.left), `${path} at ${width}`).toBeLessThan(1)
       expect(Math.abs(right.left - figure.right), `${path} at ${width}`).toBeLessThan(1)
-      if (path === '/lessons') continue
+      if (path !== '/') continue
       const number = await boxOf(page, '.instrument-big > .ink-big') // 12-12, the longest one
       expect(Math.min(number.left - left.right, right.left - number.right), `${path} at ${width}`).toBeGreaterThan(0)
     }
@@ -358,6 +358,34 @@ test('on a wide window what belongs to the reading stands under it, and the coun
   await open(page, '/daily')
   expect((await under('.instrument-score'))[0]).toBe('days played')
   expect((await under('.instrument-reading')).join(' ')).not.toMatch(/played/)
+})
+
+test('the words that a page has laid a link over stand under that link, also on an upright tablet', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a tablet')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const [width, height] of [[600, 960], [768, 1024], [1024, 1366]] as const) {
+    await resizeTo(page, width, height)
+    await open(page, '/daily')
+    const words = await inkOf(page, '.instrument-twin[data-side=right] > span')
+    await page.mouse.click((words.left + words.right) / 2, (words.top + words.bottom) / 2)
+    await expect(page, `${width} x ${height}`).toHaveURL(/\/daily\/months\/\d{4}-\d\d$/)
+  }
+})
+
+test('in a low window the line of the hub has room under the reading, and is as large as the words over it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page, '/')
+  // The second board of the second level is closed, and the way that opens it is the longest line that stands there.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.instrument-say')).toHaveText(/^Finish \d+ more boards of level 1, or solve 2-1$/)
+  const size = (part: string) => page.locator(part).first().evaluate(at => getComputedStyle(at).fontSize)
+  for (const [width, height] of [[844, 390], [667, 375], [640, 360], [568, 320]] as const) {
+    await resizeTo(page, width, height)
+    expect(height - (await inkOf(page, '.instrument-say')).bottom, `${width} x ${height}`).toBeGreaterThanOrEqual(16)
+    if (width > 600) expect(await size('.instrument-say')).toBe(await size('.instrument-reading > .instrument-twin'))
+  }
 })
 
 test('the line of the needle ends at the scale, and strikes no number of the ring', async ({ page, isMobile }) => {
@@ -427,6 +455,22 @@ test('in half a window no sentence of a lesson runs under the acts, and no name 
   }
 })
 
+test('beside a wide board no sentence of a lesson ends in a line of one word', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a wide window')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const id of ['x-wing', 'hidden-single-line', 'als-xz']) {
+    await open(page, `/lessons/${id}`)
+    await page.locator('.lesson-board .board-picture').waitFor()
+    // All sentences of the lesson keep their room, so all of them can be measured.
+    const lonely = await page.locator('.lesson-room-for > span').evaluateAll(all => all.flatMap(sentence => {
+      const node = sentence.firstChild as Text, range = document.createRange(), start = node.data.trimEnd().lastIndexOf(' ')
+      const top = (from: number, to: number) => { range.setStart(node, from); range.setEnd(node, to); return range.getBoundingClientRect().top }
+      return start > 0 && top(start + 1, start + 2) > top(start - 1, start) + 4 ? [node.data] : []
+    }))
+    expect(lonely, id).toEqual([])
+  }
+})
+
 test('on a phone on its side no word, no number and no board stands under the camera', async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test set the insets')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -455,6 +499,10 @@ test('where the colours are forced one still sees where the next sign goes', asy
   await open(page, '/open')
   await page.locator('.own-signs').click({ position: { x: 20, y: 20 } })
   await expect(page.locator('.own-next')).toBeVisible()
+  // A browser cuts what is left of a pixel off an outline, so the frame has whole ones: here 3 and not 2.79.
+  await resizeTo(page, 390, 844)
+  const [thick, cell] = await page.locator('.own-next').evaluate(at => [parseFloat(getComputedStyle(at).outlineWidth), at.getBoundingClientRect().width])
+  expect(thick).toBe(Math.max(2, Math.round(cell! * 0.08)))
   const board = page.locator('.own-board'), before = await board.screenshot()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
