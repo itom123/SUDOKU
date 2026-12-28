@@ -180,6 +180,7 @@ test.describe('what cannot be undone', () => {
       sessionStorage.setItem('kept', '1')
       localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records: [1, 2, 3].map(n => ({ stage: `1-${n}`, first: 1, best: 300_000, clean: true, plays: 1 })), games: [], settings: null }))
     })
+    await page.clock.install()
     await open(page, '/')
     const records = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ag-sudoku:v1:guest') ?? '{}') as { records?: object[] }).records?.length ?? 0)
     const last = page.locator('dialog button.sheet-line').last(), red = page.locator('dialog .sheet-foot > [data-crit]')
@@ -191,21 +192,26 @@ test.describe('what cannot be undone', () => {
     const button = (await red.boundingBox())!, x = Math.max(line.x, button.x) + 30, y = (Math.max(line.y, button.y) + Math.min(line.y + line.height, button.y + button.height)) / 2
     test.skip(y <= button.y || x >= line.x + line.width, 'the button does not come up over the line here')
     await page.keyboard.press('Escape')
-    for (const wait of [0, 120, 300]) {
-      await ask()
+    /** Two presses in one place, so many ms apart however busy the computer is: the clock of the page stands still, and the question has come up in between. */
+    const twice = async (wait: number) => {
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
       await page.mouse.click(x, y)
-      await page.waitForTimeout(wait)
+      await expect(red).toBeVisible()
+      await page.clock.runFor(wait)
       await page.mouse.click(x, y)
+      await page.clock.resume()
       await page.waitForTimeout(100)
+    }
+    for (const wait of [0, 120, 300, 450]) {
+      await ask()
+      await twice(wait)
       await expect(red, `after ${wait} ms`).toBeVisible()
       expect(await records(), `after ${wait} ms`).toBe(3)
       await page.keyboard.press('Escape')
     }
     // Whoever has read the question deletes with one press.
     await ask()
-    await page.mouse.click(x, y)
-    await page.waitForTimeout(600)
-    await page.mouse.click(x, y)
+    await twice(600)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await records()).toBe(0)
   })
