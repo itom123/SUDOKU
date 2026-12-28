@@ -10,7 +10,7 @@ import { boardOf, expect, needle, open, PLAYER, readBoard, solve, speak, test } 
 test.use({ who: 'player' })
 
 for (const colorScheme of ['light', 'dark'] as const)
-  test(`what the player writes is blue, and what was given is ink, on ${colorScheme} paper`, async ({ page }) => {
+  test(`what the player writes is ${colorScheme === 'dark' ? 'yellow' : 'blue'}, and what was given is ink, on ${colorScheme} paper`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await open(page, '/play/1-1')
     const { givens, solution } = boardOf('1-1'), cell = givens.indexOf('.')
@@ -18,7 +18,8 @@ for (const colorScheme of ['light', 'dark'] as const)
     await page.keyboard.press(solution[cell]!)
     const colourOf = (sign: string) => page.locator(`svg > .board-sign${sign}`).first().evaluate(one => getComputedStyle(one).fill.match(/\d+/g)!.slice(0, 3).map(Number) as [number, number, number])
     const [red, green, blue] = await colourOf(`[data-cell="${cell}"]`)
-    expect(blue).toBeGreaterThan(Math.max(red, green) + 50)
+    if (colorScheme === 'dark') expect(red).toBeGreaterThan(200), expect(green).toBeGreaterThan(180), expect(blue).toBeLessThan(160)
+    else expect(blue).toBeGreaterThan(Math.max(red, green) + 50)
     expect(await colourOf('[data-given]:not([data-tone])')).toEqual(colorScheme === 'dark' ? [255, 255, 255] : [0, 0, 0])
   })
 

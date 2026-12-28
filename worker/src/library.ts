@@ -21,11 +21,11 @@ function readUser(body: unknown): LibraryUser | null {
 }
 
 /**
- * Asks the library whether name and password are right. The library then has a session of its own for us; `later` gets the
+ * Asks the shared identity provider whether name and password are right. The provider then has a session of its own for us; `later` gets the
  * call that closes it. Nothing that passes through here is kept or logged, except the user that comes back.
  *
- * `visitor` is the address of the player. Said in X-Real-IP, Cloudflare hands it to the library as CF-Connecting-IP. The
- * library needs it for its check, so nothing may depend on what Cloudflare would put there by itself.
+ * `visitor` is the address of the player. Said in X-Real-IP, the identity service hands it to its check as CF-Connecting-IP. The
+ * identity service needs it for its check, so nothing may depend on what Cloudflare would put there by itself.
  */
 export async function askLibrary(origin: string, { identifier, password, turnstileToken }: LoginRequest, visitor: string, patience: number, later: (task: Promise<unknown>) => void): Promise<SignIn> {
   const cookies = new Map<string, string>()

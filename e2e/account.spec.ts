@@ -31,6 +31,8 @@ test.describe('whoever comes without an account', () => {
   test('is asked to sign in at once, and plays no board before', async ({ page }) => {
     const sheet = page.getByRole('dialog'), name = sheet.locator('input[name=username]')
     await open(page, '/')
+    await expect(page.getByRole('dialog')).toContainText('shared account')
+    await expect(page.getByRole('dialog')).not.toContainText(/library\.a-v-a-n-t-g-a-r-d-e|waitlist|invitation/i)
     await expect(name).toBeVisible()
     // He may look round, and is not asked on every page.
     await page.keyboard.press('Escape')

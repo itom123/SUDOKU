@@ -6,14 +6,14 @@ Cloudflare serves the files of `dist/` by itself, with the headers of `public/_h
 
 **`/judge/` is the one secret among the files:** the solutions of the boards of the days, one file for each day (see [the ranking](#the-ranking)). The rule `/judge/*` in `run_worker_first` makes Cloudflare ask the Worker, and the Worker answers 404 to everybody. Without this rule Cloudflare would hand the files out.
 
-**Plain http shows no page and takes no password.** The zone does not send visitors on to https, and it is the library's zone as well, so the Worker does it: 301 for every page, and 403 for `/api/*` before anything of the body is read. After the first visit `Strict-Transport-Security` keeps the browser on https, for this host name alone.
+**Plain http shows no page and takes no password.** The zone does not send visitors on to https, and the identity service's zone is separate, so the Worker does it: 301 for every page, and 403 for `/api/*` before anything of the body is read. After the first visit `Strict-Transport-Security` keeps the browser on https, for this host name alone.
 
 | File | What it does |
 |---|---|
 | `src/app.ts` | routes, pages, refusals, sign-in limits |
 | `src/wire.ts` | types, limits and checks of what is sent |
 | `src/http.ts` | reading bodies and cookies, answers, the guard against other sites |
-| `src/library.ts` | asks the library whether name and password are right |
+| `src/library.ts` | asks the shared identity service whether name and password are right |
 | `src/session.ts` | our own sessions and their cookie |
 | `src/sync.ts` | merging and conflicts: one transaction for each request |
 | `src/boards.ts` | the boards with their solutions: the campaign from `src/boards.json`, the days from `/judge/` |
@@ -42,9 +42,9 @@ Change a table with a new file in `migrations/`, never by editing one that was a
 
 ## The sign-in
 
-The accounts belong to the library, an unrelated project. We are a client of its public sign-in and nothing more: fetch its CSRF cookie, send name, password and Turnstile token, close the session that it opened for us. We keep the id, the username and the display name. The password, the e-mail address and the library's cookies are in memory for the length of the request; they are never stored or logged. Redirects are not followed.
+The accounts belong to the shared identity service, an unrelated project. Sudoku is a client of its public sign-in and nothing more: fetch its CSRF cookie, send the name, password and Turnstile token, close the session that it opened for us. Sudoku keeps the stable identity id, username and display name as a product projection. The password, e-mail address, provider roles and cookies are in memory for the length of the request; they are never stored or logged. Sudoku does not copy the account database. An active shared account has open access to Sudoku; locked products or features make their own entitlement or application decision.
 
-The call goes straight to the library's origin, because both names are in one zone. The compatibility flag `global_fetch_strictly_public` would send it through Cloudflare's front door instead, so it must stay off. We say the address of the visitor in `X-Real-IP`; Cloudflare makes `CF-Connecting-IP` of it, which the library needs for its check. A sign-in without it would not be checked in the same way, so this must stay.
+The call goes straight to the identity service's origin, because that endpoint is not public through its front door. The compatibility flag `global_fetch_strictly_public` would send it through Cloudflare's front door instead, so it must stay off. We say the address of the visitor in `X-Real-IP`; the identity service turns it into `CF-Connecting-IP` for its check. A sign-in without it would not be checked in the same way, so this must stay.
 
 A wrong password and an unknown name get the same answer on the same beat of 1.5 seconds. Ten tries a minute are allowed for each network and thirty for each name, counted for each Cloudflare location. Thirty, so that one stranger with wrong passwords cannot use up the tries of a player.
 
