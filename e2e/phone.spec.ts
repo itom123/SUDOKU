@@ -51,10 +51,47 @@ test.describe('a calm finger', () => {
   test('two fingers and two taps enlarge no page, until the player asks for it', async ({ page, browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
     test.slow()
-    const hand = await handOn(page)
+    const hand = await handOn(page), where = page.locator('.toast-words', { hasText: 'Zoom with two fingers' }), size = page.viewportSize()!
+    // On a large board two fingers open the close view. That is an answer, and no notice comes.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, '/play/11-1')
+    await rest(page)
+    const close = page.locator('.board-scroll[data-close]'), large = await middles(page, '[role=gridcell]')
+    await expect(close).toHaveCount(0)
+    await hand.spread(195, large[Math.floor(large.length / 2)]![1])
+    await expect(close).toHaveCount(1)
+    await expect(where).toHaveCount(0)
+    await page.setViewportSize(size)
+    // Two thumbs that play and roll a little, each its own way.
+    await open(page, '/play/1-1')
+    await rest(page)
+    const cells = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key')
+    for (const nth of [0, 1, 2]) {
+      const [[x, y], [u, v]] = [cells[nth]!, keys[nth]!]
+      await hand.touch('touchStart', [x, y, 1])
+      await hand.touch('touchStart', [x, y, 1], [u, v, 2])
+      await hand.touch('touchMove', [x, y - 8, 1], [u, v + 8, 2])
+      await hand.touch('touchEnd', [x, y - 8, 1])
+      await hand.touch('touchEnd', [u, v + 8, 2])
+    }
+    await expect(where).toHaveCount(0)
+    // A hand lies on the phone, and a finger of the other one pulls.
+    await open(page, '/about')
+    const lies = [60, 330, 1] as const
+    await hand.touch('touchStart', lies)
+    await hand.touch('touchStart', lies, [120, 330, 2])
+    for (let i = 1; i <= 10; i++) await hand.touch('touchMove', lies, [120 + 20 * i, 330, 2])
+    await hand.touch('touchEnd', [320, 330, 2])
+    await hand.touch('touchEnd', lies)
+    await expect(where).toHaveCount(0)
+    // Two fingers that want to enlarge the page are told where the switch is: once, and not again on any page.
+    await hand.spread(195, 330)
+    await expect(where).toHaveText('Zoom with two fingers: Settings, Board')
+    await expect(where).toBeVisible()
     for (const path of PAGES) {
       await open(page, path)
       for (const [x, y] of [[195, 30], [195, 330], [195, 600]] as const) { await hand.spread(x, y); expect(await scale(page), `two fingers on ${path} at ${y}`).toBe(1) }
+      await expect(where, `told again on ${path}`).toHaveCount(0)
       await hand.tap(195, 330); await hand.tap(195, 330)
       await page.waitForTimeout(350)
       expect(await scale(page), `two taps on ${path}`).toBe(1)
@@ -65,11 +102,13 @@ test.describe('a calm finger', () => {
     expect(await scale(page)).toBe(1)
     await page.locator('[data-level=board]').click()
     await line(page, 'Zoom with two fingers').getByRole('switch').click()
-    // It is a wish of the player, and it holds on every page and from now on.
+    // It is a wish of the player, and it holds on every page and from now on. Nobody has to be told of the switch then, even if this device has never said it.
+    await page.evaluate(() => localStorage.removeItem('ag-sudoku:spread'))
     for (const path of ['/', '/play/1-1', '/ranking', '/about']) {
       await open(page, path)
       await hand.spread(195, 330)
       expect(await scale(page), `two fingers on ${path}, when they are asked for`).toBeGreaterThan(1.5)
+      await expect(where, `told on ${path}, where the zoom is on`).toHaveCount(0)
     }
     // Over a sheet as well.
     for (const way of ['', '[data-level=board]', '[data-level=ranking]', '[data-level=data]']) {
