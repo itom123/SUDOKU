@@ -232,6 +232,30 @@ test.describe('a calm finger', () => {
     }
   })
 
+  test('a pull to the side leads back no page, where a list, a sheet or the close view of a board lies under the finger', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium goes back by such a pull, and lets a test do it')
+    test.slow()
+    const { touch } = await handOn(page), places: Record<string, () => Promise<unknown>> = {
+      '.sheet-body': async () => { await open(page, '/'); await settings(page) },
+      '.board-scroll[data-close]': async () => { await open(page, '/'); await open(page, `/open#${boardOf('12-1').givens}`); await page.locator('main button').last().click({ force: true }); await page.locator('.board-scroll').waitFor(); if (!await page.locator('.board-scroll[data-close]').count()) await page.locator('.play-tools > .play-tool').last().click() },
+      '.ranking-list': () => open(page, '/ranking'),
+    }
+    await page.setViewportSize({ width: 375, height: 548 })
+    for (const [box, go] of Object.entries(places)) for (const [steps, wait] of [[7, 6], [13, 9]] as const) {
+      await open(page, '/about')
+      await go()
+      await rest(page)
+      // Such a box hands the pull on, and the root says no. If it kept it, the browser would ask nobody.
+      expect(await page.locator(box).first().evaluate(at => [getComputedStyle(at).overscrollBehaviorX, getComputedStyle(at).overscrollBehaviorY, getComputedStyle(document.documentElement).overscrollBehaviorX]), box).toEqual(['auto', 'contain', 'none'])
+      const { x, y, height } = (await page.locator(box).first().boundingBox())!, at = page.url(), from = [x + 60, y + height / 2] as const
+      await touch('touchStart', from)
+      for (let i = 1; i <= steps; i++) { await touch('touchMove', [from[0] + 220 * i / steps, from[1]]); await page.waitForTimeout(wait) }
+      await touch('touchEnd')
+      await page.waitForTimeout(500)
+      expect(page.url(), `${box}, in ${steps} steps`).toBe(at)
+    }
+  })
+
   test('Safari finds no place where two fingers may zoom, and no way back at the edge of a drag', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'this is about WebKit alone')
     // In WebKit a box that scrolls forgets what stands around it. So every place has to say it itself (docs/PHONE.md).
@@ -413,6 +437,327 @@ test.describe('a press counts', () => {
   })
 })
 
+test.describe('the second of two quick taps', () => {
+  const press = (page: Page, [x, y]: readonly [number, number], isMobile = true) => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  /** Taps one place twice, so many ms apart, however busy the computer is: the clock of the page stands still, and `there` is what has come up in between. */
+  async function twice(page: Page, at: readonly [number, number], there: () => Promise<unknown>, { gap = 200, isMobile = true } = {}): Promise<void> {
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+    await press(page, at, isMobile)
+    await there()
+    await page.clock.runFor(gap)
+    await press(page, at, isMobile)
+    await page.clock.resume()
+    await page.waitForTimeout(150)
+  }
+  const middle = async (page: Page, selector: string) => (await middles(page, selector))[0]!
+  const stood = (page: Page) => page.locator('.pad-key').nth(8).waitFor(), empty = (stage: string) => [...boardOf(stage).givens].flatMap((given, cell) => (given === '.' ? [cell] : []))
+  /** Chooses a cell and writes its digit, as a thumb does. */
+  async function write(page: Page, cell: number): Promise<void> {
+    await press(page, await middle(page, `[role=gridcell][data-cell="${cell}"]`))
+    await press(page, await middle(page, `.pad-key >> nth=${Number(boardOf('1-1').solution[cell]) - 1}`))
+    await expect.poll(async () => (await readBoard(page))[cell]).toBe(boardOf('1-1').solution[cell])
+  }
+
+  test('presses nothing that has come up under the finger meanwhile', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone has a key where the finger is')
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    const cells = empty('1-1'), held = page.locator('.pad-key[aria-pressed=true]'), paper = page.locator('.play-over[data-open]')
+    for (const gap of [100, 250, 400]) {
+      await open(page, '/')
+      await page.evaluate(() => localStorage.removeItem('ag-sudoku:v1:pe2e'))
+      await open(page, '/')
+      // "Play": a key lies where the hub was. No digit is in the hand, so the first one goes where it is meant to go.
+      await twice(page, await middle(page, '.instrument-hub-word'), () => stood(page), { gap })
+      await expect(held).toHaveCount(0)
+      for (const cell of cells.slice(0, 3)) await write(page, cell)
+      // "Continue" on the dial: the last cell is still chosen, and keeps its digit.
+      const board = await readBoard(page)
+      await open(page, '/')
+      await twice(page, await middle(page, '.instrument-hub-word'), () => stood(page), { gap })
+      expect(await readBoard(page), `Continue on the dial, ${gap} ms`).toBe(board)
+      // "Continue" in the pause, over an empty cell, and the acts of a question
+      await press(page, await middle(page, `[role=gridcell][data-cell="${cells[5]}"]`))
+      await press(page, await middle(page, '.play-head-time'))
+      await twice(page, await middle(page, '.play-pause > .ink-button'), () => expect(paper).toHaveCount(0), { gap })
+      expect(await readBoard(page), `Continue in the pause, ${gap} ms`).toBe(board)
+      await press(page, await middle(page, '.play-tools > .play-tool >> nth=2'))
+      await twice(page, await middle(page, '.play-panel-foot > button'), () => expect(paper).toHaveCount(0), { gap })
+      expect(await readBoard(page), `Not now, ${gap} ms`).toBe(board)
+      await expect(page.locator('.board-cell[data-chosen]')).toHaveCount(1)
+    }
+  })
+
+  test('does not take the last step of a hint before its words are read, and closing one writes nothing', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone has a key where the finger is')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await open(page, '/play/1-1')
+    await write(page, empty('1-1')[0]!)
+    const board = await readBoard(page), act = '.play-panel-foot > button >> nth=1', steps = page.locator('.play-panel-steps b'), paper = page.locator('.play-over[data-open]')
+    const hint = async () => press(page, await middle(page, '.play-tools > .play-tool >> nth=2'))
+    await hint()
+    await press(page, await middle(page, act))
+    await expect(steps).toHaveCount(1)
+    await page.waitForTimeout(600)
+    await press(page, await middle(page, act))
+    await expect(steps).toHaveCount(2)
+    await twice(page, await middle(page, act), () => expect(steps).toHaveCount(3))
+    await expect(steps).toHaveCount(3)
+    expect(await readBoard(page)).toBe(board)
+    await expect(page.locator(act)).toHaveText('Do it')
+    await twice(page, await middle(page, '.play-panel-foot > button'), () => expect(paper).toHaveCount(0))
+    expect(await readBoard(page)).toBe(board)
+    // Whoever plays with keys keeps his place on the button, whatever it says. The hint comes back at its second step.
+    await hint()
+    await page.locator(act).focus()
+    await page.keyboard.press('Enter')
+    await expect(steps).toHaveCount(3)
+    await expect(page.locator(act)).toBeFocused()
+    // "Do it" does it once, and where it stood nothing is pressed.
+    await twice(page, await middle(page, act), () => expect(paper).toHaveCount(0))
+    expect([...await readBoard(page)].filter((sign, cell) => sign !== board[cell])).toHaveLength(1)
+  })
+
+  test('changes no setting, and opens nothing again that it has closed', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    const kept = () => page.evaluate(() => JSON.stringify((JSON.parse(localStorage.getItem('ag-sudoku:v1:pe2e') ?? '{}') as { settings?: object }).settings ?? null)), title = page.locator('dialog h2')
+    for (const [level, name] of [['board', 'Board'], ['daily', 'Daily board'], ['ranking', 'Ranking'], ['data', 'Data']] as const) for (const [width, height] of [[390, 664], [375, 548]] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page, '/')
+      await settings(page)
+      const before = await kept()
+      await twice(page, await middle(page, `[data-level=${level}]`), () => expect(title).toHaveText(name))
+      await expect(title, `${level}, ${width} x ${height}`).toHaveText(name)
+      expect(await kept(), level).toBe(before)
+    }
+    // On the smallest iPhone of today the way out lies over the mark of the settings.
+    await open(page, '/')
+    await settings(page)
+    await page.waitForTimeout(600)
+    await twice(page, await middle(page, '.sheet-head > h2 + button'), () => expect(page.getByRole('dialog')).toHaveCount(0))
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // And the mark itself opens them: the paper of the page behind the sheet is not pressed.
+    await page.waitForTimeout(600)
+    await twice(page, await middle(page, '.top-marks button'), () => expect(page.getByRole('dialog')).toHaveCount(1))
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+  })
+
+  test('leads back once: to where the player came from, and not out of the game', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await open(page, '/about')
+    await page.locator('.top-marks a').nth(2).click()
+    await page.locator('.instrument-hub').click()
+    await stood(page)
+    await twice(page, await middle(page, '.play-head-back'), () => page.locator('main.home').waitFor(), { isMobile })
+    await expect(page).toHaveURL(/\/$/)
+    // So quickly that the page has not gone yet. The browser would go back twice.
+    for (const [path, arrow] of [['/play/1-1', '.play-head-back'], ['/lessons/x-wing', '.lesson-back'], ['/record', '.top-marks > a']] as const) {
+      await page.evaluate(path => { document.body.append(Object.assign(document.createElement('a'), { href: path, id: 'way' })); document.getElementById('way')!.click(); document.getElementById('way')!.remove() }, path)
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await page.locator(arrow).first().waitFor()
+      await page.evaluate(arrow => { for (let i = 0; i < 3; i++) document.querySelector<HTMLElement>(arrow)?.click() }, arrow)
+      await expect(page.locator('main.home'), path).toBeVisible()
+      await page.waitForTimeout(200)
+      await expect(page, path).toHaveURL(/\/$/)
+    }
+  })
+
+  test('is not heard at all: no key lights up, no cell is chosen, and a digit in the hand is not written', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await open(page, '/play/1-1')
+    await press(page, await middle(page, '.pad-key >> nth=2'))
+    await expect(page.locator('.pad-key').nth(2)).toHaveAttribute('aria-pressed', 'true')
+    const board = await readBoard(page)
+    await page.evaluate(() => {
+      const lit: string[] = []
+      Object.assign(window, { lit })
+      new MutationObserver(all => { for (const { target } of all) if (target instanceof HTMLElement && target.matches('.pad-key[data-pressed]')) lit.push(target.ariaLabel ?? '') }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pressed'] })
+    })
+    await press(page, await middle(page, '.play-head-time'))
+    await twice(page, await middle(page, '.play-pause > .ink-button'), () => expect(page.locator('.play-over[data-open]')).toHaveCount(0))
+    expect(await page.evaluate(() => (window as unknown as { lit: string[] }).lit)).toEqual([])
+    // From the wall of a level the finger comes down on a cell.
+    await open(page, '/level/1')
+    await twice(page, await middle(page, '.level-wall a'), () => stood(page))
+    expect(await readBoard(page)).toBe(board)
+    await expect(page.locator('.board-cell[data-chosen]')).toHaveCount(0)
+    await expect(page.locator('.pad-key').nth(2)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test.describe('on a slow line', () => {
+    test.use({ serviceWorkers: 'block' })
+    test('also when the page has taken its time, and the thumb has become impatient', async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'a phone')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      let send = () => {}
+      const held = new Promise<void>(done => { send = done })
+      await page.route(/\/assets\/GameTable-[^/]+\.js$/, async route => { await held; await route.continue() })
+      await open(page, '/')
+      const at = await middle(page, '.instrument-hub-word')
+      // It comes down again in the first frame in which the board stands there.
+      await page.evaluate(([x, y]) => new MutationObserver((_, eye) => {
+        if (!document.querySelector('.pad-key')) return
+        eye.disconnect()
+        requestAnimationFrame(() => {
+          const on = document.elementFromPoint(x, y)!, how = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, detail: 1 }
+          for (const kind of ['pointerdown', 'pointerup']) on.dispatchEvent(new PointerEvent(kind, { ...how, pointerType: 'touch', pointerId: 9 }))
+          on.dispatchEvent(new MouseEvent('click', how))
+          Object.assign(window, { again: on.closest('button')?.className })
+        })
+      }).observe(document.body, { subtree: true, childList: true }), at)
+      await press(page, at)
+      await page.waitForTimeout(700)
+      send()
+      await stood(page)
+      await expect.poll(() => page.evaluate(() => (window as unknown as { again?: string }).again)).toContain('pad-key')
+      await expect(page.locator('.pad-key[aria-pressed=true]')).toHaveCount(0)
+      // A moment later the key is a key.
+      await page.waitForTimeout(600)
+      await press(page, at)
+      await expect(page.locator('.pad-key[aria-pressed=true]')).toHaveCount(1)
+    })
+  })
+
+  test('counts when nothing has changed there: for whoever has missed a button, and for whoever walks through the levels', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    if (!isMobile) { // for a finger that has missed a button by so little the browser itself finds it
+      await open(page, '/')
+      const { x, y, width, height } = (await page.locator('.top-marks a[href="/ranking"]').boundingBox())!
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+      await press(page, [x + width / 2, y + height + 5], isMobile)
+      await page.clock.runFor(200)
+      await expect(page).toHaveURL(/\/$/)
+      await press(page, [x + width / 2, y + height - 6], isMobile)
+      await expect(page).toHaveURL(/\/ranking$/)
+      await page.clock.resume()
+    }
+    await open(page, '/level/3')
+    const next = await middle(page, '.level-line > a:last-child > .icon')
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+    for (const level of [4, 5, 6]) { await press(page, next, isMobile); await expect(page.locator('main.level h1')).toContainText(`Level ${level}`); await page.clock.runFor(150) }
+  })
+})
+
+test.describe('a slow or a clumsy thumb', () => {
+  const chosen = (page: Page) => page.locator('.board-cell[data-chosen]').evaluateAll(all => all.map(cell => Number((cell as HTMLElement).dataset.cell)))
+  const { givens, solution } = boardOf('1-1'), cells = [...givens].flatMap((given, cell) => (given === '.' ? [cell] : [])), without = (more: Record<number, string>) => [...givens].map((sign, cell) => more[cell] ?? sign).join('')
+
+  test('writes one digit with a key that is held down, into the chosen cell, which stays chosen; without a cell the digit stays in the hand', async ({ page, browserName, isMobile }) => {
+    await open(page, '/play/1-1')
+    const hand = browserName === 'chromium' && isMobile ? await handOn(page) : null, at = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), more: Record<number, string> = {}
+    /** A real finger where a test has one, else the mouse. */
+    const holds = async ([x, y]: readonly [number, number], ms: number) => { if (hand) await hand.touch('touchStart', [x, y]); else { await page.mouse.move(x, y); await page.mouse.down() } await page.waitForTimeout(ms); if (hand) await hand.touch('touchEnd'); else await page.mouse.up() }
+    for (const [i, ms] of [420, 700, 1300].entries()) {
+      const cell = cells[i + 1]! // where there is a keyboard the first one is chosen already
+      await holds(at[cell]!, 40)
+      await holds(keys[Number(solution[cell]) - 1]!, ms)
+      more[cell] = solution[cell]!
+      await expect.poll(() => readBoard(page), `${ms} ms`).toBe(without(more))
+      expect(await chosen(page), `${ms} ms`).toEqual([cell])
+    }
+    await page.locator('.play-tape > button').first().click()
+    await expect(page.locator('.play-tape-words > b').first()).toHaveText('2') // each of them was one step
+    // Beside the board the cell goes, and then the digit comes first.
+    await page.locator('.play-tape > button').first().click()
+    await page.evaluate(() => document.querySelector('.play-board')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
+    expect(await chosen(page)).toEqual([])
+    await holds(keys[4]!, 700)
+    await expect(page.locator('.pad-key').nth(4)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('chooses the one cell that it has met: by coming back, by two quick taps, by resting, and by rolling over a line', async ({ page, browserName, isMobile }) => {
+    test.skip(!isMobile, 'the mouse is exact')
+    test.slow()
+    await open(page, '/play/1-1')
+    const at = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), more: Record<number, string> = {}, tap = (place: readonly [number, number]) => page.touchscreen.tap(...place)
+    const hand = browserName === 'chromium' ? await handOn(page) : null, side = (await page.locator('.board-cell').first().boundingBox())!.width
+    const meets: Record<string, (cell: number) => Promise<unknown>> = {
+      'comes back to make sure': async cell => { await tap(at[cell]!); await page.waitForTimeout(900); await tap(at[cell]!) },
+      'taps twice': async cell => { await tap(at[cell]!); await page.waitForTimeout(80); await tap(at[cell]!) },
+      ...(hand && {
+        rests: async (cell: number) => { await hand.touch('touchStart', at[cell]!); await page.waitForTimeout(750); await hand.touch('touchEnd') },
+        'rolls over the line': async (cell: number) => { const [x, y] = at[cell]!, edge = x + side / 2; await hand.touch('touchStart', [edge - 3, y]); for (const by of [-1, 2, 4]) await hand.touch('touchMove', [edge + by, y]); await hand.touch('touchEnd') },
+        'rolls down over the line': async (cell: number) => { const [x, y] = at[cell]!, edge = y + side / 2; await hand.touch('touchStart', [x, edge - 4]); for (const by of [-1, 2, 5]) await hand.touch('touchMove', [x, edge + by]); await hand.touch('touchEnd') },
+      }),
+    }
+    // Five of a kind first: a double tap on one of them would have chosen them all, and the next press would have changed them.
+    const fives = cells.filter(cell => solution[cell] === '5')
+    for (const cell of fives) { await tap(at[cell]!); await tap(keys[4]!); more[cell] = '5' }
+    await expect.poll(() => readBoard(page)).toBe(without(more))
+    const rest = cells.filter(cell => solution[cell] !== '5')
+    for (const [i, [how, meet]] of Object.entries(meets).entries()) for (const [cell, digit] of [[rest[2 * i]!, solution[rest[2 * i]!]!], [fives[0]!, i % 2 ? '5' : '3']] as const) {
+      await page.waitForTimeout(450)
+      await meet(cell)
+      expect(await chosen(page), `${how}, cell ${cell}`).toEqual([cell])
+      await tap(keys[Number(digit) - 1]!)
+      more[cell] = digit
+      await expect.poll(() => readBoard(page), `${how}, cell ${cell}`).toBe(without(more))
+    }
+    // Further than it rolls it drags, as ever.
+    if (!hand) return
+    const [x, y] = at[cells[0]!]!
+    await page.waitForTimeout(450)
+    await hand.pull(x, y, side, 0)
+    expect((await chosen(page)).length).toBe(2)
+  })
+
+  test('presses what it has met, also when it rolls: the hub and its figure, a switch, and the steps back', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const { touch } = await handOn(page)
+    const roll = async ([x, y]: readonly [number, number], dx: number, dy: number) => { await touch('touchStart', [x, y]); for (const part of [1 / 3, 2 / 3, 1]) { await page.waitForTimeout(12); await touch('touchMove', [x + dx * part, y + dy * part]) } await touch('touchEnd') }
+    for (const part of ['.instrument-hub-word', '.instrument-figure']) for (const [dx, dy] of [[8, 0], [0, 8], [-6, 6]] as const) {
+      await open(page, '/')
+      await roll((await middles(page, part))[0]!, dx, dy)
+      await expect(page, `${part}, ${dx}, ${dy}`).toHaveURL(/\/play\/1-1$/)
+    }
+    // A pull still turns the ring.
+    await open(page, '/')
+    const board = await turnedTo(page)
+    await roll([195, 330], -60, 0)
+    await expect.poll(() => turnedTo(page)).not.toBe(board)
+    await page.waitForTimeout(500) // the browser takes the first touch after a flick for one that stops it
+    await settings(page)
+    const one = line(page, 'Sound').getByRole('switch'), at = (await middles(page, 'dialog .switch'))[1]!
+    expect(await one.evaluate((part, [x, y]) => part.contains(document.elementFromPoint(x, y)), at)).toBe(true)
+    for (const by of [5, -5, 7, -7, 9, -9, 12, -12]) {
+      const before = await one.getAttribute('aria-checked')
+      await roll(at, by, 0)
+      await expect(one, `by ${by}, from ${before}`).toHaveAttribute('aria-checked', String(before !== 'true'))
+      await page.waitForTimeout(80)
+      await expect(one, `by ${by}, a moment later`).toHaveAttribute('aria-checked', String(before !== 'true'))
+    }
+    // After a pull its line is pressed as ever.
+    const before = await one.getAttribute('aria-checked')
+    await roll(at, before === 'true' ? -20 : 20, 0)
+    await line(page, 'Sound').locator('span').first().tap()
+    await expect(one).toHaveAttribute('aria-checked', before!)
+    // The drawing of the steps back takes a press all along, but for its end, and a roll to the side is no way forward as long as there is none.
+    await open(page, '/play/1-1')
+    const digits = await solve(page, '1-1', 1), steps = page.locator('.play-tape-words > b').first(), tape = (await page.locator('.play-tape').boundingBox())!
+    await expect(steps).toHaveText(String(digits))
+    for (const share of [0.05, 0.4, 0.55, 0.68]) for (const by of [0, 9]) {
+      await roll([tape.x + tape.width * share, tape.y + tape.height / 2], by, 0)
+      await expect(steps, `at ${share}, by ${by}`).toHaveText(String(digits - 1))
+      await page.locator('.play-tape > button').last().click()
+      await expect(steps).toHaveText(String(digits))
+      await page.keyboard.press('1'); await page.keyboard.press('1') // something new is written, so there is nothing to bring again
+      await expect(steps).toHaveText(String(digits + 2))
+      await page.locator('.play-tape > button').first().click(); await page.locator('.play-tape > button').first().click()
+      await expect(steps).toHaveText(String(digits))
+    }
+  })
+})
+
 test.describe('the whole screen', () => {
   const isFull = (page: Page) => page.evaluate(() => document.fullscreenElement === document.documentElement)
   const act = (page: Page) => page.locator('.play-pause-acts').getByRole('button', { name: 'Full screen' })
@@ -559,6 +904,16 @@ test.describe('the whole screen', () => {
     await expect(says(before)).toHaveText('Sign in here first, or your boards stay behind.')
     await acts(before).click()
     await expect(before.locator('dialog input[name=password]')).toBeVisible()
+    // The pause of a board leads to the same steps, in the place where other phones have the whole screen at once.
+    const playing = await phoneOf(device, {}), act = playing.locator('.play-pause-acts > .play-tool').nth(1)
+    await open(playing, '/play/1-1')
+    await playing.locator('.play-head-time').click()
+    await expect(act).toHaveText('Full screen')
+    await act.click()
+    await expect(playing.locator('.icon-step')).toHaveText(['1Share', '2Add to Home Screen'])
+    await playing.keyboard.press('Escape')
+    await expect(playing.getByRole('dialog')).toHaveCount(0)
+    await expect(playing.locator('.play-pause')).toBeVisible()
     const agent = await page.evaluate(() => navigator.userAgent)
     await expect((await steps(await phoneOf(device, { userAgent: agent.replace(/Version\/[\d.]+/, 'Version/18.5') }))).first().locator('svg')).toHaveCount(1)
     // A window inside another app has no icons to give. It leads to a browser. NAVER calls itself Safari as well.
@@ -588,6 +943,28 @@ test.describe('with an icon of its own', () => {
     }
   })
 
+  test('the way back stays in sight on the long pages, and hides nothing that a link leads to', async ({ page, isMobile }) => {
+    await fromIcon(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const marks = page.locator('.top-marks'), back = marks.locator('a').first(), sides = isMobile ? [[390, 664], [844, 390]] as const : [[1440, 900]] as const
+    for (const [width, height] of sides) for (const path of ['/history', '/about']) {
+      await page.setViewportSize({ width, height })
+      await open(page, path)
+      await page.evaluate(() => scrollTo(0, 1e6))
+      if (isMobile) await expect(back, `${path}, ${width} x ${height}`).toBeInViewport({ ratio: 1 }); else { await expect(marks).not.toBeInViewport(); continue } // a computer has a way back of its own
+      // Paper lies under the marks: none of the words that go by there can be seen or pressed.
+      const met = await page.evaluate(() => { const { bottom } = document.querySelector('.top-marks')!.getBoundingClientRect(); return [8, innerWidth / 2 + 40, innerWidth - 8].flatMap(x => [2, bottom / 2, bottom - 2].map(y => document.elementFromPoint(x, y)?.closest('.top-marks') !== null)) })
+      expect(new Set(met), path).toEqual(new Set([true]))
+      await back.click()
+      await expect(page).toHaveURL(/\/$/)
+    }
+    if (!isMobile) return
+    await page.setViewportSize({ width: 390, height: 664 })
+    await open(page, '/history#level-7')
+    const { year, foot } = await page.evaluate(() => ({ year: document.querySelector('#level-7')!.getBoundingClientRect().top, foot: document.querySelector('.top-marks')!.getBoundingClientRect().bottom }))
+    expect(Math.abs(year - foot)).toBeLessThan(2)
+  })
+
   test('the arrow of a lesson leads back to the board or the level that has opened it', async ({ page }) => {
     await fromIcon(page)
     const arrow = page.locator('.lesson-back')
@@ -600,14 +977,29 @@ test.describe('with an icon of its own', () => {
     // The hint of a board names what it has used, and that name leads to its lesson.
     await open(page, '/play/1-1')
     await solve(page, '1-1', 1)
-    const board = await readBoard(page), lesson = page.locator('.play-panel-name > a')
+    const board = await readBoard(page), lesson = page.locator('.play-panel-name > a'), steps = page.locator('.play-panel-steps b'), words = page.locator('.play-panel-sentence')
     await page.getByRole('button', { name: 'Hint' }).first().click()
-    for (let press = 0; press < 3 && !await lesson.count(); press++) { await page.locator('.play-panel-foot > button').last().click(); await rest(page) }
-    await lesson.click()
-    await expect(page.locator('main.lesson')).toBeVisible()
-    await arrow.click()
-    await expect(page).toHaveURL(/\/play\/1-1$/)
-    await expect.poll(() => readBoard(page)).toBe(board)
+    for (let press = 0; press < 3 && !await lesson.count(); press++) { await page.locator('.play-panel-foot > button').last().click(); await rest(page); await page.waitForTimeout(600) }
+    for (const step of [2, 3]) {
+      if (await steps.count() < step) await page.locator('.play-panel-foot > button').last().click()
+      await expect(steps).toHaveCount(step)
+      const read = await words.textContent()
+      await lesson.click()
+      await expect(page.locator('main.lesson')).toBeVisible()
+      await arrow.click()
+      await expect(page).toHaveURL(/\/play\/1-1$/)
+      await expect.poll(() => readBoard(page)).toBe(board)
+      // And the hint stands where it stood, with the same words.
+      await expect(steps).toHaveCount(step)
+      await expect(words).toHaveText(read!)
+    }
+    // Whoever leaves the board and comes to it by another way begins with the board.
+    await page.waitForTimeout(600) // its arrow lies where that of the lesson was
+    await page.locator('.play-head-back').click()
+    await expect(page.locator('main.play')).toHaveCount(0)
+    await page.evaluate(() => { document.body.append(Object.assign(document.createElement('a'), { href: '/play/1-1', id: 'way' })); document.getElementById('way')!.click(); document.getElementById('way')!.remove() })
+    await expect(page.locator('.pad-key').first()).toBeVisible()
+    await expect(page.locator('.play-panel')).toHaveCount(0)
     // Opened by its address there is nothing before it.
     await open(page, '/lessons/x-wing')
     await arrow.click()
@@ -1078,6 +1470,22 @@ test.describe('one hand', () => {
       // Two that share a line are parted by a hair, and no word of them is cut or broken.
       expect(await faultsOf(page), at).toEqual([])
       expect(await lines.evaluateAll(all => all.filter(one => one.getBoundingClientRect().height > 70).map(one => one.textContent)), at).toEqual([])
+    }
+  })
+
+  test('a window that is a little low for a board cannot be pulled up into empty paper', async ({ page, browserName, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, '/play/1-1')
+    const hand = browserName === 'chromium' && isMobile ? await handOn(page) : null
+    // So many px are really missing: the game is longer than the window by that, and it can be moved so far.
+    for (const [width, height, missing] of [[375, 547, 0], [412, 540, 0], [320, 540, 0], [360, 512, 22], [314, 527, 7]] as const) {
+      await resizeTo(page, width, height)
+      const at = `${width} x ${height}`
+      expect(await page.evaluate(() => { const game = document.querySelector('.play')!; return game.scrollHeight - game.clientHeight }), at).toBeLessThanOrEqual(missing)
+      if (!hand) continue
+      await hand.pull(width / 2, height - 60, 0, -220)
+      expect(await page.evaluate(() => Math.round(document.querySelector('.play')!.scrollTop)), at).toBeLessThanOrEqual(missing)
+      await page.evaluate(() => { document.querySelector('.play')!.scrollTop = 0 })
     }
   })
 

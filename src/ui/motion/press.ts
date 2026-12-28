@@ -4,6 +4,8 @@
  * flooded from there; any other part can go by data-pressed as well.
  */
 export const CONTROL = 'button, a[href], label, .ink-press'
+/** So far, in px, a finger rolls while it presses, and it is still a press: a phone counts in the same way. What can be dragged as well moves only behind that, whatever it is. */
+export const ROLL = 10
 /** A short tap is seen for so long. In a list that scrolls, the finger may be about to pull it: there the answer waits a moment. */
 const LEAST = 90, PULL = 70
 

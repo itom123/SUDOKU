@@ -42,6 +42,7 @@ import { cameBack } from '../app/router.ts'
 import { guardEdge } from '../app/touch.ts'
 import { widthOf } from '../level/lines.ts'
 import { land } from '../motion/feel.ts'
+import { ROLL } from '../motion/press.ts'
 import { still, timeOf } from '../motion/still.ts'
 import { useOnce } from '../motion/useOnce.ts'
 import Sentence from '../parts/Sentence.vue'
@@ -231,7 +232,7 @@ function down(event: PointerEvent) {
 function move(event: PointerEvent) {
   if (!hold || hold.id !== event.pointerId) return
   if (!hold.moved) {
-    if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < 6) return
+    if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < ROLL) return
     hold.moved = true; hold.angle = polar(event).angle; hold.x = event.clientX
     press(false)
     try { root.value!.setPointerCapture(event.pointerId) } catch { /* the pointer is gone */ }

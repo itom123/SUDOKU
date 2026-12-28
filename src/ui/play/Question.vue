@@ -12,12 +12,12 @@
     </div>
     <div class="play-panel-foot" :data-even="even || undefined" :data-one="only || undefined">
       <button ref="other" type="button" class="ink-button" data-paper data-foot @click="$emit('quiet')">{{ quiet }}</button>
-      <button v-if="!only" ref="main" type="button" class="ink-button" :data-paper="!act || undefined" data-foot :disabled="!act" @click="$emit('act')">{{ act }}</button>
+      <button v-if="!only" ref="main" :key="Number(steps === 3)" type="button" class="ink-button" :data-paper="!act || undefined" data-foot :disabled="!act" @click="$emit('act')">{{ act }}</button>
     </div>
   </section>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
 
 const props = defineProps<{
@@ -37,6 +37,8 @@ defineEmits<{ quiet: []; act: []; way: [] }>()
 const turned = ref(false)
 watch(() => props.steps, (_, before) => { turned.value = Boolean(before) })
 const main = ref<HTMLButtonElement | null>(null), other = ref<HTMLButtonElement | null>(null)
+/** The act that a hint ends with has a button of its own. So the second of two quick taps on the one before does not write the digit (app/twice.ts). The focus goes along. */
+watch(() => props.steps, () => { if (main.value && main.value === document.activeElement) void nextTick(() => main.value?.focus({ preventScroll: true })) })
 /** There is nothing more to do here than to go. While the game thinks the place of the act is kept free. */
 const only = computed(() => !props.act && !props.thinking)
 defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: true }) })

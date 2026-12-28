@@ -1,5 +1,5 @@
 <template>
-  <!-- The pens stand over the keys where there is room for them. A key that is held down keeps its digit in the hand. -->
+  <!-- The pens stand over the keys where there is room for them. -->
   <div class="play-keys">
     <Pens v-if="pens" :pen="chosen" :shape="shape" :notes="notes" @mousedown.prevent @pen="$emit('pen', $event)" />
     <div class="play-keys-pad" @pointerdown="down" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @click.capture="long.click">
@@ -26,12 +26,13 @@ defineProps<{
   pen: Pen; chosen: Pen
   pens: boolean; notes: boolean; maps: boolean
 }>()
-const emit = defineEmits<{ press: [value: number]; hold: [value: number]; pen: [pen: Pen] }>()
+const emit = defineEmits<{ press: [value: number]; pen: [pen: Pen] }>()
 
+/** A slow thumb presses as well as a quick one. But a phone makes no click of a long press, so that counts while the finger is still there. */
 const long = useHold()
 function down(event: PointerEvent) {
   const key = (event.target as Element).closest('.pad-key'), value = key ? [...key.parentElement!.querySelectorAll('.pad-key')].indexOf(key) + 1 : 0
-  if (value) long.down(event, () => emit('hold', value))
+  if (value) long.down(event, () => emit('press', value))
 }
 </script>
 <style>

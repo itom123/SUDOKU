@@ -22,7 +22,7 @@
         <Tools ref="tools" :data-arrive="arriving || undefined" v-bind="{ shape, note, zoom: zooms ? zoom ?? 'fit' : undefined }" :wide="wide" :begin="beginner && table.free.value && layout.name === 'stack' ? t('first.how') : undefined" :past="table.steps.value.past" :future="table.steps.value.future" :pen="table.hand.value.pen" :notes="settings.notes" :hinted="table.hint.value !== null || table.panel.value?.is === 'hint'"
           :style="{ '--tools': 3 + Number(zooms) }" :inert="wide ? covered : paper !== null" @turn="turn" @erase="erase" @notes="toNotes" @pen="takeUp" @hint="table.askHint()" @zoom="turnView" @keys="listed = true" />
         <Keys v-bind="{ shape, digits: table.standing.value }" :inert="paper !== null" :left="table.missing.value" :armed="table.hand.value.armed" :held="table.held.value" :pen="table.pen.value" :chosen="table.hand.value.pen" :pens="wide" :notes="settings.notes" :maps="settings.counts"
-          @press="press" @hold="table.lock" @pen="takeUp" />
+          @press="press" @pen="takeUp" />
         <Shutter class="play-over" :open="paper !== null" :page="onPaper?.is" :back="onPaper?.back" @gone="onPaper = null">
           <RingTurn v-if="onPaper?.is === 'ring' && ring" :last="ring.last" :next="slot" :fills="ring.fills" />
           <Pause v-else-if="onPaper?.is === 'pause'" ref="pane" :mode="table.mode.value" :opens="table.opens" :notes="settings.notes" @mode="table.setMode" @on="table.resume()" @act="act => ACTS[act]()" />
@@ -52,9 +52,9 @@ import { notePenOf, type Pen } from '../../game/game.ts'
 import { addressOf } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
 import { useGate } from '../account/gate.ts'
-import { go } from '../app/router.ts'
-import { isFull, turnFull } from '../app/screen.ts'
-import { askSettings, session, setSetting, sheet } from '../app/session.ts'
+import { cameBack, go, stepBack } from '../app/router.ts'
+import { isFull, turnFull, wayToFull } from '../app/screen.ts'
+import { askIcon, askSettings, session, setSetting, sheet } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
 import Board from '../board/Board.vue'
 import { planOf } from '../board/geometry.ts'
@@ -123,6 +123,7 @@ const table = openTable({ stage: props.slot, shape, givens: given, effort: props
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
 })
+if (cameBack()) table.recall()
 useAwake(() => !table.still.value)
 const { barred, bar } = useBarred(() => table.game.value)
 /** The board shows its figure and no digit. */
@@ -221,7 +222,7 @@ watch(() => [paper.value !== null && !turning.value, table.panel.value?.is, tabl
   else if (!open && before && !inside && !shown.value) void nextTick(() => board.value?.focus())
 }, { flush: 'post' })
 const toggle = () => { if (table.paused.value) table.resume(); else table.pause() }
-const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), full: () => void turnFull(!isFull.value), share: () => void share(), settings: askSettings }
+const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), full: () => { if (wayToFull() === 'full') void turnFull(!isFull.value); else askIcon() }, share: () => void share(), settings: askSettings }
 async function share(): Promise<void> {
   const how = await passOn({ url: addressOf(location.origin, props.slot, given) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.link' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
@@ -279,7 +280,7 @@ function forget(): void { const { done, ...rest } = state(); if (done) history.r
 const { done } = state()
 if (done?.slot === props.slot && done.who === who() && session.records.has(props.slot) && !session.games.has(props.slot) && table.restore(done.kept)) { shown.value = true; answer.value = done.answer }
 
-function leave(): void { table.flush(true); if (direct) go(names.home); else history.back() }
+function leave(): void { table.flush(true); if (direct) go(names.home); else stepBack() }
 /** The next board takes the place of this one, so that Back does not lead to a board that is done. */
 function goOn(path: string): void {
   const [, , to = ''] = path.split('/')
@@ -334,7 +335,7 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 @media (max-width: 359px) { .play-says { font-size: 11px; } }
 /* The board is as wide as the phone and gives way only when the keys would be too small to be hit. What is left over lies
    evenly between the parts. The height of the lower part is the same with keys, a question or the pause, so the board never moves.
-   The arrows of the close view reach over the free paper under them. */
+   A paper that is not up lies below its place: it is cut off there, or a low window could be pulled up to it. The arrows of the close view reach over the free paper under them. */
 .play-board { position: relative; z-index: 1; flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 1; padding: 8px; }
 .play[data-under='line'] { --notes: 24px; }
 /* The lens is a board as well, so the tools keep their distance from it */
@@ -345,9 +346,11 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play-lens { flex: none; height: 134px; }
 /* What lies under the paper is out of sight as soon as the paper covers it, and there again when it goes. */
 .play-lower > [inert]:not(.play-over) { visibility: hidden; transition: visibility 0s var(--ink-shut); }
+.play[data-layout='stack'] > .play-lower { overflow: clip; }
 .play[data-layout='stack'] .play-over { container: over / size; }
-/* The three modes have the columns of the board, and so do the acts under them. The narrowest phones need every pixel for the words. */
-@media (min-width: 360px) { .play[data-layout='stack'] .play-over :is(.play-modes, .play-pause-acts) { width: var(--board, 100%); margin-inline: auto; } }
+/* The three modes have the columns of the board, and so do the acts under them, but never less than the longest words need: a low window has a
+   smaller board. The narrowest phones need every pixel for the words. */
+@media (min-width: 360px) { .play[data-layout='stack'] .play-over :is(.play-modes, .play-pause-acts) { width: max(var(--board, 100%), min(100% - 16px, 340px)); margin-inline: auto; } }
 /* The line of such a button hangs under its words, so both together stand a pixel higher. */
 .play .text-button { padding-bottom: 2px; }
 /* The letters of a large number have a box that reaches far over its line. It must not catch a finger that means what stands over or under it. */
@@ -378,6 +381,13 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
   .play-panel-words { padding-block: 4px; }
   .play-panel-sentence { font-size: 14px; line-height: 20px; }
   [data-steps] > .play-panel-sentence { min-height: 40px; }
+}
+/* Under a board of 10 x 10 are only two rows of keys. On a low phone two rows of acts have no room there beside the modes and the way on, so all six
+   stand in one, and the paper is as small as it may be: 52, 52 and 48 of 156. */
+@container over (max-height: 191px) and (max-width: 599px) {
+  .play[data-layout='stack'] .play-pause { --word: 11px; --lead: 14px; }
+  .play[data-layout='stack'] .play-modes { --mode: 52px; }
+  .play[data-layout='stack'] .play-pause-acts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Beside the board: the reading stands on top, what the hand needs below. The first row and the last are the paper that the board

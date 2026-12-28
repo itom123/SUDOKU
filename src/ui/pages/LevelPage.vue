@@ -1,9 +1,9 @@
 <template>
   <main ref="page" class="screen level" :data-zone="zoneOf(level)">
     <nav class="level-line" :aria-label="t('level.beside')">
-      <a class="ink-press" :href="`/level/${levelBeside(level, -1)}`"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span>{{ pick(levelText(levelBeside(level, -1)).name) }}</span></a>
+      <a class="ink-press" data-same="before" :href="`/level/${levelBeside(level, -1)}`"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span>{{ pick(levelText(levelBeside(level, -1)).name) }}</span></a>
       <a class="level-home ink-press" href="/" :aria-label="t('toHome')" :title="t('toHome')"><AgMark :size="46" decorative /></a>
-      <a class="ink-press" :href="`/level/${levelBeside(level, 1)}`"><span>{{ pick(levelText(levelBeside(level, 1)).name) }}</span><Icon class="ink-go" name="chevronRight" :size="20" flush="right" /></a>
+      <a class="ink-press" data-same="next" :href="`/level/${levelBeside(level, 1)}`"><span>{{ pick(levelText(levelBeside(level, 1)).name) }}</span><Icon class="ink-go" name="chevronRight" :size="20" flush="right" /></a>
     </nav>
     <!-- The head hangs on the columns of the wall and is equally high in all twelve levels; everything in it hangs from its top or stands on its foot. So whoever walks through the levels sees only what changes. -->
     <header class="level-head" :data-two="level > 9 || undefined">

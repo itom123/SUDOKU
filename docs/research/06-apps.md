@@ -359,10 +359,10 @@ Use Pointer Events with pointer capture. The same rules serve mouse, touch and p
 | Action | Result |
 |---|---|
 | press a cell | selected at once, on press; other cells are released |
-| press the only selected cell again | deselected on release, if there was no drag and it is not the second tap of a double tap |
-| drag | adds each cell when the pointer is within 0.45 cell of its centre; fill gaps between fast samples with a straight line |
+| press the only selected cell again | with the mouse: deselected on release, if there was no drag and it is not the second tap of a double tap. A finger: it stays selected (28 December 2026: players tap a cell again to make sure, and then every digit landed one cell late) |
+| drag, more than 10 px | adds each cell when the pointer is within 0.45 cell of its centre; fill gaps between fast samples with a straight line |
 | Shift, Ctrl or Cmd + press or drag | adds, or removes if the first cell was selected |
-| double tap (same cell, within 400 ms), or hold 500 ms | select similar: same digit; else all cells with every centre mark of this cell; else cells sharing a corner mark; else the same colour |
+| double click with the mouse (same cell, within 400 ms). A finger selects the one cell, also by two taps and by resting | select similar: same digit; else all cells with every centre mark of this cell; else cells sharing a corner mark; else the same colour |
 | press outside the board and controls | selection cleared |
 | two fingers | 15x15 only: pan and zoom |
 | wheel, right click | left to the browser |
@@ -376,7 +376,7 @@ Use Pointer Events with pointer capture. The same rules serve mouse, touch and p
 |---|---|
 | short press, cells selected | acts on release. Sliding off the key cancels |
 | short press, nothing selected | locks that symbol (digit first) |
-| hold 400 ms | locks that symbol, clears the selection, **writes nothing** |
+| hold 400 ms | the same as a short press, once, while the key is still down: a phone makes no click of it, and a slow thumb needs so long |
 | press the locked symbol, Esc, or the empty page | unlocks |
 
 **While a symbol is locked**
@@ -556,7 +556,7 @@ Motion follows the device setting for reduced motion.
 7. On a French keyboard, the unshifted top-row key for 1 writes 1.
 8. On 9x9, keys A to F do nothing. On 12x12, C writes the digit C.
 9. Hold V, type A B, release: two centre marks, and the tool is the same as before.
-10. Hold a pad key for 400 ms with a cell selected: the digit is locked, the cell is unchanged.
+10. Hold a pad key for 400 ms or longer with a cell selected: the digit is written once, and the cell stays selected. With nothing selected the digit is locked.
 11. Press a pad key, slide off, release: nothing happens.
 12. Lock 3 and drag over three empty cells with the Corner tool: three marks, one undo step.
 13. Hold the right arrow for one second: the cursor keeps moving and wraps at the edge.

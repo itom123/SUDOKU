@@ -302,17 +302,31 @@ test('a day of the calendar opens when it is pressed, wherever in its square, an
     await expect(page).toHaveURL(day === LATER ? /\/daily$/ : new RegExp(`/daily/${day}$`))
   }
   await open(page, '/daily/months/2027-03')
-  const { x, y, width } = (await calendar.boundingBox())!, side = width / 7
+  const { x, y, width, height } = (await calendar.boundingBox())!, side = width / 7, row = height / 6
   // Pulled, the figure turns the ring, as ever, and its days do not hear of it.
-  await page.mouse.move(x + side, y + 3 * side); await page.mouse.down()
-  for (let by = 0; by <= 120; by += 10) { await page.mouse.move(x + side + by, y + 3 * side); await page.waitForTimeout(16) }
+  await page.mouse.move(x + side, y + 3 * row); await page.mouse.down()
+  for (let by = 0; by <= 120; by += 10) { await page.mouse.move(x + side + by, y + 3 * row); await page.waitForTimeout(16) }
   await page.mouse.up()
   await expect(needle(page)).not.toHaveAttribute('aria-valuetext', /^March/)
   await expect(page).toHaveURL(/\/daily\/months\/2027-03$/)
   // After the 31st nothing stands: there the month opens on the one day that is left in it.
   await open(page, '/daily/months/2027-03')
-  await page.mouse.click(x + 5.5 * side, y + 5.5 * side)
+  await page.mouse.click(x + 5.5 * side, y + 5 * row)
   await expect(needle(page)).toHaveAttribute('aria-valuetext', /^14 March, Sunday/)
+})
+
+test('each day of the calendar is as wide as a thumb on a phone, and a square in the hub', async ({ page, isMobile }) => {
+  await live(page, START, played(['2026-12-22', '2026-12-23']))
+  await open(page, '/daily/months')
+  for (const [width, height, wide, high] of isMobile ? [[320, 568, 41, 26], [375, 548, 44, 26], [360, 664, 44, 34], [390, 664, 44, 34], [412, 732, 44, 39]] as const : [[1440, 900], [844, 390]] as const) {
+    await resizeTo(page, width, height)
+    const { day, free } = await page.locator('.month-figure > svg:visible').evaluate(svg => {
+      const { left, right } = svg.getBoundingClientRect(), { width, height } = svg.querySelector('.month-figure-room')!.getBoundingClientRect()
+      return { day: [width, height], free: Math.min(left, innerWidth - right) }
+    })
+    expect(free, `${width} x ${height}`).toBeGreaterThanOrEqual(16)
+    if (wide) { expect(day[0], `${width} x ${height}`).toBeGreaterThanOrEqual(wide); expect(day[1], `${width} x ${height}`).toBeGreaterThanOrEqual(high) } else expect(day[0]).toBe(day[1])
+  }
 })
 
 test('the calendar stands on the axis, its numbers in the middle of their squares, and one of a board under way is ink on paper', async ({ page, isMobile }) => {

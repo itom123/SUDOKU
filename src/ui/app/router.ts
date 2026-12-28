@@ -63,8 +63,13 @@ export function go(path: string, { replace = false, pressed = null as Element | 
   coming = { how: 'on', y: 0, pressed }
   route.value = here()
 }
+/** The browser takes a moment to go back. A second press in that moment would lead one page further, or out of the game. */
+const MOMENT = 1000
+let leaves = -Infinity
+/** One page back, however often it is asked for before that page is here. */
+export function stepBack(): void { if (performance.now() - leaves < MOMENT) return; leaves = performance.now(); history.back() }
 /** The way back that a page shows itself, because a game with an icon of its own has no button of a browser. `above`: where it leads when nothing of ours was seen before. */
-export function back(above: string): void { if (at > 0) history.back(); else go(above, { replace: true }) }
+export function back(above: string): void { if (at > 0) stepBack(); else go(above, { replace: true }) }
 /** Page links stay ordinary links; this catches the plain clicks. */
 export function startRouter(): void {
   history.scrollRestoration = 'manual'
@@ -72,6 +77,7 @@ export function startRouter(): void {
   coming = { how: 'first', y: state()?.y ?? 0 }
   addEventListener('pagehide', keep)
   addEventListener('popstate', event => {
+    leaves = -Infinity
     places.set(at, scrollY)
     const before = at
     at = state() ? state()!.at ?? before - 1 : 0

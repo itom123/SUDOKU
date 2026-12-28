@@ -1,5 +1,5 @@
 <template>
-  <!-- Undo as a tape: a tick for each step that was made, the fifth ones long. A press goes one step back, or with the right half
+  <!-- Undo as a tape: a tick for each step that was made, the fifth ones long. A press goes one step back, or at the right end
        one forward; a finger that slides runs along the tape. What was undone stays on it, pale, until something new is written. -->
   <div class="play-tape" role="group" @pointerdown="down" @pointermove="slide" @pointerup="up" @pointercancel="up" @click.capture="press" @mousedown.prevent>
     <svg ref="drawing" class="play-tape-drawing ink-ticks" aria-hidden="true" focusable="false">
@@ -12,6 +12,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '../../i18n/index.ts'
+import { ROLL } from '../motion/press.ts'
 
 /** Steps that can be undone, and steps that were. */
 const props = defineProps<{ past: number; future: number }>()
@@ -46,7 +47,7 @@ function slide(event: PointerEvent) {
   if (from?.id !== event.pointerId) return
   const way = event.clientX - from.x
   if (!from.moved) {
-    if (Math.abs(way) < 8) return
+    if (Math.abs(way) < ROLL || (way > 0 && !props.future)) return
     from.moved = true
     held.value = first.value;
     (event.currentTarget as Element).setPointerCapture(event.pointerId)
@@ -61,7 +62,8 @@ function up(event: PointerEvent) { if (from?.id !== event.pointerId) return; sli
 function press(event: MouseEvent) { if (slid) { slid = false; event.stopPropagation() } }
 </script>
 <style>
-.play-tape { container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); min-width: 0; }
+/* All of it takes back but the end, where one goes forward: the last 44, or as much as the words need there. That end keeps its place also while there is nothing to bring again, or the second of two presses would meet it. */
+.play-tape { container-type: inline-size; position: relative; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(44px, max-content); min-width: 0; }
 /* The drawing has the line of the signs beside it, and the words that of their words. */
 .play-tape-drawing { position: absolute; top: calc(4px + var(--sink) / 2); left: 0; width: 100%; height: 24px; pointer-events: none; overflow: hidden; fill: var(--ag-ink); shape-rendering: crispEdges; }
 .play-tape-drawing > .play-tape-rest { fill: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }

@@ -34,8 +34,9 @@ input, textarea, .history-sources { --marks: text; -webkit-touch-callout: defaul
 /* A finger that comes down while such a page is still on its way can turn its ring (motion/transition.ts hands it on), and does not pull at the window. */
 :root[data-way]:has(.app > .screen) { touch-action: none; }
 
-/* The end of a list is not a pull at what lies behind it. */
-.sheet-body, .ranking-list, .board-scroll[data-close] { overscroll-behavior: contain; }
+/* The end of a list is not a pull at what lies behind it. But a pull to the side is handed on to the root, which refuses it (above). A box that keeps
+   it to itself has no use for it either, and then Chromium asks nobody and goes back a page. */
+.sheet-body, .ranking-list, .board-scroll[data-close] { overscroll-behavior: auto contain; }
 
 /* An iPhone with larger words has a page of another width than its own, and then Safari enlarges it where somebody taps twice, unless this
    word forbids it. It lets two fingers through, and touch.ts stops those. */

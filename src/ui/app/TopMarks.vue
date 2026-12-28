@@ -83,4 +83,12 @@ const attention = computed(() => attentionOf(session))
 /* The board of today waits: the square has the colour of its level, and is gone when the leaf is full. */
 .top-marks-attention[data-zone] { right: calc(50% - 20px); background: var(--ag-zone); }
 @media (max-height: 520px) { .top-marks { height: 48px; } .top-marks small { display: none; } .top-marks-attention[data-zone] { top: 11px; } }
+/* A page to read is long, and a game with an icon of its own has no other way back. So under a finger they stay in sight there. What is read goes by
+   under their paper, and a line says where; and what a link leads to comes to rest below them. */
+@media (pointer: coarse) {
+  .app:has(> .page) > .top-marks { position: sticky; z-index: 1; top: env(safe-area-inset-top); background: var(--ag-paper); box-shadow: 0 1px var(--ag-wall); }
+  .app:has(> .page) > .top-marks::before { content: ''; position: absolute; inset: auto 0 100%; height: env(safe-area-inset-top); background: inherit; }
+  html:has(.app > .page) { scroll-padding-top: calc(60px + env(safe-area-inset-top)); }
+}
+@media (pointer: coarse) and (max-height: 520px) { html:has(.app > .page) { scroll-padding-top: calc(48px + env(safe-area-inset-top)); } }
 </style>

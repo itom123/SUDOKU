@@ -69,7 +69,7 @@ const emit = defineEmits<{
   choose: [cells: number[], how: 'one' | 'add' | 'drag']
   /** A tap or Enter. After `choose` where both come. */
   press: [cell: number]
-  /** A double tap or a long press: all cells with the same digit. */
+  /** A double click: all cells with the same digit. */
   hold: [cell: number]
   /** The cell under a finger that still looks for its place; -1 when there is none any more. */
   aim: [cell: number]

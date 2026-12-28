@@ -70,11 +70,25 @@ export const iconPaths = {
 } as const
 export type IconName = keyof typeof iconPaths
 
-/** From where to where the ink of an icon that is made of lines reaches across the frame, with half its stroke. */
+/** How far an arc of a circle bulges to both sides. Its ends alone do not say it: those of `link` lie a whole unit inside. */
+function bulgeOf([x0, y0]: readonly [number, number], [r, , , large, sweep, x1, y1]: readonly number[]): number[] {
+  const half = Math.hypot(x1! - x0, y1! - y0) / 2, radius = Math.max(r!, half), off = Math.sqrt(radius ** 2 - half ** 2) / half * (large === sweep ? -1 : 1)
+  const cx = (x0 + x1! + off * (y0 - y1!)) / 2, cy = (y0 + y1! - off * (x0 - x1!)) / 2
+  // It is the part of its circle on one side of the line between its ends.
+  return [cx - radius, cx + radius].filter(x => ((x1! - x0) * (cy - y0) - (y1! - y0) * (x - x0)) * (sweep ? -1 : 1) > 0)
+}
+/** From where to where the ink of an icon reaches across the frame, with half its stroke: at a corner or an end that is a little more than at a curve. */
 export function inkOf(name: IconName): [left: number, right: number] {
-  const across = [...iconPaths[name].matchAll(/([MLHA])([^A-Z]*)/g)].flatMap(([, command, text]) => {
-    const values = text!.match(/-?[\d.]+/g)!.map(Number), [step, first] = command === 'H' ? [1, 0] : command === 'A' ? [7, 5] : [2, 0]
-    return values.filter((_, i) => i % step === first)
-  })
-  return [Math.min(...across) - 1, Math.max(...across) + 1]
+  const ends: number[] = [], curves: number[] = []
+  let at: [number, number] = [0, 0]
+  for (const [, command, text] of iconPaths[name].matchAll(/([MLHVA])([^A-Z]*)/g)) {
+    const values = text!.match(/-?[\d.]+/g)!.map(Number), step = command === 'A' ? 7 : command === 'H' || command === 'V' ? 1 : 2
+    for (let i = 0; i < values.length; i += step) {
+      const next = values.slice(i, i + step), [x, y] = next.slice(-2) as [number, number]
+      if (command === 'A') curves.push(...bulgeOf(at, next))
+      at = command === 'H' ? [x, at[1]] : command === 'V' ? [at[0], x] : [x, y]
+      ends.push(at[0])
+    }
+  }
+  return [Math.min(...ends.map(x => x - 1), ...curves.map(x => x - 0.75)), Math.max(...ends.map(x => x + 1), ...curves.map(x => x + 0.75))]
 }

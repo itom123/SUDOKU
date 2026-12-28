@@ -69,4 +69,6 @@ defineExpose({ /** Whether there was something to close. */ close: () => { const
 /* Beside four tools the place is narrower, and a third line would reach into the keys. */
 .play-tools-begin[data-tight] { font-size: 12px; }
 @media (max-width: 359px) { .play-tools-begin { font-size: 12px; } .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }
+/* In a low window the board is smaller, and with it the tools: there three lines have to do. */
+@media (max-height: 609px) { .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }
 </style>

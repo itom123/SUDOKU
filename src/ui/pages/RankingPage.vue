@@ -26,7 +26,7 @@ import { dayId, dayOf, placeOf } from '../../game/campaign.ts'
 import { listed, t } from '../../i18n/index.ts'
 import { rankingApi, type RankingRefusal, type RankRow } from '../../net/ranking.ts'
 import { clock } from '../app/format.ts'
-import { go, route } from '../app/router.ts'
+import { go, route, stepBack } from '../app/router.ts'
 import { askSignIn, rungFor, session, sheet } from '../app/session.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import { today } from '../level/days.ts'
@@ -186,7 +186,7 @@ watch(chosen, async (id, before) => {
   list.value!.back(before)
 }, { immediate: true })
 watch(() => session.player, now => { if (!now) chosen.value = '' })
-function close() { if (came) history.back(); else go('/ranking', { replace: true }) }
+function close() { if (came) stepBack(); else go('/ranking', { replace: true }) }
 </script>
 <style>
 .ranking { container-type: size; }

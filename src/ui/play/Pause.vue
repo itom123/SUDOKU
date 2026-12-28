@@ -27,12 +27,12 @@ const props = defineProps<{ mode: Mode; opens: (mode: Mode) => boolean; notes: b
 defineEmits<{ mode: [mode: Mode]; on: []; act: [act: PauseAct] }>()
 const main = ref<HTMLButtonElement | null>(null)
 const modes = computed(() => MODES.map(value => { const closed = !props.opens(value); return { value, closed, label: t(`mode.${value}`), says: t(closed ? 'mode.closed' : `mode.${value}.says`) } }))
-/** A phone that gives the game the whole screen has more use for that than for a printer. */
-const whole = matchMedia('(pointer: coarse)').matches && wayToFull() === 'full'
+/** A phone has more use for the whole screen than for a printer. Where its browser cannot give it at once, the act shows the steps that lead there. */
+const way = matchMedia('(pointer: coarse)').matches ? wayToFull() : null, whole = computed(() => way === 'full' && isFull.value)
 /** What is rare comes first, what helps last. The notes can be switched off: then the very last place is empty, and no other act moves. */
 const acts = computed(() => {
   const all: { id: PauseAct; icon?: IconName; word: string; on?: boolean }[] = [
-    { id: 'share', icon: 'link', word: t('pause.share') }, whole ? { id: 'full', icon: isFull.value ? 'shrink' : 'expand', word: t('set.full'), on: isFull.value } : { id: 'print', icon: 'print', word: t('pause.print') }, { id: 'settings', word: t('settings') },
+    { id: 'share', icon: 'link', word: t('pause.share') }, way ? { id: 'full', icon: whole.value ? 'shrink' : 'expand', word: t('set.full'), on: way === 'full' ? whole.value : undefined } : { id: 'print', icon: 'print', word: t('pause.print') }, { id: 'settings', word: t('settings') },
     { id: 'again', icon: 'refresh', word: t('pause.again') }, { id: 'check', icon: 'check', word: t('pause.check') }, { id: 'fill', icon: 'notes', word: t('pause.fill') },
   ]
   return props.notes ? all : all.slice(0, -1)

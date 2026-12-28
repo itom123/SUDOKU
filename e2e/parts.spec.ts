@@ -5,8 +5,9 @@ import { newGame, write } from '../src/game/game.ts'
 import { joinRun, newRun } from '../src/game/run.ts'
 import { pack } from '../src/game/save.ts'
 import { LOCALES } from '../src/i18n/index.ts'
+import { iconPaths, inkOf, type IconName } from '../src/ui/parts/iconPaths.ts'
 import { faultsOf, resizeTo } from './look.ts'
-import { boardOf, expect, open, speak, stands, test } from './stand.ts'
+import { boardOf, expect, letIn, newPlayer, open, signIn, solve, speak, stands, test } from './stand.ts'
 
 /** The settings, or one of their pages. */
 async function settings(page: Page, level?: string): Promise<Locator> {
@@ -182,6 +183,46 @@ test('a switch takes its press at once, and hears the next one when a finger was
   await expect(one).toHaveAttribute('aria-checked', 'true')
 })
 
+test('the line round a switch is one line, also where a point is no whole number of pixels, as on most Android phones', async ({ device, browserName, isMobile }) => {
+  test.skip(browserName !== 'chromium' || !isMobile, 'Android phones')
+  for (const [deviceScaleFactor, width, height] of [[2.625, 412, 732], [2.75, 393, 727], [2.8125, 384, 700], [3.5, 412, 785]] as const) {
+    const context = await device({ deviceScaleFactor, viewport: { width, height } })
+    await letIn(context, 'guest')
+    const page = await context.newPage()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, '/')
+    const all = (await settings(page, 'board')).getByRole('switch'), off = await all.evaluateAll(switches => switches.flatMap(one => { const { x, y, width, height } = one.getBoundingClientRect(); return one.ariaChecked === 'false' && y + height < innerHeight ? [{ x, y, width, height }] : [] }))
+    expect(off.length).toBeGreaterThan(2)
+    const picture = (await page.screenshot({ type: 'png' })).toString('base64')
+    // The rows of pixels at the upper and at the lower edge, under the rim of the knob at the left, and far from it at the right
+    const steps = await page.evaluate(async ({ picture, off, scale }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${picture}`
+      await image.decode()
+      const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      pen.drawImage(image, 0, 0)
+      const grey = (x: number, y: number) => pen.getImageData(Math.round(x * scale), y, 1, 1).data[1]!
+      return off.flatMap(({ x, y, width, height }) => [[y - 1, y + 2.5], [y + height - 2.5, y + height + 1]].flatMap(([from, to]) => {
+        const rows = Array.from({ length: Math.ceil((to! - from!) * scale) }, (_, i) => Math.round(from! * scale) + i)
+        return rows.map(row => Math.abs(grey(x + 2, row) - grey(x + width - 6, row)))
+      }))
+    }, { picture, off, scale: deviceScaleFactor })
+    expect(Math.max(...steps), `${deviceScaleFactor} pixels for a point`).toBeLessThan(30)
+  }
+})
+
+test('every sign is as wide as its ink, so that none is cut at the edge on which it stands', async ({ page }) => {
+  const wrong = await page.evaluate(signs => {
+    const drawing = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), path = drawing.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'))
+    return signs.flatMap(({ name, d, left, right }) => {
+      path.setAttribute('d', d)
+      const { x, width } = path.getBBox(), air = [x - 0.75 - left, right - x - width - 0.75] // half the stroke
+      return Math.min(...air) < -0.01 || Math.max(...air) > 0.3 ? [`${name}: ${air.map(at => at.toFixed(2)).join(' and ')}`] : []
+    })
+  }, (Object.keys(iconPaths) as IconName[]).map(name => { const [left, right] = inkOf(name); return { name, d: iconPaths[name], left, right } }))
+  expect(wrong).toEqual([])
+})
+
 test('the choices of a sheet are twins, and no word touches the edge of its block', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const { value: locale } of LOCALES) {
@@ -307,6 +348,47 @@ test('over a wide game a notice stands in the free paper, and cuts neither the b
     expect(at.lost, `${width} x ${height}`).toBeLessThanOrEqual(0)
   }
 })
+test('the last digit stands whole in the picture that a board leaves, however low the window makes it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/play/1-1')
+  await solve(page, '1-1')
+  await expect(page.locator('.play-done')).toBeVisible()
+  for (const height of [55, 58, 64, 70, 80, 95, 110, 200]) {
+    const { over, under, beside } = await page.evaluate(async height => {
+      const picture = document.querySelector<HTMLElement>('.play-done-picture')!, square = document.querySelector('.rings-last')!
+      Object.assign(picture.style, { flex: 'none', height: `${height}px` })
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const room = picture.getBoundingClientRect(), { top, bottom, left, right } = square.getBoundingClientRect()
+      return { over: top - room.top, under: room.bottom - bottom, beside: Math.min(left - room.left, room.right - right) }
+    }, height)
+    expect(Math.min(over, under, beside), `${height} high`).toBeGreaterThanOrEqual(0)
+    if (height < 60) expect(Math.abs(over - under), `${height} high`).toBeLessThanOrEqual(5) // and in its middle, as far as the dots allow
+  }
+})
+})
+
+test.describe('a new player who comes by a link to a board', () => {
+  test.use({ who: 'stranger' })
+  test('reads its first sentence whole, under the notice that he is signed in, which covers all of the line on top', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [width, height] of isMobile ? [[390, 664], [320, 568], [375, 548]] as const : [[768, 1024], [600, 900]] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page, '/play/1-1')
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+      await page.context().clearCookies()
+      await open(page, '/play/1-1')
+      await signIn(page, newPlayer())
+      await expect(page.locator('.play-says')).toContainText('1 to 9 once')
+      await expect(page.locator('.toast')).toBeInViewport({ ratio: 1 }) // it has come down
+      const { band, sentence, line } = await page.evaluate(() => {
+        // What the letters need of their line: a fifth is empty over them, and a tenth under them.
+        const inkOf = (part: string) => { const nodes = document.createTreeWalker(document.querySelector(part)!, NodeFilter.SHOW_TEXT), range = document.createRange(), boxes: DOMRect[] = []; while (nodes.nextNode()) if (nodes.currentNode.nodeValue!.trim() && !nodes.currentNode.parentElement!.closest('.sr-only')) { range.selectNodeContents(nodes.currentNode); boxes.push(...range.getClientRects()) } return { top: Math.min(...boxes.map(({ top, height }) => top + height * 0.2)), bottom: Math.max(...boxes.map(({ bottom, height }) => bottom - height * 0.1)) } }
+        return { band: document.querySelector('.toast')!.getBoundingClientRect().bottom, sentence: inkOf('.play-says').top, line: inkOf('.play-head').bottom }
+      })
+      expect(band, `${width} x ${height}`).toBeLessThan(sentence)
+      expect(band, `${width} x ${height}`).toBeGreaterThan(line)
+    }
+  })
 })
 
 test.describe('a page', () => {

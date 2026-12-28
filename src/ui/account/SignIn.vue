@@ -3,10 +3,10 @@
     <form id="sign-in" class="sign-in" novalidate :aria-busy="busy" @submit.prevent="submit">
       <p class="sign-in-where">{{ t('accountAt') }}<br><a :href="LIBRARY" target="_blank" rel="noopener" lang="en">{{ LIBRARY.slice(8) }}</a><Sentence v-if="!session.player" class="sign-in-shows" :text="t('rankingShows')" /></p>
       <label for="sign-in-name">{{ t('identifier') }}</label>
-      <span class="ink-field" :data-wrong="wrong === 'name' || undefined"><input id="sign-in-name" ref="nameField" v-model="identifier" name="username" type="text" maxlength="254" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" :autofocus="fine" :aria-invalid="wrong === 'name' || undefined" aria-describedby="sign-in-message" @input="message = null"></span>
+      <span class="ink-field" :data-wrong="wrong === 'name' || undefined"><input id="sign-in-name" ref="nameField" v-model="identifier" name="username" type="text" maxlength="254" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" :autofocus="fine" :aria-invalid="wrong === 'name' || undefined" aria-describedby="sign-in-message" @input="message = null" @keydown.enter="next"></span>
       <label for="sign-in-password">{{ t('password') }}</label>
-      <!-- The eye comes after the field, so that Tab leads from the name to the password. -->
-      <span class="ink-field sign-in-secret" :data-wrong="wrong === 'password' || undefined"><input id="sign-in-password" ref="passwordField" v-model="password" name="password" :type="visible ? 'text' : 'password'" maxlength="1024" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" :aria-invalid="wrong === 'password' || undefined" aria-describedby="sign-in-message" @input="message = null"><button type="button" :aria-label="t(visible ? 'passwordHide' : 'passwordShow')" :title="t(visible ? 'passwordHide' : 'passwordShow')" @click="visible = !visible"><Eye :open="visible" /></button></span>
+      <!-- The eye comes after the field, so that Tab leads from the name to the password. A press leaves the focus in the field, and with it the keyboard of a phone. -->
+      <span class="ink-field sign-in-secret" :data-wrong="wrong === 'password' || undefined"><input id="sign-in-password" ref="passwordField" v-model="password" name="password" :type="visible ? 'text' : 'password'" maxlength="1024" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" :aria-invalid="wrong === 'password' || undefined" aria-describedby="sign-in-message" @input="message = null"><button type="button" :aria-label="t(visible ? 'passwordHide' : 'passwordShow')" :title="t(visible ? 'passwordHide' : 'passwordShow')" @mousedown.prevent @click="visible = !visible"><Eye :open="visible" /></button></span>
       <SecurityCheck ref="check" />
       <div id="sign-in-message" class="sign-in-message" role="alert"><p v-if="message" class="message" :data-tone="calm ? 'warn' : 'crit'"><Icon name="exclamationTriangle" /><Sentence :text="t(message)" /></p></div>
       <p class="sign-in-links"><a :href="`${LIBRARY}/forgot-password`" target="_blank" rel="noopener">{{ t('passwordForgot') }}</a><a :href="`${LIBRARY}/waitlist`" target="_blank" rel="noopener">{{ t('invitation') }}</a></p>
@@ -37,6 +37,12 @@ const nameField = useTemplateRef('nameField'), passwordField = useTemplateRef('p
 const calm = computed(() => message.value === 'refused.library_offline' || message.value === 'refused.offline' || message.value === 'needCheck')
 const wrong = computed(() => (message.value === 'needIdentifier' ? 'name' : message.value === 'needPassword' ? 'password' : message.value === 'refused.invalid_credentials' ? 'password' : null))
 
+/** On a phone the key after the name is called `next`: so it leads on to the password. Nobody has forgotten that yet. */
+function next(event: KeyboardEvent): void {
+  if (event.isComposing || !identifier.value.trim() || password.value) return
+  event.preventDefault()
+  passwordField.value?.focus()
+}
 async function submit() {
   if (busy.value) return
   if (!identifier.value.trim()) { message.value = 'needIdentifier'; nameField.value?.focus(); return }

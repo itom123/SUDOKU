@@ -216,11 +216,11 @@ const units = computed(() => {
   return list.map(unit => rimOf(shape.value, props.plan, unit, inside)).join('')
 })
 const pattern = computed(() => [...marks.value.cells ?? [], ...marks.value.fins ?? [], ...next.value])
-/** A square in the corner of each cell of the pattern, an open one in its extra cells. */
+/** A square in the corner of each cell of the pattern, an open one in its extra cells. A cell that takes a digit has a frame instead. */
 const corners = computed(() => {
   const { cell: side, dpr, thin } = props.plan, size = roundTo(Math.max(5, Math.min(9, side * 0.13)), dpr)
   const open = (x: number, y: number) => block(x, y, size, thin) + block(x, y + size - thin, size, thin) + block(x, y, thin, size) + block(x + size - thin, y, thin, size)
-  return (marks.value.cells ?? []).map(cell => block(left(cell), top(cell), size, size)).join('') + (marks.value.fins ?? []).map(cell => open(left(cell), top(cell))).join('')
+  return (marks.value.cells ?? []).filter(cell => !next.value.includes(cell)).map(cell => block(left(cell), top(cell), size, size)).join('') + (marks.value.fins ?? []).map(cell => open(left(cell), top(cell))).join('')
 })
 const rings = computed(() => next.value.map(cell => ringOf(shape.value, props.plan, cell, roundTo(3, props.plan.dpr))).join(''))
 const links = computed(() => {

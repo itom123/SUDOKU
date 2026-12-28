@@ -167,8 +167,8 @@ test.describe('with a board among the pages', () => {
 
 test('on the way back a page stands where it was left', async ({ page }) => {
   await open(page, '/history')
-  await page.locator('#level-7').scrollIntoViewIfNeeded()
-  const left = await page.evaluate(() => Math.round(scrollY))
+  // Its link in the middle of the window, where nothing lies over it: else the test itself would move the page once more.
+  const left = await page.locator('#level-7 h2 a').evaluate(link => { link.scrollIntoView({ block: 'center' }); return Math.round(scrollY) })
   expect(left).toBeGreaterThan(500)
   await page.locator('#level-7 h2 a').click()
   await expect(page.locator('main.level')).toBeVisible()
