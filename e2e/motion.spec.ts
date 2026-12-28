@@ -139,27 +139,30 @@ test('a long page follows a short one, and the sheet that has led there is gone'
 })
 
 // With a window that changes whether it can scroll, WebKit loses every twentieth of these pages (src/ui/motion/transition.ts).
-test('who hurries through the pages and the sheets loses nothing', async ({ page }) => {
-  await open(page, '/')
-  await page.waitForTimeout(1700) // by then the files of all pages are here
-  const paths = ['/daily', '/level/7', '/about', '/lessons', '/history', '/ranking', '/', '/record', '/play/1-1', '/certificate']
-  for (let turn = 0; turn < 48; turn++) {
-    const act = turn % 5 === 2 ? 'sheet' : turn % 7 === 3 ? 'back' : paths[(turn * 3) % paths.length]!
-    await page.evaluate(act => {
-      if (act === 'back') { history.back(); return }
-      if (act === 'sheet') { document.querySelector<HTMLElement>('.top-marks button')?.click(); return }
-      const link = Object.assign(document.createElement('a'), { href: act })
-      document.body.append(link)
-      link.click()
-      link.remove()
-    }, act)
-    await page.waitForTimeout([20, 120, 60, 200][turn % 4]!)
-  }
-  await rest(page)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('main')).toHaveCount(1)
-  await expect(page.locator('.sheet-room')).toHaveCount(0)
-  await expect(page.locator('html')).not.toHaveAttribute('data-way')
+test.describe('with a board among the pages', () => {
+  test.use({ who: 'player' })
+  test('who hurries through the pages and the sheets loses nothing', async ({ page }) => {
+    await open(page, '/')
+    await page.waitForTimeout(1700) // by then the files of all pages are here
+    const paths = ['/daily', '/level/7', '/about', '/lessons', '/history', '/ranking', '/', '/record', '/play/1-1', '/certificate']
+    for (let turn = 0; turn < 48; turn++) {
+      const act = turn % 5 === 2 ? 'sheet' : turn % 7 === 3 ? 'back' : paths[(turn * 3) % paths.length]!
+      await page.evaluate(act => {
+        if (act === 'back') { history.back(); return }
+        if (act === 'sheet') { document.querySelector<HTMLElement>('.top-marks button')?.click(); return }
+        const link = Object.assign(document.createElement('a'), { href: act })
+        document.body.append(link)
+        link.click()
+        link.remove()
+      }, act)
+      await page.waitForTimeout([20, 120, 60, 200][turn % 4]!)
+    }
+    await rest(page)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('main')).toHaveCount(1)
+    await expect(page.locator('.sheet-room')).toHaveCount(0)
+    await expect(page.locator('html')).not.toHaveAttribute('data-way')
+  })
 })
 
 test('on the way back a page stands where it was left', async ({ page }) => {

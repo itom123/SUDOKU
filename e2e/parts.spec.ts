@@ -30,8 +30,8 @@ async function finger(page: Page): Promise<(type: 'touchStart' | 'touchMove' | '
 test('the word of a page that has come to a halt stands inside its circle, in every window', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, '/')
-  await go(page, '/play/d-2020-01-01') // "Today's board", the longest word
-  await expect(page.locator('.halt-hub')).toBeVisible()
+  await go(page, '/play/d-2020-01-01-3')
+  await expect(page.locator('.halt-hub')).toHaveText("Today's board") // the longest word
   for (const [width, height] of [[844, 390], [667, 375], [640, 360], [568, 320], [320, 568], [390, 844], [1440, 900]] as const) {
     await resizeTo(page, width, height)
     const free = await page.evaluate(() => {
@@ -285,6 +285,8 @@ test('the wide pages have one margin', async ({ page, isMobile }) => {
   }
 })
 
+test.describe('for whoever is signed in and can play', () => {
+test.use({ who: 'player' })
 test('over a wide game a notice stands in the free paper, and cuts neither the board nor its name', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a wide window')
   // The last one is a board of one's own, which lies over a page with marks.
@@ -305,8 +307,10 @@ test('over a wide game a notice stands in the free paper, and cuts neither the b
     expect(at.lost, `${width} x ${height}`).toBeLessThanOrEqual(0)
   }
 })
+})
 
 test.describe('a page', () => {
+  test.use({ who: 'player' }) // a board is among them
   test('passes behind an edge of ink, and the parts that both have keep their paper', async ({ page, isMobile }) => {
     await open(page, '/')
     await slowly(page)

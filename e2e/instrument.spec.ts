@@ -2,7 +2,9 @@ import type { Page } from '@playwright/test'
 import { STAGES } from '../src/data/boards.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import { resizeTo } from './look.ts'
-import { boardOf, expect, needle, open, solve, speak, test } from './stand.ts'
+import { boardOf, expect, needle, open, PLAYER, solve, speak, test } from './stand.ts'
+
+test.use({ who: 'player' })
 
 /** Everything takes ten times as long, so that a movement can be looked at while it runs. */
 const slowly = (page: Page) => page.addInitScript(() => {
@@ -224,10 +226,12 @@ test('whoever asks for no movement finds every end at once', async ({ page }) =>
   expect(await page.evaluate(() => document.getAnimations().filter(a => Number(a.effect?.getComputedTiming().activeDuration) > 1).length)).toBe(0)
 })
 
-/** This browser has finished the first boards of the ring, so many. */
-const finished = (page: Page, count: number) => page.addInitScript(ids => {
-  if (!localStorage.getItem('ag-sudoku:v1:guest')) localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records: ids.map((stage, i) => ({ stage, first: 1_798_000_000_000 + i, best: 400_000, clean: true, plays: 1, hints: 0 })), games: [], settings: null }))
-}, STAGES.slice(0, count).map(({ id }) => id))
+/** What the player has done, as his browser keeps it. */
+const KEPT = `ag-sudoku:v1:p${PLAYER.id}`
+/** He has finished the first boards of the ring, so many. */
+const finished = (page: Page, count: number) => page.addInitScript(([name, ids]) => {
+  if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify({ records: ids.map((stage, i) => ({ stage, first: 1_798_000_000_000 + i, best: 400_000, clean: true, plays: 1, hints: 0 })), games: [], settings: null }))
+}, [KEPT, STAGES.slice(0, count).map(({ id }) => id)] as const)
 /** The box of the words in a part, and not that of the part. */
 const inkOf = (page: Page, part: string) => page.locator(part).first().evaluate(at => {
   const words = document.createTreeWalker(at, NodeFilter.SHOW_TEXT), range = document.createRange(), boxes: DOMRect[] = []
@@ -281,7 +285,7 @@ test.describe('a large number', () => {
     await page.keyboard.press('ArrowLeft')
     await reads('1-11')
     const [, all] = await levels()
-    await page.evaluate(() => { const key = 'ag-sudoku:v1:guest', kept = JSON.parse(localStorage.getItem(key)!); kept.records.length = 1; localStorage.setItem(key, JSON.stringify(kept)) })
+    await page.evaluate(name => { const kept = JSON.parse(localStorage.getItem(name)!); kept.records.length = 1; localStorage.setItem(name, JSON.stringify(kept)) }, KEPT)
     await open(page, '/')
     await reads('1-2')
     const [one] = await levels()

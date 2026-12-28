@@ -19,18 +19,21 @@ for (const { value: locale } of LOCALES)
     }
   })
 
-test('a board is played without a network, and nothing is lost', async ({ page, context, allow }) => {
-  allow(NO_NETWORK)
-  await open(page, '/')
-  await kept(page)
-  await context.setOffline(true)
-  await open(page, '/play/1-1')
-  await solve(page, '1-1', 2)
-  const board = await readBoard(page)
-  await page.close()
-  const next = await context.newPage()
-  await open(next, '/play/1-1')
-  await expect.poll(() => readBoard(next)).toBe(board)
+test.describe('who has signed in before', () => {
+  test.use({ who: 'player' })
+  test('plays a board without a network, and nothing is lost', async ({ page, context, allow }) => {
+    allow(NO_NETWORK)
+    await open(page, '/')
+    await kept(page)
+    await context.setOffline(true)
+    await open(page, '/play/1-1')
+    await solve(page, '1-1', 2)
+    const board = await readBoard(page)
+    await page.close()
+    const next = await context.newPage()
+    await open(next, '/play/1-1')
+    await expect.poll(() => readBoard(next)).toBe(board)
+  })
 })
 
 test('answers of the server are never kept', async ({ page }) => {
