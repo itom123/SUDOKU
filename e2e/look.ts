@@ -28,7 +28,7 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
   }
   if (oneScreen) {
     if (scrollHeight > high + 1) faults.push(`the page is ${scrollHeight - high}px longer than the screen`)
-    for (const element of document.querySelectorAll('main, main *'))
+    for (const element of document.querySelectorAll('.app, main, main *'))
       if (element.scrollHeight > element.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(element).overflowY) && !element.closest('.board, .ranking-list')) faults.push(`scrolls inside by ${element.scrollHeight - element.clientHeight}px: ${nameOf(element)}`)
   }
 
@@ -75,10 +75,12 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
     const [above, below] = /[\u2e80-\uffef]/.test(text) ? [0.12, 0.14] : /[a-z]/.test(text) ? [0.2, 0.1] : [0.22, 0.23]
     const top = box.top + box.height * above, bottom = box.bottom - box.height * below
     // What lies outside a list that scrolls is reached by scrolling: it is neither cut nor in the way of anything.
+    // A large digit is cut at its ink: beside that its place is empty, by 5 hundredths of its size and more.
     let rolled = false, cut = ''
+    const spare = element.closest('.ink-big') ? size * 0.05 : 1
     for (let at: Element | null = drawing ? null : element; at && at !== document.body && !rolled && !cut; at = at.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(at), edge = at.getBoundingClientRect(), beyond = top < edge.top - 1 || bottom > edge.bottom + 1
-      if (/hidden|clip/.test(overflowX) && (box.left < edge.left - 1 || box.right > edge.right + 1) && !element.closest('bdi, .typed')) cut = 'cut at the side' // a player's name may end in points
+      if (/hidden|clip/.test(overflowX) && (box.left < edge.left - spare || box.right > edge.right + spare) && !element.closest('bdi, .typed')) cut = 'cut at the side' // a player's name may end in points
       else if (beyond && /auto|scroll/.test(overflowY) && at.scrollHeight > at.clientHeight + 1) rolled = true
       else if (beyond && /hidden|clip/.test(overflowY)) cut = 'cut above or below'
     }
@@ -93,7 +95,7 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
       if (contrast < (large ? 3 : 4.5)) say(`${contrast.toFixed(1)}:1 is too pale`, element, text)
     }
     if (cut) say(cut, element, text)
-    if (box.left < -1 || box.right > wide + 1) say('outside the window', element, text)
+    if (box.left < -spare || box.right > wide + spare) say('outside the window', element, text)
     if (oneScreen && (top < -1 || bottom > high + 1)) say('above or below the window', element, text)
     const control = element.closest(CONTROL)
     if (!control) continue
@@ -170,16 +172,19 @@ export async function strangeFontsOf(page: Page): Promise<string[]> {
 
 /**
  * Gives the window another size and waits until the page has followed. How long that takes is not known: WebKit on Linux tells the
- * page some hundred milliseconds later. So the place of every part has to be the same in six frames, one after the other.
+ * page some hundred milliseconds later. So the place of every part has to be the same in six frames, one after the other. Only a frame
+ * that was drawn counts: after it a new observer reports, and by then the page has measured itself. In a test with a clock of its own
+ * requestAnimationFrame belongs to that clock, and on a slow computer six of its frames pass before one is drawn.
  */
 export async function resizeTo(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })
   await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
   await page.evaluate(async () => {
+    const drawn = () => new Promise<void>(done => { const eye = new IntersectionObserver(() => { eye.disconnect(); done() }); eye.observe(document.documentElement) })
     const places = () => [...document.querySelectorAll('body *')].map(e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round).join() }).join(';')
     const end = performance.now() + 3000
     for (let before = '', same = 0; same < 6 && performance.now() < end;) {
-      await new Promise(requestAnimationFrame)
+      await drawn()
       const now = places()
       same = now === before ? same + 1 : 0
       before = now

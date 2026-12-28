@@ -294,8 +294,6 @@ defineExpose({ glitch, shake })
 </script>
 <style>
 .board-picture { --board-mark: var(--ag-zone); position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; font-family: var(--ag-font); font-variant-ligatures: none; }
-/* Orange alone is too light for a line on white paper; with a fifth of ink it has 3:1 */
-[data-zone='apps'] :is(.board-picture, .board-edge) { --board-mark: color-mix(in srgb, var(--ag-zone) 82%, var(--ag-ink)); }
 .board-picture path { shape-rendering: crispEdges; }
 .board-picture text { text-anchor: middle; fill: var(--ag-ink); }
 .board-picture [data-colour='1'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }

@@ -31,10 +31,13 @@
 .ink-line { position: relative; }
 .ink-line::after { content: ''; position: absolute; inset: auto 0 calc(0.5lh - 0.36em - 5px); border-top: 1px solid; clip-path: inset(0 100% 0 0); pointer-events: none; transition: clip-path var(--ink-small) var(--ag-ease); }
 @media (hover: hover) { :is(a, button):hover .ink-line::after, :is(a, button).ink-line:hover::after { clip-path: inset(0); } }
-/* Under a field, from the axis to both sides. What was refused is struck from left to right; the field itself does not move. */
+/* Under a field, from the axis to both sides: grey at rest, and with the focus a line of ink, twice as thick. What was refused is struck
+   from left to right; the field itself does not move. */
 .ink-field { position: relative; display: block; }
-.ink-field > input { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--ag-ink); border-radius: 0; background: none; }
+.ink-field > input { display: block; width: 100%; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); border-radius: 0; background: none; }
 .ink-field > input:focus { outline: 0; }
+/* What the browser has filled in stands on paper too, in our ink. Its own blue cannot be taken away, only covered. */
+.ink-field > input:autofill { box-shadow: inset 0 0 0 99px var(--ag-paper); -webkit-text-fill-color: var(--ag-ink); caret-color: var(--ag-ink); }
 .ink-field::after { content: ''; position: absolute; inset: auto 0 0; border-top: 2px solid var(--ag-ink); clip-path: inset(0 50%); pointer-events: none; transition: clip-path var(--ink-slide) var(--ag-ease); }
 .ink-field:focus-within::after { clip-path: inset(0); }
 .ink-field[data-wrong] > input { border-bottom-color: var(--ag-crit); }
@@ -70,7 +73,7 @@
 @keyframes ink-from-axis { from { clip-path: inset(-8% 50%); } to { clip-path: inset(-8%); } }
 @keyframes ink-from-above { from { clip-path: inset(-8% -8% 100%); } to { clip-path: inset(-8%); } }
 @keyframes ink-from-below { from { clip-path: inset(100% -8% -8%); } to { clip-path: inset(-8%); } }
-@keyframes ink-rise { from { transform: scaleY(0); } }
+@keyframes ink-rise { from { transform: scaleY(var(--from, 0)); } }
 @keyframes ink-flip { from { transform: scale(0); } }
 @keyframes ink-out { from { transform: scale(var(--from, 0)); } }
 @keyframes ink-drop { from { transform: translateY(var(--by, -8px)); } }
@@ -96,25 +99,40 @@
 .ink-slip { display: inline-block; animation: ink-slip var(--ink-small) steps(1) var(--after, 0s); }
 @keyframes ink-slip { from { transform: translateX(2px); text-shadow: -2px 0 var(--ag-zone-money), 2px 0 var(--ag-zone-connect); } 50% { transform: translateX(-2px); text-shadow: 2px 0 var(--ag-zone-money), -2px 0 var(--ag-zone-connect); } }
 
-/* ----- page changes, where the browser knows view transitions (transition.ts). The old page lies still, and the new one is uncovered
-   behind an edge. The picture takes no press; transition.ts hands it on. */
+/* ----- page changes, where the browser knows view transitions (transition.ts). Both pages lie still, and the new one is uncovered behind an
+   edge of ink: under them lies ink, and the old page ends 2px before the new one begins. The picture takes no press; transition.ts hands it on. */
 ::view-transition { pointer-events: none; }
 /* In WebKit the window may not begin to scroll meanwhile (transition.ts), so there it always can. Its bars lie over the page. */
 :root[data-brittle] { overflow-y: scroll; }
-::view-transition-group(*) { animation-duration: var(--ink-shut); animation-timing-function: var(--ag-ease); }
+/* A part may be blended with its ground, as the figure of a board under way on its wall. On its way it is ink on paper, or it would travel as its own negative. */
+::view-transition-group(*) { animation-duration: var(--ink-shut); animation-timing-function: var(--ag-ease); mix-blend-mode: normal; }
 ::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+::view-transition-image-pair(root) { background: var(--ag-ink); }
+:root[data-way='deeper']::view-transition-old(root) { animation: ink-cover-left var(--ink-shut) var(--ag-ease) both; }
 :root[data-way='deeper']::view-transition-new(root) { animation: ink-uncover-left var(--ink-shut) var(--ag-ease) both; }
+:root[data-way='back']::view-transition-old(root) { animation: ink-cover-right var(--ink-shut) var(--ag-ease) both; }
 :root[data-way='back']::view-transition-new(root) { animation: ink-uncover-right var(--ink-shut) var(--ag-ease) both; }
 :root[data-way='open']::view-transition-new(root) { animation: ink-open var(--ink-shut) var(--ag-ease) both; }
+@keyframes ink-cover-left { from { clip-path: inset(0 2px 0 0); } to { clip-path: inset(0 calc(100% + 2px) 0 0); } }
 @keyframes ink-uncover-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes ink-cover-right { from { clip-path: inset(0 0 0 2px); } to { clip-path: inset(0 0 0 calc(100% + 2px)); } }
 @keyframes ink-uncover-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-/* From the hub into a board: its circle opens over the window, and the board stands in it. */
-@keyframes ink-open { from { clip-path: circle(var(--open-from) at var(--open-x) var(--open-y)); } to { clip-path: circle(var(--open-to) at var(--open-x) var(--open-y)); } }
+/* From the hub into a board. The board is uncovered from the middle of the hub on, and the ink of the hub is its rim: it spreads over the window
+   and thins out to 2px. Its words go first. .ink-rim is the same rim for a page that opens without such a picture; circleOf() of transition.ts says where. */
+@keyframes ink-open { from { clip-path: circle(0px at var(--open-x) var(--open-y)); } to { clip-path: circle(var(--open-to) at var(--open-x) var(--open-y)); } }
+@keyframes ink-rim {
+  from { width: calc(2 * var(--open-from)); height: calc(2 * var(--open-from)); border-width: var(--open-from); transform: translate(calc(var(--open-x) - var(--open-from)), calc(var(--open-y) - var(--open-from))); }
+  to { width: calc(2 * var(--open-to) + 4px); height: calc(2 * var(--open-to) + 4px); border-width: 2px; transform: translate(calc(var(--open-x) - var(--open-to) - 2px), calc(var(--open-y) - var(--open-to) - 2px)); }
+}
+:root[data-way='open']::view-transition-old(ink-hub) { display: none; }
+:root[data-way='open']::view-transition-group(ink-hub), .ink-rim { box-sizing: border-box; border: 0 solid var(--ag-ink); border-radius: 50%; animation: ink-rim var(--ink-shut) var(--ag-ease) both; }
+.ink-rim { position: fixed; z-index: 41; top: 0; left: 0; pointer-events: none; }
 /* What both pages have goes from its old place to the new one, and is the new one from the first frame on. It takes its paper along, so
-   that it does not mix with what it passes. */
-::view-transition-group(ink-number), ::view-transition-group(ink-name), ::view-transition-group(ink-figure) { background: var(--ag-paper); }
+   that it does not mix with what it passes, and the edge runs behind it. */
+::view-transition-group(ink-marks), ::view-transition-group(ink-number), ::view-transition-group(ink-name), ::view-transition-group(ink-figure) { background: var(--ag-paper); }
 ::view-transition-group(ink-name) { z-index: 1; }
 ::view-transition-old(ink-marks), ::view-transition-old(ink-number), ::view-transition-old(ink-name), ::view-transition-old(ink-figure) { display: none; }
 ::view-transition-new(ink-number), ::view-transition-new(ink-name), ::view-transition-image-pair(ink-figure), ::view-transition-old(ink-figure), ::view-transition-new(ink-figure) { inline-size: 100%; block-size: 100%; object-fit: contain; }
-:root[data-shrinks]::view-transition-old(ink-figure) { display: block; }
+/* The old picture of a figure that shrinks fills its new place, whatever form it has: that of a finished board is no square. */
+:root[data-shrinks]::view-transition-old(ink-figure) { display: block; object-fit: cover; overflow: clip; }
 :root[data-shrinks]::view-transition-new(ink-figure) { display: none; }

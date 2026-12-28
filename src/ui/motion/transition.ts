@@ -1,3 +1,4 @@
+import type { Route } from '../app/pages.ts'
 import { still } from './still.ts'
 
 /** Behind which edge the new page is uncovered: `deeper` from right to left, `back` from left to right, `open` out of the circle of a hub. */
@@ -8,10 +9,12 @@ export type Way = 'deeper' | 'back' | 'open'
  * has to know it before the new one is drawn. Where a page has several figures, the one that was pressed is meant.
  */
 export type Part = 'marks' | 'number' | 'name' | 'figure'
-declare module 'vue' { interface ComponentCustomOptions { parts?: readonly Part[] } }
+/** What a page has to give and to take. A function where it depends on the other page: the figure of another board does not turn into its own. */
+export type Parts = readonly Part[] | ((other: Route) => readonly Part[])
+declare module 'vue' { interface ComponentCustomOptions { parts?: Parts } }
 export interface Passage {
   way: Way
-  /** For `open`: the round button that was pressed. */
+  /** For `open`: the round button that was pressed. Its ink is the rim in which the new page opens. */
   hub?: Element | null
   parts?: readonly Part[]
   /** The link that was pressed, and on the way back the address of the page that is left: the part inside such a link comes first. */
@@ -50,12 +53,13 @@ function end(): void {
   if (BRITTLE) drawn = view.finished.then(frame, frame)
 }
 
-/** Where the window opens: the circle of a hub, one larger, so that no rim of it is left, and the one that holds the whole window. */
-function circleOf(hub: Element): Record<string, number> {
-  const { left, top, width } = hub.getBoundingClientRect(), x = left + width / 2, y = top + width / 2
-  return { '--open-x': x, '--open-y': y, '--open-from': width / 2 + 1, '--open-to': Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) }
+/** Where the window opens: the middle and the radius of a hub, and how far it is from there to the farthest corner. For the keyframes ink-open and ink-rim. */
+export function circleOf(hub: Element): Record<string, string> {
+  const { left, top, width, height } = hub.getBoundingClientRect(), x = left + width / 2, y = top + height / 2
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  return Object.fromEntries(Object.entries({ x, y, from: Math.min(width, height) / 2, to: far }).map(([name, value]) => [`--open-${name}`, `${value}px`]))
 }
-type Named = Partial<Record<Part, HTMLElement>>
+type Named = Partial<Record<Part | 'hub', HTMLElement>>
 /** Gives the parts their names for the browser. A name may stand only once on a page, so it never stands in a style sheet. */
 function nameParts(parts: readonly Part[], first: Element | null | undefined): Named {
   const named: Named = {}
@@ -103,6 +107,7 @@ export async function changePage(change: () => Promise<void>, passage: Passage |
   if (!passage || still() || !('startViewTransition' in document)) return exchange()
   const { way, hub, parts = [], pressed, left } = passage, root = document.documentElement, circle = way === 'open' && hub ? circleOf(hub) : {}
   let named = nameParts(parts, pressed)
+  if (hub instanceof HTMLElement) { hub.style.setProperty('view-transition-name', 'ink-hub'); named.hub = hub }
   // For the same reason the root is at rest when it begins, and what the style sheet has to know is said in the exchange.
   void root.offsetHeight
   const view = document.startViewTransition(async () => {
@@ -110,13 +115,13 @@ export async function changePage(change: () => Promise<void>, passage: Passage |
     unname(named)
     if (moving === own) {
       root.dataset.way = way
-      for (const [name, value] of Object.entries(circle)) root.style.setProperty(name, `${value}px`)
+      for (const [name, value] of Object.entries(circle)) root.style.setProperty(name, value)
     }
     await exchange()
     if (moving !== own) return
     named = nameParts(parts, left ? [...document.querySelectorAll(`a[href='${CSS.escape(left)}']`)].find(link => link.querySelector('[data-part]')) : null)
-    // Of a figure that shrinks the old picture is shown until it has arrived: the new one, drawn large, would be a blur.
-    root.toggleAttribute('data-shrinks', highOf(named) > 0 && highOf(named) < before)
+    // Of a figure that shrinks a lot, as from the dial into the wall, the old picture is shown until it has arrived: the new one, drawn so large, would be a blur.
+    root.toggleAttribute('data-shrinks', highOf(named) > 0 && before > 1.5 * highOf(named))
   })
   const own: Moving = moving = {
     view,

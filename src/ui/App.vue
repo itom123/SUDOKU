@@ -20,7 +20,7 @@
     <Sheets :playing="shown?.page === 'play' ? shown.props.stage as string : null" />
     <p class="sr-only" role="status">{{ notice?.text }}</p>
     <!-- The band stands while there is something to say. Its last words go with it. -->
-    <div ref="toasts" class="toasts" :data-line="marked ? undefined : ''" popover="manual" aria-hidden="true"><Transition name="toast" @after-leave="toasts?.hidePopover?.()"><p v-show="notice" class="toast"><span v-if="said" :key="said.id" class="toast-words ink-slip" :style="said.first ? '--after: var(--ink-shut)' : undefined"><Icon v-if="said.icon" :name="said.icon" />{{ said.text }}</span></p></Transition></div>
+    <div ref="toasts" class="toasts" :data-line="marked ? undefined : page" popover="manual" aria-hidden="true"><Transition name="toast" @after-leave="toasts?.hidePopover?.()"><p v-show="notice" class="toast"><span v-if="said" :key="said.id" class="toast-words ink-slip" :style="said.first ? '--after: var(--ink-shut)' : undefined"><Icon v-if="said.icon" :name="said.icon" /><Sentence :text="said.text" /></span></p></Transition></div>
   </div>
 </template>
 <script setup lang="ts">
@@ -36,9 +36,12 @@ import { sheet } from './app/session.ts'
 import { notice, type Toast } from './app/toast.ts'
 import TopMarks from './app/TopMarks.vue'
 import { startPress } from './motion/press.ts'
+import { drown } from './motion/sheets.ts'
 import { timeOf } from './motion/still.ts'
-import { BRITTLE, changePage, type Part, type Passage } from './motion/transition.ts'
+import { BRITTLE, changePage, type Part, type Parts, type Passage } from './motion/transition.ts'
 import Icon from './parts/Icon.vue'
+import Sentence from './parts/Sentence.vue'
+import { PLACE } from './parts/words.ts'
 
 startPress()
 
@@ -63,17 +66,23 @@ const marked = computed(() => failure.value !== null || halts.value > 0 || !OWN_
 
 /** These scroll; all others fit the window. */
 const LONG: readonly Page[] = ['history', 'about']
+/** On a wide window the figure of a dial lies in its hub: ink, and a third as large as a board. The one cannot turn into the other. */
+const BOARDS: readonly Page[] = ['play', 'lesson'], DIALS: readonly Page[] = ['home', 'daily', 'lessons'], wide = matchMedia('(min-width: 560px) and (min-aspect-ratio: 11 / 10)')
+/** What a page has in common with another one. */
+function partsOf(is: Component, other: Route): readonly Part[] { const { parts = [] } = is as { parts?: Parts }; return typeof parts === 'function' ? parts(other) : parts }
 /** Behind which edge the page changes, and what goes from the one to the other. Null: at once. */
 function passageTo(to: Route, is: Component): Passage | null {
   const last = shown.value, way = last && wayOf(last.route, to), { how, pressed, drawn } = howCome()
   if (!way || drawn || failure.value || (BRITTLE && [last.page, to.page].some(page => LONG.includes(page)))) return null
-  if (how === 'on' && to.page === 'play') {
+  // A sheet lies over the page, or sinks there still. A part that went alone would jump in front of it, so all of it goes behind the edge.
+  const free = !document.querySelector('.sheet-room')
+  if (free && how === 'on' && to.page === 'play') {
     const hub = [...document.querySelectorAll('.instrument-hub, .halt-hub')].find(button => button.checkVisibility())
     if (hub) return { way: 'open', hub }
   }
-  const [mine = [], theirs = []] = [last.is, is].map(one => (one as { parts?: readonly Part[] }).parts), parts: Part[] = mine.filter(part => theirs.includes(part))
-  // Behind an open sheet the marks are printed in halftone like everything else, and under a notice they are not seen.
-  if (marked.value && !OWN_LINE.includes(to.page) && !document.querySelector('dialog[open]') && !notice.value) parts.push('marks')
+  const theirs = free ? partsOf(is, last.route) : [], parts = partsOf(last.is, to).filter(part => theirs.includes(part) && !(part === 'figure' && wide.matches && BOARDS.includes(last.page) && DIALS.includes(to.page)))
+  // Under a notice the marks are not seen.
+  if (free && marked.value && !OWN_LINE.includes(to.page) && !notice.value) parts.push('marks')
   return how === 'back' || how === 'forward' ? { way: how === 'back' ? 'back' : 'deeper', parts, left: last.path } : { way, parts, pressed }
 }
 async function show(to: Route) {
@@ -94,6 +103,7 @@ async function show(to: Route) {
   await changePage(async () => {
     if (route.value !== to) return
     if (!first) sheet.value = null
+    drown()
     failure.value = null
     shown.value = now
     await nextTick()
@@ -119,7 +129,7 @@ function toMain() {
 function name() {
   const title = document.querySelector('main h1')?.cloneNode(true) as HTMLElement | undefined
   title?.querySelectorAll('[aria-hidden=true]').forEach(part => part.remove())
-  const words = shown.value?.page === 'home' && !failure.value ? '' : title?.textContent?.replace(/\s+/g, ' ').trim()
+  const words = shown.value?.page === 'home' && !failure.value ? '' : title?.textContent?.replaceAll(PLACE, '').replace(/\s+/g, ' ').trim()
   document.title = `${words ? `${words} · ` : ''}AG_> ${t('game')}`
   document.querySelector('link[rel=canonical]')?.setAttribute('href', `https://sudoku.a-v-a-n-t-g-a-r-d-e.com${location.pathname}`)
 }
@@ -176,17 +186,24 @@ html[data-way]:has(.app > .screen) { touch-action: none; }
    because below lie the hub, the keys and the thumb, and takes no press: what lies under it goes on working. */
 .toasts[popover] { inset: 0 0 auto; width: 100%; max-width: none; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
 .toasts { --bar: 60px; }
-.toast { display: flex; align-items: center; justify-content: center; min-height: calc(var(--bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 16px 0; background: var(--ag-ink); color: var(--ag-paper); font-size: 14px; line-height: 20px; font-weight: 600; text-align: center; }
+.toast { display: flex; align-items: center; justify-content: center; min-height: calc(var(--bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 16px 0; background: var(--ag-ink); color: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 600; text-align: center; }
 /* The sign stands in the first line, close to its words, however many lines they take. */
 .toast-words { text-wrap: balance; }
 .toast-words > .icon { display: inline-block; margin-right: 8px; vertical-align: -3px; }
 .toast-enter-active { transition: transform var(--ink-shut) var(--ag-ease-in); }
 .toast-leave-active { transition: transform var(--ink-leave) var(--ag-ease-out); }
 .toast-enter-from, .toast-leave-to { transform: translateY(-100%); }
-@media (max-width: 359px) { .toast { font-size: 12px; line-height: 16px; } }
+@media (max-width: 359px) { .toast { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 @media (forced-colors: active) { .toast { border-bottom: 2px solid; } }
-.toasts[data-line] { --bar: 48px; }
-@media (max-height: 559px) and (min-width: 560px) { .toasts[data-line] { --bar: 44px; } }
-@media (max-height: 520px) { .toasts:not([data-line]) { --bar: 48px; } }
-@media (min-width: 600px) and (max-aspect-ratio: 1 / 1) { .toasts[data-line] { --bar: 64px; } }
+/* A page with a top line of its own, and the game wherever it is played: a board of one's own lies over a page with marks. */
+.toasts:is([data-line], .playing *) { --bar: 48px; }
+@media (max-height: 559px) and (min-width: 560px) { .toasts:is([data-line], .playing *) { --bar: 44px; } }
+@media (max-height: 520px) { .toasts:not([data-line], .playing *) { --bar: 48px; } }
+@media (min-width: 600px) and (max-aspect-ratio: 1 / 1) { .toasts:is([data-line], .playing *) { --bar: 64px; } }
+/* A wide game and a wide lesson have no line on top. There the band fits into the free paper over the board, whose side is min(100dvh - 48px, 828px),
+   and leaves 4 of it, so that it touches neither the board nor the name beside it. */
+@media (min-width: 960px) and (min-height: 500px) and (min-aspect-ratio: 115 / 100) { .toasts:is([data-line='lesson'], .playing *) { --bar: clamp(20px, (100dvh - 836px) / 2, 48px); } }
+/* As long as the focus stands on a mark, as after a sheet that was closed with a key, the band comes out from under the marks and covers none of them. */
+.top-marks:has(:focus-visible) ~ .toasts { top: calc(var(--bar) + env(safe-area-inset-top)); overflow: clip; }
+.top-marks:has(:focus-visible) ~ .toasts > .toast { min-height: var(--bar); padding-top: 0; }
 </style>

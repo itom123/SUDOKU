@@ -1,12 +1,13 @@
 <template>
   <!-- A board as a figure: givens are full squares, the player's digits small ones, empty cells dots. It changes cell by cell, also from one page to the next. -->
-  <svg ref="drawing" class="board-figure" :data-shut="shut || undefined" :viewBox="`${-edge} ${-edge} ${SIDE + 2 * edge} ${SIDE + 2 * edge}`" aria-hidden="true">
+  <svg ref="drawing" class="board-figure" :viewBox="`${-edge} ${-edge} ${SIDE + 2 * edge} ${SIDE + 2 * edge}`" aria-hidden="true">
     <path v-if="ticks" class="board-figure-ticks" :d="edges" />
     <rect v-for="(is, i) in shown" :key="`${n}-${i}`" class="ink-flip" :x="(i % n) * size" :y="Math.floor(i / n) * size" :width="size" :height="size" :data-is="is" :style="{ '--wait': alone ? 0 : scatter(i).toFixed(2) }" />
   </svg>
 </template>
 <script lang="ts">
-type Cell = 'given' | 'written' | 'faint' | 'empty'
+/** `closed`: a given of a board that cannot be played yet. So the tone goes with the cell, and turns with it, also from one page to the next. */
+type Cell = 'given' | 'closed' | 'written' | 'faint' | 'empty'
 /** The figure of the instrument as it stands at this moment. Another one that comes, on the next page or on the other ground of the hub, turns over from it. */
 let standing = null as readonly Cell[] | null, many = 0
 </script>
@@ -24,7 +25,7 @@ const SIDE = 360
 const edge = computed(() => (props.ticks ? 24 : 0))
 const n = computed(() => SHAPES[props.shape].n)
 const size = computed(() => SIDE / n.value)
-const cells = computed(() => Array.from({ length: n.value * n.value }, (_, i): Cell => (props.givens[i] && props.givens[i] !== '.' ? 'given' : props.full || props.written?.[i] ? 'written' : props.faint?.[i] ? 'faint' : 'empty')))
+const cells = computed(() => Array.from({ length: n.value * n.value }, (_, i): Cell => (props.givens[i] && props.givens[i] !== '.' ? (props.shut ? 'closed' : 'given') : props.full || props.written?.[i] ? 'written' : props.faint?.[i] ? 'faint' : 'empty')))
 const edges = computed(() => {
   const { r, c } = SHAPES[props.shape], s = size.value
   return Array.from({ length: n.value + 1 }, (_, i) => {
@@ -48,10 +49,11 @@ if (props.ticks) {
 </script>
 <style>
 .board-figure { display: block; width: 100%; height: 100%; overflow: visible; color: inherit; }
-.board-figure > rect { fill: currentColor; transform-box: fill-box; transform-origin: center; transform: scale(0.97); transition: transform var(--ink-small) var(--ag-ease) calc(var(--wait) * var(--ink-small)); }
+/* A cell has its size and its tone. When it turns over it takes the new tone in the middle of its turn; so at no time a closed board stands there in full ink. */
+.board-figure > rect { fill: currentColor; transform-box: fill-box; transform-origin: center; transform: scale(0.97); transition: transform var(--ink-small) var(--ag-ease) calc(var(--wait) * var(--ink-small)), opacity 0s calc((var(--wait) + 0.5) * var(--ink-small)); }
 .board-figure > rect[data-is='written'] { transform: scale(0.48); }
 .board-figure > rect[data-is='empty'] { transform: scale(0.06); }
 .board-figure > rect[data-is='faint'] { opacity: 0.16; }
-.board-figure[data-shut] > rect[data-is='given'] { opacity: 0.24; }
+.board-figure > rect[data-is='closed'] { opacity: 0.24; }
 .board-figure-ticks { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
 </style>

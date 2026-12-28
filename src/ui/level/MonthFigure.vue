@@ -38,7 +38,8 @@ watch(() => props.month, () => { moves.value = true }, { flush: 'sync' })
 .month-figure :is([data-is='done'], [data-is='clean']) > rect + rect { fill: currentColor; }
 .month-figure :is([data-is='done'], [data-is='clean']) > text { fill: var(--ground, var(--ag-paper)); }
 .month-figure [data-is='started'] > rect + rect { --line: clamp(2px, round(1.3cqw, 1px), 4px); stroke: var(--ag-zone); }
-.month-figure [data-is='locked'] > rect + rect { stroke: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
+/* A closed day has the grey of a closed mark on the ring. */
+.month-figure [data-is='locked'] > rect + rect { stroke: color-mix(in srgb, currentColor var(--ag-ink-off-share), transparent); }
 .month-figure [data-is='locked'] > text { fill: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 /* In the small ring of a low window there is room for the squares alone. */
 @container (max-width: 139px) { .month-figure text { display: none; } .month-figure [data-is='started'] > rect + rect { fill: var(--ag-zone); } }

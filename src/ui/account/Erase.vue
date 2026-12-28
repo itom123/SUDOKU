@@ -1,10 +1,10 @@
 <template>
-  <Sheet :title="t('erase')" :fixed="busy" @close="$emit('close')">
+  <Sheet :title="t('erase')" says :fixed="busy" @close="$emit('close')">
     <div class="sheet-text">
-      <p>{{ t(session.player ? 'eraseAccount' : 'eraseGuest') }}</p>
+      <p><Sentence :text="t(session.player ? 'eraseAccount' : 'eraseGuest')" /></p>
       <!-- The failure takes the place of the other sentence, so that the acts stay where they are. -->
-      <p v-if="failed" class="message" data-tone="crit" role="alert"><Icon name="exclamationTriangle" /><span>{{ t(failed === 'signed_out' ? 'refused.signed_out' : 'eraseFailed') }}</span></p>
-      <p v-else-if="session.player">{{ t('eraseStays') }}</p>
+      <p v-if="failed" class="message" data-tone="crit" role="alert"><Icon name="exclamationTriangle" /><Sentence :text="t(failed === 'signed_out' ? 'refused.signed_out' : 'eraseFailed')" /></p>
+      <p v-else-if="session.player"><Sentence :text="t('eraseStays')" /></p>
     </div>
     <template #foot>
       <div class="sheet-foot">
@@ -20,6 +20,7 @@ import { t } from '../../i18n/index.ts'
 import { erase, session, type Refusal } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
 import Sheet from './Sheet.vue'
 
 const emit = defineEmits<{ close: [] }>()

@@ -1,8 +1,8 @@
 <template>
-  <span class="glitch-value" :data-kind="frame?.kind"><span class="sr-only">{{ value }}</span><span aria-hidden="true"><template v-if="frame"><span v-for="(cell, i) in frame.cells" :key="i" :class="{ 'glitch-noise': cell.noise }">{{ cell.char }}</span></template><template v-else>{{ value }}</template></span></span>
+  <span class="glitch-value" :data-kind="frame?.kind"><span class="sr-only">{{ value }}</span><span aria-hidden="true" :data-shown="shown">{{ shown }}</span></span>
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { glitchFrames, landingFrames, type GlitchFrame } from './glitchValue.ts'
 
 /**
@@ -12,6 +12,8 @@ import { glitchFrames, landingFrames, type GlitchFrame } from './glitchValue.ts'
  */
 const props = defineProps<{ value: string; runs?: boolean }>()
 const frame = shallowRef<GlitchFrame | null>(null)
+/** What can be seen now. Whoever draws it a second time, as Gauge.vue does with its outline, finds it in data-shown. */
+const shown = computed(() => frame.value?.cells.map(({ char }) => char).join('') ?? props.value)
 let timer = 0, turn = 0, ran = false
 function play(frames: GlitchFrame[]) {
   clearTimeout(timer)

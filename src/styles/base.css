@@ -2,7 +2,7 @@
  * The shared parts. Every number of a size, a space or a colour comes from tokens.css. One axis; space, hairlines and ticks divide, never boxes.
  */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--ag-paper); }
-body { min-width: 320px; min-height: 100dvh; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+body { min-width: 256px; min-height: 100dvh; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -14,8 +14,11 @@ svg { display: block; }
 :focus { outline: none; }
 :focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-:lang(zh), :lang(ko) { word-break: keep-all; }
-:lang(zh) { word-break: normal; line-break: strict; }
+/* Where lines may end. Said once, where a language begins, and handed down from there. */
+[lang|='ko'] { word-break: keep-all; }
+[lang|='zh'] { word-break: normal; line-break: strict; }
+/* What is marked is ink with its words in paper, as a chosen field is. */
+::selection { background: var(--ag-ink); color: var(--ag-paper); }
 
 /* ----- words */
 .reading { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
@@ -29,15 +32,16 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; 
 
 /* ----- a large number. Its signs stand close together, and that is taken away behind the last one too; and a 1 or a 4 does not stand in
    the middle of its place. Both are given back here (bearings() of parts/bearing.ts says what is empty before and after), so the ink
-   stands in the middle of the box, or with data-edge exactly on that edge. A line of 0.73 is as high as the digits. */
-.ink-big { --tight: 0.06; display: inline-block; margin-inline: 0 calc((var(--tight) + var(--before, 0) - var(--after, 0)) * 1em); font-weight: 600; line-height: 0.73; letter-spacing: calc(var(--tight) * -1em); white-space: nowrap; }
+   stands in the middle of the box, or with data-edge exactly on that edge. The box is as high as the digits, 0.73, whatever line the
+   reader or the browser gives to the words. */
+.ink-big { --tight: 0.06; display: inline-block; margin-inline: 0 calc((var(--tight) + var(--before, 0) - var(--after, 0)) * 1em); font-weight: 600; line-height: 0.73; text-box: trim-both cap alphabetic; letter-spacing: calc(var(--tight) * -1em); white-space: nowrap; }
 .ink-big[data-edge='left'] { margin-inline: calc(var(--before, 0) * -1em) 0; }
 .ink-big[data-edge='right'] { margin-inline: 0 calc((var(--tight) - var(--after, 0)) * 1em); }
 
 /* ----- acts. An ink field, from wall to wall or as wide as its room, with its words in the middle; and words with a line under them. */
 .ink-button, .sheet-foot > button { --high: 64px; display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-width: 0; min-height: var(--high); padding: 0 var(--ag-pad-x); background: var(--ag-ink); color: var(--ag-paper); font-size: 20px; line-height: 28px; font-weight: var(--ag-weight-strong); text-align: center; white-space: nowrap; }
 /* At the foot of the window the field goes on under the bar of the phone, and its words stay above it. */
-.ink-button[data-foot], .sheet-foot > button { min-height: calc(var(--high) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+.ink-button[data-foot], .sheet-foot > button { min-height: calc(var(--high) + var(--bar, env(safe-area-inset-bottom))); padding-bottom: var(--bar, env(safe-area-inset-bottom)); }
 .ink-button[data-crit], .sheet-foot > button[data-crit] { background: var(--ag-crit); color: var(--ag-crit-on); }
 .ink-button[data-paper], .sheet-foot > button:not([data-ink], [data-crit]) { background: var(--ag-paper); color: var(--ag-ink); }
 @media (hover: hover) { .ink-button:hover:not([data-crit], [data-paper]), .sheet-foot > button[data-ink]:hover { background: var(--ag-ink-hover); } .ink-button[data-paper]:hover, .sheet-foot > button:not([data-ink], [data-crit], :disabled):hover { background: var(--ag-hover); } }
@@ -46,18 +50,35 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; 
 :is(.ink-button, .sheet-foot > button):focus-visible { outline-color: var(--ag-paper); outline-offset: -6px; }
 .ink-button[data-paper]:focus-visible, .sheet-foot > button:not([data-ink], [data-crit]):focus-visible { outline-color: var(--ag-ink); }
 @media (forced-colors: active) { .ink-button, .sheet-foot > button { border: 1px solid; } }
+/* What stands at the foot of a sheet, a question or a lesson: one line of ink, and under it what can be done. The quiet act has a third, the
+   one that goes on has two; where both of them do something (data-even) each has a half, and one alone has it all. */
+.ink-foot, .sheet-foot { flex: none; display: grid; grid-template-columns: 1fr 2fr; grid-template-columns: round(33.3%, 1px) minmax(0, 1fr); border-top: 1px solid var(--ag-ink); }
+:is(.ink-foot, .sheet-foot)[data-even] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(.ink-foot, .sheet-foot) > :only-child { grid-column: 1 / -1; }
+/* In an even line the font stands a pixel too high at 16px, by the rounding of its measures; in an odd one it is in the middle. */
+@media (max-width: 359px) { :is(.ink-foot, .sheet-foot) > :is(button, a) { font-size: 16px; line-height: 23px; } }
 .text-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-width: 44px; min-height: 44px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: var(--ag-weight-strong); white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 @media (hover: hover) { .text-button:hover { text-decoration-thickness: 2px; } }
 .text-button[data-pressed] { text-decoration-thickness: 2px; }
 .text-button:is(:disabled, [aria-disabled='true']) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); cursor: default; }
+/* In forced colours every word has the full colour of the text, unless the page asks for the one of what cannot act. */
+@media (forced-colors: active) { :is(:disabled, [aria-disabled='true']), :is(:disabled, [aria-disabled='true']) * { color: GrayText !important; } }
 
-/* ----- a page to read */
-.page { width: 100%; max-width: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); margin-inline: auto; padding: var(--ag-gap-part) max(var(--ag-margin), env(safe-area-inset-right)) var(--ag-space-10) max(var(--ag-margin), env(safe-area-inset-left)); }
+/* ----- signs. In these drawings a wall says something: which board is closed, which box is empty, which step is to come, where a cell ends. */
+:is(.board-picture, .locator-map, .instrument-mark, .play-ring-mark, .lesson-steps, .play-panel-steps, .play-head-boxes) { --ag-wall: var(--ag-off); }
+svg.play-tempo > line:not([data-past]) { stroke: var(--ag-off); }
+
+/* ----- a page to read. Its column is narrower than a wide window, so it needs no more margin than 32. */
+.page { --margin: min(var(--ag-margin), var(--ag-space-07)); width: 100%; max-width: calc(var(--ag-set-limit) + 2 * var(--margin)); margin-inline: auto; padding: var(--ag-gap-part) max(var(--margin), env(safe-area-inset-right)) var(--ag-space-10) max(var(--margin), env(safe-area-inset-left)); }
 .page > * + * { margin-top: var(--ag-gap-part); }
+/* The name of a book may take two lines there. */
+.page .text-button { white-space: normal; text-align: start; }
 
 /* ----- the frame of the app: a column as high as the window; a page fills it or grows past it */
 .app { display: flex; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); }
 .app:has(> .screen) { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+/* Whoever gives the words more room than they have here loses nothing: then the screen scrolls. Else there is nothing to scroll. */
+@media screen { .app:has(> .screen:not(.play)) { overflow-y: auto; } }
 /* A window can be lower than any phone, as when the page is enlarged to 300 or 400 percent. Then the screen keeps a height in
    which everything can be read, and the window scrolls over it. The game sees to that itself. */
 @media (max-height: 439px) and (max-width: 559px) { .app:has(> .screen:not(.play)) { height: 480px; } }

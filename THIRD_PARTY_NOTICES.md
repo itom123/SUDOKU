@@ -16,6 +16,8 @@ All three fonts are under the SIL Open Font License, Version 1.1. The licence te
 
 "AG Han" and "AG Hangul" are modified versions: `tools/make-fonts.mjs` keeps only the characters that the game uses and the weights 400 to 600, and gives them these names. The sources are the packages `@fontsource-variable/noto-sans-sc` and `@fontsource-variable/noto-sans-kr`.
 
+`public/fonts/jetbrains-mono-digits.woff2` is a modified version of JetBrains Mono with the name "AG Digits". `tools/make-fonts.mjs` makes it from the file beside it: only the digits and a few signs, in the weight 600, each drawn by one outline.
+
 ## Code in the built game
 
 | Work | Copyright | Licence |

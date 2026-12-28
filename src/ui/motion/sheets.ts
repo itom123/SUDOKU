@@ -12,6 +12,8 @@ interface Picture { element: HTMLElement; high: number; down: number; scrolled: 
 /** The picture of a paper that is on its way down. `fresh`: it has been taken away in this moment, and another one may be about to take its place. */
 interface Sinking extends Picture { fresh: boolean; end(): void }
 let sinking: Sinking | null = null
+/** A page has been chosen while it sinks. It goes with the old page and does not sink on over the new one. */
+export const drown = (): void => sinking?.end()
 
 const placeOf = (element: Element): DOMMatrixReadOnly => new DOMMatrixReadOnly(getComputedStyle(element).transform)
 /** How far below its place a paper stands at this moment, in px. */
