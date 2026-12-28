@@ -4,7 +4,8 @@ type Place = Pick<MouseEvent, 'clientX' | 'clientY'>
 const near = (a: Place, b: Place): boolean => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) < FAR
 /**
  * What a press meets in this place: a control, or whatever else stands there. A control that the next page has again in the same place, as
- * the way to the next level, has a name for that, data-same, so that one can go on with it as fast as one likes.
+ * the way to the next level, has a name for that, data-same, so that one can go on with it as fast as one likes. One that becomes another act
+ * by the press, as the hub of a card, gets such a name with it.
  */
 function standsAt({ clientX, clientY }: Place): unknown {
   const hit = document.elementFromPoint(clientX, clientY), at = hit?.closest<HTMLElement>('a, button, label') ?? hit

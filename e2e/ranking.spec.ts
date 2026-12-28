@@ -442,6 +442,30 @@ test('the tape of a row bends into the ring of the card, and the way back leads 
   expect(await page.evaluate(() => document.querySelectorAll('.ranking-list [data-arrive]').length)).toBe(0)
 })
 
+test('two quick taps on Compare open the comparison, and two on Done close it', async ({ page, isMobile }) => {
+  await page.clock.install()
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  await row(page, 2).click()
+  const card = page.locator('.player-card'), word = page.locator('.instrument-hub-word').last()
+  await rest(page)
+  for (const [act, other] of [['Compare', 'Done'], ['Done', 'Compare']] as const) {
+    await expect(word).toHaveText(act)
+    await page.waitForTimeout(600) // for so long the press before has kept its place
+    // On the word itself, which is inside of the hub of both. The clock stands still, so the second tap is quick on a busy computer as well.
+    const { x, y, width, height } = (await word.boundingBox())!, tap = () => (isMobile ? page.touchscreen.tap(x + width / 2, y + height / 2) : page.mouse.click(x + width / 2, y + height / 2))
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+    await tap()
+    await expect(word).toHaveText(other)
+    await page.clock.runFor(200)
+    await tap()
+    await page.clock.resume()
+    await page.waitForTimeout(150)
+    await expect(word, `after ${act}`).toHaveText(other)
+    await expect(card.locator('.player-card-inner'), `after ${act}`).toHaveCount(Number(act === 'Compare'))
+  }
+})
+
 test('the card and the list take each other\'s place behind an edge, as two pages do, and out of a tape the card comes without one', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')

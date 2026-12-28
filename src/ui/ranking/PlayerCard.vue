@@ -115,7 +115,7 @@ function press() {
 const ahead = computed(() => { const { mine, theirs } = lead(props.mine?.tape ?? '', props.row?.tape ?? ''), all = Math.max(1, mine + theirs); return { text: `${mine}:${theirs}`, shares: [mine / all, theirs / all] } })
 const hub = computed((): HubWords => {
   if (!played.value) return { word: said.value ? t('back') : t('rank.compare'), line: '', off: !said.value }
-  if (compared.value) return { word: t('done'), line: '' }
+  if (compared.value) return { word: t('done'), line: '', is: 'done' }
   // Nobody is compared with himself: his own card leads to the record.
   const line = t('rank.score', { n: number(played.value.score) })
   return played.value.me ? { word: t('record'), line } : { word: t('rank.compare'), line, off: !props.mine }

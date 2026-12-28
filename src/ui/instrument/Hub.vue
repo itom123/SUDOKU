@@ -1,12 +1,15 @@
 <template>
   <!-- The black middle of the ring, and the one button of its page. It is a vessel: over a closed board the ink sinks, over an open one it rises. -->
-  <button type="button" class="instrument-hub ink-press" :disabled="says.off" :data-shut="shut || undefined" :data-cap="cap || undefined">
+  <button type="button" class="instrument-hub ink-press" :disabled="says.off" :data-same="says.is" :data-shut="shut || undefined" :data-cap="cap || undefined">
     <Vessel v-slot="{ ground }" :dry="shut"><slot :here="(ground === 'paper') === shut" /><span class="instrument-hub-word">{{ said[ground].word }}</span><Sentence class="instrument-hub-line" :class="{ 'sr-only': brief }" :text="said[ground].line" /></Vessel>
   </button>
 </template>
 <script lang="ts">
-/** What the hub says. `shut`: this board is closed, but a press leads to the way that opens it. `off`: there is nothing to press for. */
-export interface HubWords { word: string; line: string; shut?: boolean; off?: boolean }
+/**
+ * What the hub says. `shut`: this board is closed, but a press leads to the way that opens it. `off`: there is nothing to press for. `is`: the name of an
+ * act that takes the place of another one as soon as that is pressed, so that the second of two quick taps does not press it too (app/twice.ts).
+ */
+export interface HubWords { word: string; line: string; shut?: boolean; off?: boolean; is?: string }
 </script>
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
