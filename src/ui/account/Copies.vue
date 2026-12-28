@@ -3,7 +3,7 @@
   <Sheet :title="t('copiesTitle', { board: boardName(conflict.stage) })" says fixed :data-zone="level ? zoneOf(level) : undefined">
     <p class="sheet-text"><Sentence :text="t('copiesAsk')" /></p>
     <div class="copies">
-      <button v-for="copy in copies" :key="copy.which" class="ink-press" type="button" @click="chooseCopy(conflict, copy.which)">
+      <button v-for="copy in copies" :key="copy.which" class="ink-press" type="button" @click="keep(copy.which)">
         <svg v-if="copy.board" viewBox="0 0 360 360" aria-hidden="true"><path :d="copy.ink" /><path class="copies-dots" :d="copy.dots" /><path class="copies-only" :d="copy.only" /></svg>
         <strong>{{ t(copy.which === 'here' ? 'copyHere' : 'copyOther') }}</strong>
         <span v-if="copy.board">{{ t('copyFilled', { n: copy.filled, all: copy.board.shape.size }) }}</span>
@@ -45,6 +45,9 @@ function drawing({ shape: { n, size }, givens, digits }: Saved, rival: Saved | n
   }
   return out
 }
+/** It comes by itself, perhaps under a thumb that plays. What is pressed in its first moment was meant for the board, and would delete a copy unread. */
+const since = performance.now()
+function keep(which: 'here' | 'other'): void { if (performance.now() - since > 500) void chooseCopy(props.conflict, which) }
 const moment = (at: number) => new Intl.DateTimeFormat(localeTag.value, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(at)
 </script>
 <style>
