@@ -414,13 +414,14 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 /* The tools beside the board stay in sight, pale as long as they cannot be used. */
 .play[data-layout='wide'] .play-lower > .play-tools[inert] { visibility: visible; opacity: 0.29; }
 .play[data-layout='wide'] .play-over > :is(.play-panel, .play-ring) { min-height: calc(64px + var(--rows) * var(--row)); }
-.play:is([data-layout='wide'], [data-layout='low']) .play-over .ink-button { --high: 48px; padding-block: 4px; }
+/* That is not the foot of the window, so it leaves no room for the bar of a phone. */
+.play:is([data-layout='wide'], [data-layout='low']) .play-over .ink-button { --high: 48px; --bar: 0px; padding-block: 4px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-foot { grid-template-columns: 1fr; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-words { flex: 1 0 auto; justify-content: flex-end; align-items: flex-start; padding: 0 0 24px; text-align: left; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-sentence { font-size: 14px; line-height: 20px; }
 /* In a column each mode has a line of its own. */
 .play:is([data-layout='wide'], [data-layout='low']) .play-modes { --beside: 0; --columns: 1fr; --mode: 0; }
-.play:is([data-layout='wide'], [data-layout='low']) .play-modes .segments-field { min-height: 48px; padding: 0 8px; }
+.play:is([data-layout='wide'], [data-layout='low']) .play-modes .segments-field { min-height: 48px; padding: 4px 8px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-mode { width: 100%; text-align: left; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-mode > span { justify-content: space-between; }
 .play[data-layout='wide'] .play-pause-acts { flex: 1 0 144px; }
@@ -448,7 +449,14 @@ html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env
 .play[data-layout='low'] .play-over > .play-ring { grid-row-start: 4; }
 .play[data-layout='low'] .play-over > .play-pause { display: contents; }
 .play[data-layout='low'] .play-modes { grid-area: 2 / 3 / 6 / 4; align-self: start; }
-.play[data-layout='low'] .play-pause-acts { grid-area: 5 / 1 / 7 / 2; align-self: end; grid-template: repeat(3, 64px) / repeat(2, minmax(0, 1fr)); }
+.play[data-layout='low'] .play-pause-acts { grid-area: 5 / 1 / 7 / 2; align-self: end; height: min(100%, 200px); padding-top: 8px; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+/* The lowest phones have 171px for the acts over their bar, and the narrowest ones 53px for the longest word. So there all of the paper is as small as it may be. */
+@media (max-height: 340px), (max-width: 599px) {
+  .play[data-layout='low'] .play-pause { --word: 11px; --lead: 14px; }
+  .play[data-layout='low'] .play-modes .segments-field { padding-inline: 4px; }
+  .play[data-layout='low'] .play-pause-acts .play-tool-face { gap: 2px; }
+  .play[data-layout='low'] .play-pause-acts .play-tool-face > svg { width: 20px; height: 20px; }
+}
 .play[data-layout='low'] .play-pause > .ink-button { grid-area: 6 / 3; align-self: end; }
 .play[data-swapped][data-layout='low'] .play-over > *, .play[data-swapped][data-layout='low'] .play-pause > * { grid-column: 1; }
 .play[data-swapped][data-layout='low'] .play-pause > .play-pause-acts { grid-column: 3; }

@@ -1,10 +1,13 @@
-import type { Page } from '@playwright/test'
+import type { BrowserContextOptions, Page } from '@playwright/test'
 import { LOCALES } from '../src/i18n/index.ts'
 import { handOn } from './hand.ts'
-import { faultsOf } from './look.ts'
-import { boardOf, expect, kept, needle, newPlayer, NO_NETWORK, open, readBoard, signIn, solve, speak, synced, test } from './stand.ts'
+import { faultsOf, resizeTo } from './look.ts'
+import { boardOf, expect, kept, letIn, needle, newPlayer, NO_NETWORK, open, PLAYER, readBoard, signIn, solve, speak, synced, test } from './stand.ts'
 
 // What docs/PHONE.md promises.
+
+// Nobody plays without an account. What is about the sign-in itself begins with a guest.
+test.use({ who: 'player' })
 
 const FINGERS = 'only Chromium lets a test move a finger'
 const PAGES = ['/', '/level/3', '/play/1-1', '/daily', '/lessons', '/lessons/x-wing', '/ranking', '/record', '/certificate', '/open', '/history', '/about']
@@ -21,12 +24,25 @@ const seen = (page: Page) => page.evaluate(() => ({ left: Math.round(visualViewp
 const turnedTo = async (page: Page) => (await needle(page).getAttribute('aria-valuetext'))!
 /** The game has an icon of its own, and was opened from there. */
 const fromIcon = (page: Page): Promise<unknown> => page.context().addInitScript(() => { Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }) })
-/** Five boards of the third level are done, by a guest. */
-const progress = (page: Page): Promise<unknown> => page.addInitScript(() => {
-  if (localStorage.getItem('ag-sudoku:v1:guest')) return
+/** Five boards of the third level are done: by the player, or in this browser before there was one. */
+const progress = (page: Page, whose = `p${PLAYER.id}`): Promise<unknown> => page.addInitScript(name => {
+  if (localStorage.getItem(name)) return
   const records = [1, 2, 3, 4, 5].map(stage => ({ stage: `3-${stage}`, first: stage * 86_400_000, best: 600_000 + stage, clean: true, plays: 1 }))
-  localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records, games: [], settings: null }))
-})
+  localStorage.setItem(name, JSON.stringify({ records, games: [], settings: null }))
+}, `ag-sudoku:v1:${whose}`)
+type Device = (options?: BrowserContextOptions) => ReturnType<Page['context']> | Promise<ReturnType<Page['context']>>
+/** A page on another phone, where the player has signed in as well, or where nobody has. */
+async function phoneOf(device: Device, options: BrowserContextOptions, who: 'player' | 'guest' = 'player'): Promise<Page> { const context = await device(options); await letIn(context, who); return context.newPage() }
+/** Two fingers enlarge what lies on top, and one finger moves it. */
+async function enlarges(page: Page, hand: Awaited<ReturnType<typeof handOn>>, what: string): Promise<void> {
+  await rest(page)
+  await hand.spread(195, 600)
+  expect(await scale(page), `two fingers on ${what}`).toBeGreaterThan(1.5)
+  const { left } = await seen(page)
+  await hand.pull(195, 500, -120, 0)
+  expect((await seen(page)).left, `one finger on ${what}, enlarged`).toBeGreaterThan(left + 20)
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
 
 test.describe('a calm finger', () => {
   test('two fingers and two taps enlarge no page, until the player asks for it', async ({ page, browserName, isMobile }) => {
@@ -52,18 +68,12 @@ test.describe('a calm finger', () => {
       await hand.spread(195, 330)
       expect(await scale(page), `two fingers on ${path}, when they are asked for`).toBeGreaterThan(1.5)
     }
-    // Over a sheet as well, and one finger moves what is enlarged there.
-    for (const way of ['', '[data-level=board]', '[data-level=data]', 'button.settings-account']) {
+    // Over a sheet as well.
+    for (const way of ['', '[data-level=board]', '[data-level=ranking]', '[data-level=data]']) {
       await open(page, '/')
       await settings(page)
       if (way) await page.locator(way).click()
-      await rest(page)
-      await hand.spread(195, 600)
-      expect(await scale(page), `two fingers on the sheet ${way}`).toBeGreaterThan(1.5)
-      const { left } = await seen(page)
-      await hand.pull(195, 500, -120, 0)
-      expect((await seen(page)).left, `one finger on the enlarged sheet ${way}`).toBeGreaterThan(left + 20)
-      await expect(page.getByRole('dialog')).toBeVisible()
+      await enlarges(page, hand, `the sheet ${way}`)
     }
   })
 
@@ -119,35 +129,53 @@ test.describe('a calm finger', () => {
     expect((await marked(page)).length).toBeGreaterThan(8)
   })
 
-  test('what is written in and what can be taken along can be marked, and no field makes a phone zoom', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    /** Whether a finger marks the words of a part, and how large they are. */
-    const of = (selector: string) => page.locator(selector).first().evaluate(at => {
-      document.documentElement.setAttribute('data-finger', '')
-      const style = getComputedStyle(at) as CSSStyleDeclaration & { webkitUserSelect: string }
-      return [style.webkitUserSelect || style.userSelect, parseFloat(style.fontSize)] as const
+  test.describe('before anybody has signed in', () => {
+    test.use({ who: 'guest' })
+    test('two fingers enlarge the sign-in too, for whoever has asked for that', async ({ page, browserName, isMobile }) => {
+      test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
+      const hand = await handOn(page), ask = async () => { await open(page, '/'); await settings(page); await page.locator('button.settings-account').click(); await expect(page.locator('dialog input[name=password]')).toBeVisible() }
+      await ask()
+      await rest(page)
+      await hand.spread(195, 600)
+      expect(await scale(page)).toBe(1)
+      await open(page, '/')
+      await settings(page)
+      await page.locator('[data-level=board]').click()
+      await line(page, 'Zoom with two fingers').getByRole('switch').click()
+      await ask()
+      await enlarges(page, hand, 'the sign-in')
     })
-    const fields = async (...selectors: string[]) => { for (const selector of selectors) { const [marks, size] = await of(selector); expect(marks, selector).toBe('text'); expect(size, selector).toBeGreaterThanOrEqual(16) } }
-    await open(page, '/open')
-    await fields('.own-signs')
-    await open(page, '/certificate')
-    await fields('.certificate-tools input')
-    await open(page, '/history')
-    expect((await of('.history-sources a'))[0]).toBe('text')
-    for (const part of ['.reading', 'h2 a', '.top-marks small']) expect((await of(part))[0], part).toBe('none')
-    await signIn(page, newPlayer())
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await settings(page)
-    await page.locator('[data-level=ranking]').click()
-    await fields('.ranking-name input')
-    await open(page, '/')
-    await settings(page)
-    await page.locator('.settings-act').click()
-    await page.locator('.sheet-foot > button').last().click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await settings(page)
-    await page.locator('button.settings-account').click()
-    await fields('input[name=username]', 'input[name=password]')
+
+    test('what is written in and what can be taken along can be marked, and no field makes a phone zoom', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      /** Whether a finger marks the words of a part, and how large they are. */
+      const of = (selector: string) => page.locator(selector).first().evaluate(at => {
+        document.documentElement.setAttribute('data-finger', '')
+        const style = getComputedStyle(at) as CSSStyleDeclaration & { webkitUserSelect: string }
+        return [style.webkitUserSelect || style.userSelect, parseFloat(style.fontSize)] as const
+      })
+      const fields = async (...selectors: string[]) => { for (const selector of selectors) { const [marks, size] = await of(selector); expect(marks, selector).toBe('text'); expect(size, selector).toBeGreaterThanOrEqual(16) } }
+      await open(page, '/open')
+      await fields('.own-signs')
+      await open(page, '/certificate')
+      await fields('.certificate-tools input')
+      await open(page, '/history')
+      expect((await of('.history-sources a'))[0]).toBe('text')
+      for (const part of ['.reading', 'h2 a', '.top-marks small']) expect((await of(part))[0], part).toBe('none')
+      await signIn(page, newPlayer())
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await settings(page)
+      await page.locator('[data-level=ranking]').click()
+      await fields('.ranking-name input')
+      await open(page, '/')
+      await settings(page)
+      await page.locator('.settings-act').click()
+      await page.locator('.sheet-foot > button').last().click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await settings(page)
+      await page.locator('button.settings-account').click()
+      await fields('input[name=username]', 'input[name=password]')
+    })
   })
 
   test('the mouse marks words in a sheet as it does on a page', async ({ page, isMobile }) => {
@@ -274,7 +302,7 @@ test.describe('a press counts', () => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
     test.slow()
     for (const [stage, height] of [['1-1', 664], ['11-1', 844]] as const) {
-      const page = await (await device({ viewport: { width: 390, height } })).newPage(), { touch, tap } = await handOn(page), { side, givens, solution } = boardOf(stage)
+      const page = await phoneOf(device, { viewport: { width: 390, height } }), { touch, tap } = await handOn(page), { side, givens, solution } = boardOf(stage)
       await open(page, `/play/${stage}`)
       await rest(page)
       const cells = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), lies = Math.floor(side / 2) * side
@@ -318,25 +346,31 @@ test.describe('a press counts', () => {
 
   test('two thumbs lose no digit in Safari either', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'Chromium moves real fingers for this')
+    // The time stands still but for what these thumbs take. On a slow computer two frames can last longer than a long press, and a key that is held keeps its digit in the hand.
+    await page.clock.install()
     await open(page, '/play/1-1')
-    const { givens, solution } = boardOf('1-1'), [one, two, three] = [...givens].flatMap((given, cell) => (given === '.' ? [cell] : [])) as [number, number, number]
-    // The WebKit of a computer knows no touches, so these are made by hand, in the order in which Safari sends them.
-    await page.evaluate(async ([one, two, three, first, second, third]) => {
-      Element.prototype.setPointerCapture = () => { /* it knows no such pointer */ }
-      const there = new Map<number, object>(), cell = (at: number) => document.querySelector(`[role=gridcell][data-cell="${at}"]`)!, key = (digit: number) => document.querySelectorAll('.pad-key')[digit - 1]!
-      const finger = async (type: 'touchstart' | 'touchend', identifier: number, target: Element) => {
-        const { x, y, width, height } = target.getBoundingClientRect(), touch = { identifier, target, clientX: x + width / 2, clientY: y + height / 2 }
-        target.dispatchEvent(new PointerEvent(type === 'touchstart' ? 'pointerdown' : 'pointerup', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 90 + identifier, clientX: touch.clientX, clientY: touch.clientY }))
-        if (type === 'touchstart') there.set(identifier, touch); else there.delete(identifier)
-        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: [...there.values()], changedTouches: [touch] }))
-        await new Promise(requestAnimationFrame)
-      }
-      // The key is left after the cell; then the next cell is touched before the key is left; and then the key is left before the cell.
-      await finger('touchstart', 1, cell(one)); await finger('touchstart', 2, key(first)); await finger('touchend', 1, cell(one)); await finger('touchend', 2, key(first))
-      await finger('touchstart', 1, cell(two)); await finger('touchend', 1, cell(two)); await finger('touchstart', 2, key(second))
-      await finger('touchstart', 1, cell(three)); await finger('touchend', 2, key(second)); await finger('touchstart', 2, key(third)); await finger('touchend', 2, key(third)); await finger('touchend', 1, cell(three))
-    }, [one, two, three, ...[one, two, three].map(cell => Number(solution[cell]))] as [number, number, number, number, number, number])
-    await expect.poll(() => readBoard(page)).toBe([...givens].map((sign, cell) => ([one, two, three].includes(cell) ? solution[cell] : sign)).join(''))
+    await page.clock.runFor(1000)
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+    await page.evaluate(() => { Element.prototype.setPointerCapture = () => { /* the WebKit of a computer knows no such pointer */ } })
+    const { givens, solution } = boardOf('1-1'), cells = [...givens].flatMap((given, cell) => (given === '.' ? [cell] : [])).slice(0, 3), there: { identifier: number; clientX: number; clientY: number }[] = []
+    /** It knows no touches either, so these are made by hand, as Safari sends them: the left thumb, 1, on a cell, and the right one, 2, on the key of its digit. */
+    const thumb = async (type: 'touchstart' | 'touchend', identifier: 1 | 2, nth: number) => {
+      const cell = cells[nth]!, part = identifier === 1 ? page.locator(`[role=gridcell][data-cell="${cell}"]`) : page.locator('.pad-key').nth(Number(solution[cell]) - 1), { x, y, width, height } = (await part.boundingBox())!
+      const touch = { identifier, clientX: x + width / 2, clientY: y + height / 2 }, at = there.findIndex(other => other.identifier === identifier)
+      if (type === 'touchstart') there.push(touch); else there.splice(at, 1)
+      await part.evaluate((target, { type, touch, touches }) => {
+        target.dispatchEvent(new PointerEvent(type === 'touchstart' ? 'pointerdown' : 'pointerup', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 90 + touch.identifier, clientX: touch.clientX, clientY: touch.clientY }))
+        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches, changedTouches: [{ ...touch, target }] }))
+      }, { type, touch, touches: there })
+      await page.clock.runFor(20)
+    }
+    // The key is left after the cell; then the next cell is touched before the key is left; and then the key is left before the cell.
+    for (const [type, finger, nth] of [
+      ['touchstart', 1, 0], ['touchstart', 2, 0], ['touchend', 1, 0], ['touchend', 2, 0],
+      ['touchstart', 1, 1], ['touchend', 1, 1], ['touchstart', 2, 1],
+      ['touchstart', 1, 2], ['touchend', 2, 1], ['touchstart', 2, 2], ['touchend', 2, 2], ['touchend', 1, 2],
+    ] as const) await thumb(type, finger, nth)
+    await expect.poll(() => readBoard(page)).toBe([...givens].map((sign, cell) => (cells.includes(cell) ? solution[cell] : sign)).join(''))
   })
 
   test('while a hand lies on the phone, which presses nothing itself; nor do two fingers that want to enlarge something', async ({ page, browserName, isMobile }) => {
@@ -500,30 +534,33 @@ test.describe('the whole screen', () => {
     await expect(line(page, 'Add to Home Screen')).toHaveCount(0)
   })
 
-  test('an iPhone shows the two steps with the signs of its own version, and what would be left behind', async ({ page, browserName, device }) => {
+  test('an iPhone shows the two steps with the signs of its own version, and what an icon does not bring along', async ({ page, browserName, device }) => {
     test.skip(browserName !== 'webkit', 'this is about iPhones')
-    const steps = async (on: Page) => { await open(on, '/'); await on.locator('.top-marks button').click(); await line(on, 'Full screen').click(); await expect(on.getByRole('heading', { name: 'Full screen' })).toBeVisible(); return on.locator('.icon-step') }
+    const steps = async (on: Page) => { await open(on, '/'); await settings(on); await line(on, 'Full screen').click(); await expect(on.getByRole('heading', { name: 'Full screen' })).toBeVisible(); return on.locator('.icon-step') }
+    const says = (on: Page) => on.locator('dialog .sheet-text'), acts = (on: Page) => on.locator('dialog .sheet-foot > button')
     const all = await steps(page)
     await expect(all).toHaveText(['1Share', '2Add to Home Screen'])
     await expect(all.first().locator('svg')).toHaveCount(3) // the menu, a small arrow, and the sign for sharing
-    // There is nothing yet that could be lost.
-    await expect(page.locator('dialog .sheet-foot')).toHaveCount(0)
-    await page.keyboard.press('Escape')
-    await progress(page)
-    await page.evaluate(() => localStorage.clear())
-    await steps(page)
-    await expect(page.getByRole('dialog')).toContainText('without your boards')
-    await page.locator('dialog .sheet-foot button').last().click()
-    await expect(page.locator('dialog input[name=password]')).toBeVisible()
+    // The account has the boards. Only an older iPhone does not take the sign-in along.
+    await expect(says(page)).toHaveText('There you may have to sign in once more.')
+    await expect(acts(page)).toHaveCount(0)
+    // Nobody has signed in, and nothing is there that could stay behind.
+    const guest = await phoneOf(device, {}, 'guest')
+    await steps(guest)
+    await expect(says(guest)).toHaveCount(0)
+    await expect(acts(guest)).toHaveCount(0)
+    // But there may be boards from the time before an account was needed.
+    const before = await phoneOf(device, {}, 'guest')
+    await progress(before, 'guest')
+    await steps(before)
+    await expect(says(before)).toHaveText('Sign in here first, or your boards stay behind.')
+    await acts(before).click()
+    await expect(before.locator('dialog input[name=password]')).toBeVisible()
     const agent = await page.evaluate(() => navigator.userAgent)
-    const old = await (await device({ userAgent: agent.replace(/Version\/[\d.]+/, 'Version/18.5') })).newPage()
-    await expect((await steps(old)).first().locator('svg')).toHaveCount(1)
-    // A window inside another app has no icons to give. It leads to a browser.
-    const within = await (await device({ userAgent: `${agent.replace(/ (?:Version|Safari)\/[\d.]+/g, '')} MicroMessenger/8.0.50` })).newPage()
-    await expect(await steps(within)).toHaveText(['1Menu of this app', '2Open in Safari'])
-    // NAVER calls itself Safari as well.
-    const naver = await (await device({ userAgent: `${agent} NAVER(inapp; search; 720; 10.25.0; 11PRO)` })).newPage()
-    await expect(await steps(naver)).toHaveText(['1Menu of this app', '2Open in Safari'])
+    await expect((await steps(await phoneOf(device, { userAgent: agent.replace(/Version\/[\d.]+/, 'Version/18.5') }))).first().locator('svg')).toHaveCount(1)
+    // A window inside another app has no icons to give. It leads to a browser. NAVER calls itself Safari as well.
+    for (const userAgent of [`${agent.replace(/ (?:Version|Safari)\/[\d.]+/g, '')} MicroMessenger/8.0.50`, `${agent} NAVER(inapp; search; 720; 10.25.0; 11PRO)`])
+      await expect(await steps(await phoneOf(device, { userAgent }))).toHaveText(['1Menu of this app', '2Open in Safari'])
   })
 })
 
@@ -574,14 +611,35 @@ test.describe('with an icon of its own', () => {
     await expect(page).toHaveURL(/\/lessons$/)
   })
 
-  test('a guest reads where his progress is: an iPhone keeps that of the icon apart, and Android does not', async ({ page, browserName, isMobile }) => {
-    test.skip(!isMobile, 'this is about phones')
-    if (browserName === 'webkit') await fromIcon(page)
-    else await page.addInitScript(() => { const real = matchMedia; window.matchMedia = query => (query === '(display-mode: standalone)' ? { ...real(query), matches: true } : real(query)) })
-    await open(page, '/')
-    await settings(page)
-    await expect(line(page, 'Full screen')).toHaveCount(0) // so the game knows that it has an icon
-    await expect(page.locator('.settings-account small')).toHaveText(browserName === 'webkit' ? 'Your progress is kept in this app only.' : 'Your progress is kept in this browser only.')
+  test('whoever was signed in when he made it is not asked for his password there, although an iPhone brings nothing else along', async ({ device, browserName }) => {
+    test.skip(browserName !== 'webkit', 'this is about iPhones')
+    // Without a service worker, which would ask the server past the delay below.
+    const context = await device({ serviceWorkers: 'block' }), safari = await context.newPage(), player = newPlayer()
+    await open(safari, '/')
+    await signIn(safari, player)
+    await expect(safari.getByRole('dialog')).toHaveCount(0)
+    await safari.close()
+    // The icon has a store of its own. The phone has copied the cookie of the sign-in into it, and the server takes a moment to say whose that is.
+    const icon = await context.newPage(), asked = () => icon.evaluate(() => 'asked' in window)
+    await icon.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true })
+      if (!sessionStorage.length) localStorage.clear()
+      new MutationObserver(() => { if (document.querySelector('dialog input[name=password]')) Object.assign(window, { asked: true }) }).observe(document, { subtree: true, childList: true })
+    })
+    let late = 400
+    await icon.route('**/api/me*', async route => { await new Promise(done => setTimeout(done, late)); await route.continue() })
+    await open(icon, '/')
+    await settings(icon)
+    await expect(icon.locator('.settings-account strong')).toHaveText('Test Player')
+    expect(await asked()).toBe(false)
+    // Nobody waits for a server that does not answer. When it does, the question goes by itself.
+    late = 2500
+    await icon.evaluate(() => { sessionStorage.clear() })
+    await open(icon, '/')
+    await expect.poll(asked).toBe(true)
+    await expect(icon.getByRole('dialog')).toHaveCount(0)
+    await settings(icon)
+    await expect(icon.locator('.settings-account strong')).toHaveText('Test Player')
   })
 
   test('no page of ours opens in a window of its own, and other sites open outside', async ({ page }) => {
@@ -660,28 +718,31 @@ test.describe('with an icon of its own', () => {
     expect(await top()).toEqual(['#000000', BLACK, 'dark'])
   })
 
-  test('the sign-in works there, with the check of Cloudflare inside the page', async ({ page, baseURL, allow }) => {
-    // On localhost the sheet asks for no check, so here the game has another name, and a browser says that such a name is not a safe one. The widget is a made-up one that does what the real one
-    // does: a script of that site, which draws a frame into the page and gives a token. The real one is never asked by a test.
-    const NAME = 'http://sudoku.test', opened: string[] = []
-    allow(/Cross-Origin-Opener-Policy/)
-    await page.route(`${NAME}/**`, async route => {
-      const request = route.request(), answer = await route.fetch({ url: request.url().replace(NAME, baseURL!), headers: { ...request.headers(), ...(request.method() === 'POST' && { origin: baseURL! }) } })
-      await route.fulfill({ response: answer })
+  test.describe('for the first time', () => {
+    test.use({ who: 'guest' })
+    test('the sign-in works there, with the check of Cloudflare inside the page', async ({ page, baseURL, allow }) => {
+      // On localhost the sheet asks for no check, so here the game has another name, and a browser says that such a name is not a safe one. The widget is a made-up one that does what the real one
+      // does: a script of that site, which draws a frame into the page and gives a token. The real one is never asked by a test.
+      const NAME = 'http://sudoku.test', opened: string[] = []
+      allow(/Cross-Origin-Opener-Policy/)
+      await page.route(`${NAME}/**`, async route => {
+        const request = route.request(), answer = await route.fetch({ url: request.url().replace(NAME, baseURL!), headers: { ...request.headers(), ...(request.method() === 'POST' && { origin: baseURL! }) } })
+        await route.fulfill({ response: answer })
+      })
+      await page.route('https://challenges.cloudflare.com/**', route => route.fulfill({ contentType: 'text/javascript', body: `window.turnstile = { render(seat, options) { seat.append(Object.assign(document.createElement('iframe'), { width: 300, height: 65, title: 'check' })); setTimeout(() => options.callback('ok'), 50); return '1' }, reset() {}, remove() {} }` }))
+      page.on('popup', popup => opened.push(popup.url()))
+      await fromIcon(page)
+      await open(page, `${NAME}/`)
+      const player = newPlayer()
+      await settings(page)
+      await page.locator('button.settings-account').click()
+      await expect(page.locator('dialog .check[data-state=ready] iframe')).toBeVisible()
+      await page.locator('dialog input[name=username]').fill(player)
+      await page.locator('dialog input[name=password]').fill(`password of ${player}`)
+      await page.locator('dialog button[type=submit]').click()
+      await expect(page.locator('.toast')).toContainText('Signed in')
+      expect(opened).toEqual([])
     })
-    await page.route('https://challenges.cloudflare.com/**', route => route.fulfill({ contentType: 'text/javascript', body: `window.turnstile = { render(seat, options) { seat.append(Object.assign(document.createElement('iframe'), { width: 300, height: 65, title: 'check' })); setTimeout(() => options.callback('ok'), 50); return '1' }, reset() {}, remove() {} }` }))
-    page.on('popup', popup => opened.push(popup.url()))
-    await fromIcon(page)
-    await open(page, `${NAME}/`)
-    const player = newPlayer()
-    await settings(page)
-    await page.locator('button.settings-account').click()
-    await expect(page.locator('dialog .check[data-state=ready] iframe')).toBeVisible()
-    await page.locator('dialog input[name=username]').fill(player)
-    await page.locator('dialog input[name=password]').fill(`password of ${player}`)
-    await page.locator('dialog button[type=submit]').click()
-    await expect(page.locator('.toast')).toContainText('Signed in')
-    expect(opened).toEqual([])
   })
 
   test('a visit from the icon waits with the first picture until the phone has given the page its height', async ({ page, browserName, isMobile }) => {
@@ -702,11 +763,20 @@ test.describe('for whoever needs it larger', () => {
     test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test set the size of the words')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const cdp = await page.context().newCDPSession(page), wide = () => page.evaluate(() => [innerWidth, document.documentElement.dataset.larger ?? '1'])
+    /** How large the smallest words are to the eye. */
+    const small = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.top-marks small')!).fontSize) * Number(document.documentElement.dataset.larger ?? 1))
     await open(page, '/')
     expect(await wide()).toEqual([390, '1'])
+    expect(await small()).toBe(11)
     await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 1.15 })
     await open(page, '/')
     expect(await wide()).toEqual([Math.round(390 / 1.15), '1.150'])
+    expect(await small()).toBeCloseTo(11 * 1.15, 1)
+    // The page has room for 1.169 of this, and the rest goes to the words alone.
+    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 1.3 })
+    await open(page, '/')
+    expect((await wide())[1]).toBe((664 / 568).toFixed(3))
+    expect(await small()).toBeCloseTo(11 * 1.3, 1)
     // Twice as large would leave less than the smallest phone. 664 high, it can grow by 664 / 568.
     await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 })
     for (const path of ['/', '/play/1-1', '/ranking', '/record', '/lessons/x-wing']) {
@@ -724,9 +794,9 @@ test.describe('for whoever needs it larger', () => {
   test('whoever has enlarged the page in the browser itself is not locked in', async ({ device, browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
     test.slow()
-    // 125, 150 and 200 percent on a phone of 390, and the outer window of a phone that folds.
-    for (const [width, height] of [[312, 531], [260, 443], [195, 332], [280, 653]] as const) {
-      const page = await (await device({ viewport: { width, height } })).newPage(), hand = await handOn(page), at = `${width} wide`
+    // 125, 150, 175 and 200 percent on a phone of 390, and the outer window of a phone that folds.
+    for (const [width, height] of [[312, 531], [260, 443], [223, 379], [195, 332], [280, 653]] as const) {
+      const page = await phoneOf(device, { viewport: { width, height } }), hand = await handOn(page), at = `${width} wide`
       await open(page, '/')
       await rest(page)
       const needs = await page.evaluate(() => document.documentElement.scrollWidth), board = await turnedTo(page)
@@ -785,7 +855,7 @@ test.describe('for whoever needs it larger', () => {
 
   test('when two apps share the screen, a dial scrolls up and down, and its ring turns to the side', async ({ device, browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
-    const page = await (await device({ viewport: { width: 390, height: 400 } })).newPage(), hand = await handOn(page)
+    const page = await phoneOf(device, { viewport: { width: 390, height: 400 } }), hand = await handOn(page)
     for (const path of ['/', '/daily', '/lessons']) {
       await open(page, path)
       await rest(page)
@@ -835,8 +905,10 @@ test.describe('the screen stays on', () => {
   })
 })
 
-test.describe('one hand', () => {
-  test('nothing ends by one touch that was meant for something else', async ({ page }) => {
+test.describe('what cannot be undone', () => {
+  test.use({ who: 'guest' })
+
+  test('nobody signs out by one touch that was meant for something else', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, '/')
     await signIn(page, newPlayer())
@@ -849,22 +921,12 @@ test.describe('one hand', () => {
     await expect(page.locator('.settings-account')).toContainText('Test Player')
     await page.locator('.settings-act').click()
     await page.locator('.sheet-foot > button').last().click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await open(page, '/play/1-1')
-    await solve(page, '1-1')
-    // Beside the sign for sharing stands the one that begins the board anew.
-    await page.getByRole('button', { name: 'Play again' }).click()
-    await expect(page.locator('.play-done-hear')).toContainText('Play it again?')
-    await page.locator('.play-done-hear > button').last().click()
-    await expect(page.locator('.play-done')).toBeVisible()
-    await page.getByRole('button', { name: 'Play again' }).click()
-    await page.locator('.play-done-hear > button').first().click()
-    await expect.poll(() => readBoard(page)).toBe(boardOf('1-1').givens)
+    await expect(page.locator('.toast')).toHaveText('Signed out')
   })
 
   test('two quick taps on the line that deletes everything only ask', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await progress(page)
+    await progress(page, 'guest')
     await open(page, '/')
     const records = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ag-sudoku:v1:guest') ?? '{}') as { records?: object[] }).records?.length ?? 0)
     const last = page.locator('dialog button.sheet-line').last(), red = page.locator('dialog .sheet-foot > [data-crit]')
@@ -893,30 +955,6 @@ test.describe('one hand', () => {
     await page.mouse.click(x, y)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await records()).toBe(0)
-  })
-
-  test('whoever plays with keys, or listens, is led to the question under a finished board and back', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await open(page, '/play/1-1')
-    await solve(page, '1-1')
-    const button = (name: string) => page.locator('.play-done').getByRole('button', { name, exact: true }), asked = page.locator('.play-done-hear').getByRole('alert')
-    await button('Play again').press('Enter')
-    await expect(asked).toHaveText('Play it again?')
-    await expect(button('Yes')).toBeFocused()
-    await button('No').press('Enter')
-    await expect(button('Play again')).toBeFocused()
-    // Esc is one step out: first of the question, and then of the board.
-    await page.keyboard.press('Enter')
-    await expect(button('Yes')).toBeFocused()
-    await page.waitForTimeout(500)
-    await page.keyboard.press('Escape')
-    await expect(button('Play again')).toBeFocused()
-    // The first board of all asks about the sound in the same line.
-    await button('Hear this board').press('Enter')
-    await expect(asked).toHaveText('Keep the sound on?')
-    await expect(button('Yes')).toBeFocused()
-    await button('No').press('Enter')
-    await expect(page.locator('.play-done-time')).toBeFocused()
   })
 
   test('the question before signing out says what is true: that all is saved, or what would be lost', async ({ page, allow }) => {
@@ -1009,6 +1047,61 @@ test.describe('one hand', () => {
       await expect(page.locator('.toast')).toHaveText('Signed out')
     })
   })
+})
+
+test.describe('one hand', () => {
+  test('a finished board is not taken away by one touch: beside the sign for sharing stands the one that begins it anew', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, '/play/1-1')
+    await solve(page, '1-1')
+    await page.getByRole('button', { name: 'Play again' }).click()
+    await expect(page.locator('.play-done-hear')).toContainText('Play it again?')
+    await page.locator('.play-done-hear > button').last().click()
+    await expect(page.locator('.play-done')).toBeVisible()
+    await page.getByRole('button', { name: 'Play again' }).click()
+    await page.locator('.play-done-hear > button').first().click()
+    await expect.poll(() => readBoard(page)).toBe(boardOf('1-1').givens)
+  })
+
+  test('whoever plays with keys, or listens, is led to the question under a finished board and back', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page, '/play/1-1')
+    await solve(page, '1-1')
+    const button = (name: string) => page.locator('.play-done').getByRole('button', { name, exact: true }), asked = page.locator('.play-done-hear').getByRole('alert')
+    await button('Play again').press('Enter')
+    await expect(asked).toHaveText('Play it again?')
+    await expect(button('Yes')).toBeFocused()
+    await button('No').press('Enter')
+    await expect(button('Play again')).toBeFocused()
+    // Esc is one step out: first of the question, and then of the board.
+    await page.keyboard.press('Enter')
+    await expect(button('Yes')).toBeFocused()
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
+    await expect(button('Play again')).toBeFocused()
+    // The first board of all asks about the sound in the same line.
+    await button('Hear this board').press('Enter')
+    await expect(asked).toHaveText('Keep the sound on?')
+    await expect(button('Yes')).toBeFocused()
+    await button('No').press('Enter')
+    await expect(page.locator('.play-done-time')).toBeFocused()
+  })
+
+  test('the settings show every line at once, also with the bars of the browser and while it asks for an icon', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [width, height, asks] of [[390, 664, true], [412, 732, true], [360, 640, true], [320, 568, false]] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page, '/')
+      if (asks) await page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { /* it asks */ } })))
+      await settings(page)
+      const at = `${width} x ${height}`, lines = page.locator('dialog .sheet-line')
+      for (const name of ['Ranking', 'Language', 'Open a board', 'About', ...asks ? ['Add to Home Screen'] : []]) await expect(line(page, name), `${name} at ${at}`).toBeInViewport({ ratio: 1 })
+      // Two that share a line are parted by a hair, and no word of them is cut or broken.
+      expect(await faultsOf(page), at).toEqual([])
+      expect(await lines.evaluateAll(all => all.filter(one => one.getBoundingClientRect().height > 70).map(one => one.textContent)), at).toEqual([])
+    }
+  })
 
   test('a press on the clock pauses, also when its second changes under the finger', async ({ page }) => {
     await open(page, '/play/1-1')
@@ -1020,52 +1113,93 @@ test.describe('one hand', () => {
     await expect(page.locator('.play-pause')).toBeVisible()
   })
 
+  test('the pause of a phone on its side has room for every sign and every word, also on the lowest one', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test put bars on a phone')
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const hand = await handOn(page), faults: string[] = []
+    /** Lines of words and signs that stand on each other or out of their control. A letter leaves a fifth of its line empty over and under it. */
+    const crowded = () => page.evaluate(() => {
+      const parts: { what: string; left: number; right: number; top: number; bottom: number; control: Element | null }[] = [], out: string[] = [], range = document.createRange()
+      const nodes = document.createTreeWalker(document.querySelector('.play-pause')!, NodeFilter.SHOW_TEXT)
+      for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+        const at = node.parentElement!
+        if (!node.nodeValue!.trim() || at.closest('[aria-hidden=true], [data-copy], .segments-copy')) continue
+        range.selectNodeContents(node)
+        for (const { left, right, top, bottom, height } of range.getClientRects()) parts.push({ what: `"${node.nodeValue!.trim()}"`, left, right, top: top + height * 0.2, bottom: bottom - height * 0.2, control: at.closest('button') })
+      }
+      for (const sign of document.querySelectorAll('.play-ruler svg, .play-pause-acts svg')) {
+        const { left, right, top, bottom } = sign.getBoundingClientRect(), control = sign.closest('button')
+        if (!sign.closest('[aria-hidden=true][data-copy]')) parts.push({ what: control ? `the sign of "${control.textContent!.trim()}"` : 'the ruler', left, right, top, bottom, control })
+      }
+      for (const { what, left, right, control } of parts) { const room = control?.getBoundingClientRect(); if (room && (left < room.left - 0.5 || right > room.right + 0.5)) out.push(`${what} is wider than its place`) }
+      parts.forEach((a, i) => { for (const b of parts.slice(i + 1)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) out.push(`${a.what} stands on ${b.what}`) })
+      return parts.length > 15 ? out : [`only ${parts.length} parts were found`]
+    })
+    await open(page, '/play/1-1')
+    for (const { value: locale } of LOCALES) {
+      await page.evaluate(value => localStorage.setItem('ag-sudoku:locale', value), locale)
+      await page.setViewportSize({ width: 844, height: 390 })
+      await open(page, '/play/1-1')
+      await page.locator('.play-head-time').click()
+      await expect(page.locator('.play-pause-acts')).toBeVisible()
+      // The last but one is an iPhone with a small screen that shows everything larger, and the last one is as low as a phone was ever.
+      for (const [width, height, bars] of [[932, 430, { left: 59, right: 59, bottom: 21 }], [844, 390, { left: 47, right: 47, bottom: 21 }], [667, 375, {}], [640, 360, {}], [693, 320, { left: 47, right: 47, bottom: 21 }], [568, 320, {}]] as const) {
+        await hand.bars(bars)
+        await resizeTo(page, width, height)
+        faults.push(...(await crowded()).map(fault => `${width} x ${height} in ${locale}: ${fault}`))
+      }
+    }
+    expect(faults).toEqual([])
+  })
+
   for (const { value: locale } of LOCALES)
-    test(`no word and no sign lies under the bar of the phone or beside its camera, in ${locale}`, async ({ page, browserName, isMobile }) => {
+    test(`no word and no sign lies under the bar of the phone or beside its camera, in ${locale}`, async ({ page, device, browserName, isMobile }) => {
       test.skip(browserName !== 'chromium' || !isMobile, 'only Chromium lets a test put bars on a phone')
       test.slow()
-      await speak(page.context(), locale)
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      const hand = await handOn(page), faults: string[] = []
+      const guest = await phoneOf(device, {}, 'guest'), phones = [page, guest], hands = await Promise.all(phones.map(handOn)), faults: string[] = []
+      for (const phone of phones) { await speak(phone.context(), locale); await phone.emulateMedia({ reducedMotion: 'reduce' }) }
       /** What stands there of the page, or of the sheet that is open. What lies below the end of something that scrolls is pulled up from there. */
-      const covered = (bars: { left?: number; right?: number; bottom?: number }) => page.evaluate(({ left, right, bottom }) => {
+      const covered = (on: Page, bars: { left?: number; right?: number; bottom?: number }) => on.evaluate(({ left, right, bottom }) => {
         const root = document.querySelector('dialog[open]') ?? document.querySelector('.app')!, out = new Set<string>(), words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = document.createRange()
         const scrolls = (box: Element | null) => box !== null && box.scrollHeight > box.clientHeight + 1
         const look = (what: string, at: Element, box: DOMRect) => {
           if (box.width < 2 || !at.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || at.closest('.sr-only, .app-skip, .instrument-ring, .ranking-list, [inert]')) return
           const low = box.bottom - box.height * 0.2 > innerHeight - bottom + 1 && !scrolls(at.closest('.sheet-body') ?? document.documentElement)
-          if (box.left < left - 1 || box.right > innerWidth - right + 1 || low) out.add(`${what} stands at ${Math.round(box.left)} to ${Math.round(box.right)}, ${Math.round(innerHeight - box.bottom)} above the edge`)
+          // The place of a large digit begins before its ink, and ends after it.
+          const free = at.closest('.ink-big') ? 0.09 * parseFloat(getComputedStyle(at).fontSize) : 1
+          if (box.left < left - free || box.right > innerWidth - right + free || low) out.add(`${what} stands at ${Math.round(box.left)} to ${Math.round(box.right)}, ${Math.round(innerHeight - box.bottom)} above the edge`)
         }
         for (let node = words.nextNode(); node; node = words.nextNode()) if (node.nodeValue!.trim()) { range.selectNodeContents(node); look(`"${node.nodeValue!.trim().slice(0, 20)}"`, node.parentElement!, range.getBoundingClientRect()) }
         for (const sign of root.querySelectorAll('button svg, a svg')) if (!sign.closest('.instrument')) { const control = sign.closest('button, a')!; look(`the sign of "${(control.getAttribute('aria-label') ?? control.textContent!).trim().slice(0, 20)}"`, sign, sign.getBoundingClientRect()) }
         return [...out]
       }, { left: 0, right: 0, bottom: 0, ...bars })
-      const STATES: readonly (readonly [name: string, go: () => Promise<unknown>])[] = [
+      const STATES: readonly (readonly [name: string, go: () => Promise<unknown>, on?: Page])[] = [
         ['the pause', async () => { await open(page, '/play/1-1'); await page.locator('.play-head-time').click() }],
         ['a finished board', async () => { await open(page, '/play/1-1'); await solve(page, '1-1'); await expect(page.locator('.play-done')).toBeVisible() }],
         ['its question', () => page.locator('.play-done-top > button').nth(1).click()],
         ['the settings', async () => { await open(page, '/'); await settings(page) }],
         ['those of the board', () => page.locator('[data-level=board]').click()],
-        ['the sign-in', async () => { await page.keyboard.press('Escape'); await settings(page); await page.locator('button.settings-account').click() }],
+        ['the sign-in', async () => { await open(guest, '/'); await settings(guest); await guest.locator('button.settings-account').click() }, guest],
       ]
       // At 693 x 320 the game and the record are longer than the window, on purpose. 568 x 320 is the lowest phone of all, and has no camera there.
       for (const [width, height, bars] of [[390, 797, { bottom: 34 }], [360, 640, { bottom: 24 }], [844, 390, { left: 59, right: 59, bottom: 21 }], [693, 320, { left: 47, right: 47, bottom: 21 }], [568, 320, {}]] as const) {
-        await page.setViewportSize({ width, height })
-        await hand.bars(bars)
+        for (const phone of phones) await phone.setViewportSize({ width, height })
+        for (const hand of hands) await hand.bars(bars)
         if (width !== 568) for (const path of ['/', '/level/3', '/play/1-1', '/daily', '/lessons', '/lessons/x-wing', '/ranking', '/record', '/open']) {
           await open(page, path)
           await page.waitForTimeout(150)
-          faults.push(...[...await covered(bars), ...width === 693 ? [] : await faultsOf(page, { oneScreen: true })].map(fault => `${path}, ${width} x ${height}: ${fault}`))
+          faults.push(...[...await covered(page, bars), ...width === 693 ? [] : await faultsOf(page, { oneScreen: true })].map(fault => `${path}, ${width} x ${height}: ${fault}`))
         }
-        if (width !== 360) for (const [name, go] of STATES) {
+        if (width !== 360) for (const [name, go, on = page] of STATES) {
           await go()
-          await page.waitForTimeout(150)
+          await on.waitForTimeout(150)
           // The question stands under the picture, and on a phone on its side it has no more room than that.
-          const cut = await page.locator('.play-done-hear > *').evaluateAll(parts => parts.flatMap(part => { const { left, right } = part.getBoundingClientRect(), room = part.closest('.play-done-field')!.getBoundingClientRect(); return left < room.left || right > room.right || part.scrollWidth > part.clientWidth + 1 ? [`"${part.textContent}" is cut`] : [] }))
+          const cut = await on.locator('.play-done-hear > *').evaluateAll(parts => parts.flatMap(part => { const { left, right } = part.getBoundingClientRect(), room = part.closest('.play-done-field')!.getBoundingClientRect(); return left < room.left || right > room.right || part.scrollWidth > part.clientWidth + 1 ? [`"${part.textContent}" is cut`] : [] }))
           // Every line of a sheet begins at the same edge, and where two share a row there is one edge more.
-          const edges = await page.locator('dialog .sheet-line').evaluateAll(lines => [...new Set(lines.map(line => Math.round(line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft))))])
+          const edges = await on.locator('dialog .sheet-line').evaluateAll(lines => [...new Set(lines.map(line => Math.round(line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft))))])
           if (edges.length > 2) cut.push(`its lines begin at ${edges.join(', ')}`)
-          faults.push(...[...await covered(bars), ...cut].map(fault => `${name}, ${width} x ${height}: ${fault}`))
+          faults.push(...[...await covered(on, bars), ...cut].map(fault => `${name}, ${width} x ${height}: ${fault}`))
         }
       }
       expect(faults).toEqual([])

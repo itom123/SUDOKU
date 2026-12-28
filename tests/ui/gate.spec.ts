@@ -1,6 +1,6 @@
 /** Nobody plays without an account: when the sign-in opens, and what closes it. */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, watch } from 'vue'
 
 const drawerOf = (all: Map<string, string>) => ({ getItem: (key: string) => all.get(key) ?? null, setItem: (key: string, value: string) => { all.set(key, value) }, removeItem: (key: string) => { all.delete(key) } })
 const local = new Map<string, string>(), tab = new Map<string, string>(), KIM = { id: 'k1', username: 'kim', displayName: 'Kim' }
@@ -79,5 +79,46 @@ describe('the sign-in', () => {
     await lay()
     startSession()
     await vi.waitFor(() => expect([session.sync, sheet.value]).toEqual(['signed-out', 'sign-in']))
+  })
+})
+
+describe('an iPhone, which may have the sign-in and nothing else of the game', () => {
+  const here = globalThis.navigator
+  beforeEach(() => { vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', platform: 'iPhone', maxTouchPoints: 5 }) })
+  afterEach(() => { vi.stubGlobal('navigator', here); vi.useRealTimers() })
+  const knows = (player: object | null) => vi.stubGlobal('fetch', async (path: string) => Response.json(path.endsWith('me') ? { player } : { cursor: 1, records: [], games: [], conflicts: [] }))
+  it('does not ask a player whom the server knows', async () => {
+    knows(KIM)
+    const { sheet, session, answered, startSession } = await start(), seen: unknown[] = []
+    effectScope(true).run(() => watch(sheet, now => seen.push(now), { flush: 'sync' }))
+    startSession()
+    await answered
+    await nextTick()
+    expect([session.player, sheet.value, seen]).toEqual([KIM, null, []])
+  })
+  it('asks as soon as the server knows nobody', async () => {
+    knows(null)
+    const { sheet, answered, startSession } = await start()
+    startSession()
+    expect(sheet.value).toBeNull()
+    await answered
+    await nextTick()
+    expect(sheet.value).toBe('sign-in')
+  })
+  it('does not wait longer than a second for the server, and leaves alone what the player has opened meanwhile', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', () => new Promise(() => { /* no answer */ }))
+    const first = await start()
+    first.startSession()
+    await vi.advanceTimersByTimeAsync(900)
+    expect(first.sheet.value).toBeNull()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(first.sheet.value).toBe('sign-in')
+    tab.clear()
+    const second = await start()
+    second.startSession()
+    second.askSettings()
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(second.sheet.value).toBe('settings')
   })
 })

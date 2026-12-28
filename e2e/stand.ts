@@ -18,20 +18,21 @@ type Allow = (error: RegExp) => void
 type Who = 'guest' | 'stranger' | 'player'
 /** The one that `player` stands for. */
 export const PLAYER = { id: 'e2e', username: 'e2e', displayName: 'Test Player' }
+/** Lets somebody in, from the next page on. Whoever opens another device with `device` is a stranger there until this is called. */
+export async function letIn(context: BrowserContext, who: Who): Promise<void> {
+  if (who !== 'stranger') await context.addInitScript(([who, player]) => {
+    try {
+      sessionStorage.setItem('ag-sudoku:asked', '1')
+      if (who !== 'player') return
+      if (!localStorage.getItem('ag-sudoku:v1:who')) localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(player))
+      const real = window.fetch
+      window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).startsWith('/api/') ? Promise.reject(new TypeError('No answer')) : real.call(window, input, init))
+    } catch { /* an empty page has no storage */ }
+  }, [who, PLAYER] as const)
+}
 export const test = base.extend<{ allow: Allow; who: Who; enter: void; device: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
   who: ['guest', { option: true }],
-  enter: [async ({ context, who }, use) => {
-    if (who !== 'stranger') await context.addInitScript(([who, player]) => {
-      try {
-        sessionStorage.setItem('ag-sudoku:asked', '1')
-        if (who !== 'player') return
-        if (!localStorage.getItem('ag-sudoku:v1:who')) localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(player))
-        const real = window.fetch
-        window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).startsWith('/api/') ? Promise.reject(new TypeError('No answer')) : real.call(window, input, init))
-      } catch { /* an empty page has no storage */ }
-    }, [who, PLAYER] as const)
-    await use()
-  }, { auto: true }],
+  enter: [async ({ context, who }, use) => { await letIn(context, who); await use() }, { auto: true }],
   /** No page may write an error to the console or throw one. This holds for every test, asked for or not. */
   allow: [async ({ context }, use) => {
     const errors = watch(context), allowed: RegExp[] = []

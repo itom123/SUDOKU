@@ -17,12 +17,15 @@
     var usual = probe.style.font ? 17 : 100
     if (usual === 100) probe.style.fontSize = 'calc(100px * env(preferred-text-scale, 1))'
     root.appendChild(probe)
-    var larger = Math.min(parseFloat(getComputedStyle(probe).fontSize) / usual, Math.min(innerWidth, innerHeight) / 320, Math.max(innerWidth, innerHeight) / 568)
+    var wish = parseFloat(getComputedStyle(probe).fontSize) / usual, larger = Math.min(wish, Math.min(innerWidth, innerHeight) / 320, Math.max(innerWidth, innerHeight) / 568)
     root.removeChild(probe)
     if (larger > 1.02) {
       root.setAttribute('data-larger', larger.toFixed(3))
       named('viewport').content = 'initial-scale=' + larger.toFixed(3) + ', viewport-fit=cover'
     }
+    // What the page has no room for goes to the small words alone, which follow this size up to 16 px (src/styles/tokens.css). An iPhone leaves it as it
+    // is, and Android gives it the whole wish: then these words would be enlarged twice.
+    if (wish > 1.02) root.style.fontSize = 16 * wish / Math.max(1, larger) + 'px'
   }
   // A game with an icon of its own goes on where it was left within a day (src/ui/app/left.ts). The dial lies under it, so that there is a way back.
   var installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
