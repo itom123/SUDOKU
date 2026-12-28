@@ -81,7 +81,7 @@ const readings = computed(() => {
 .record-top { display: grid; justify-items: center; row-gap: 12px; margin-top: clamp(8px, (100cqh - 556px) / 4.5, 48px); }
 .record-big { display: contents; }
 .record-big > strong, .record-top > .record-twins { grid-area: 1 / 1; }
-.record-big > strong { font-size: clamp(48px, (100cqh - var(--rest)) / 0.73, min(176px, (100cqw - 192px) / var(--digits) / 0.54)); }
+.record-big > strong { align-self: center; font-size: clamp(48px, (100cqh - var(--rest)) / 0.73, min(176px, (100cqw - 192px) / var(--digits) / 0.54)); }
 .record-big > span { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .record-twins { display: flex; justify-content: space-between; padding-inline: var(--edge); }
 .record-top > .record-twins { place-self: center stretch; }

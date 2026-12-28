@@ -25,7 +25,7 @@
             </div>
           </div>
         </div>
-        <Edge v-if="close || moving" :shape="view.shape" :plan="plan" :at="at" :chosen="covered || !close ? [] : chosen" :bars="bars" />
+        <Edge v-if="close || moving" :shape="view.shape" :plan="plan" :at="at" :chosen="covered || !close ? [] : framed" :bars="bars" />
         <Locator v-if="close" class="board-strip" :style="{ top: px(plan.seenHeight + plan.thick), height: px(plan.strip) }"
           :shape="view.shape" :col="at.col" :row="at.row" :chosen="chosen.at(-1)" :height="plan.strip" :dpr="plan.dpr" @move="scroll" />
       </div>
@@ -35,6 +35,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { towards, type Way } from '../../game/input.ts'
+import { curveOf, still, timeOf } from '../motion/still.ts'
 import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import Edge from './Edge.vue'
 import { barsOf, planOf, ruled, rulesAt, stopFor, stopsOf, viewsIn, type Corner, type Plan } from './geometry.ts'
@@ -85,7 +86,6 @@ const emit = defineEmits<{
 const root = ref<HTMLElement | null>(null), scroller = ref<HTMLElement | null>(null), ground = ref<HTMLElement | null>(null), grid = ref<HTMLElement | null>(null)
 const picture = ref<InstanceType<typeof Picture> | null>(null)
 const px = (value: number) => `${value}px`
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The room, and what fits in it
 const { room, measure, seatOf } = useRoom(root)
@@ -150,11 +150,11 @@ watch(plan, (next, old) => {
   opened = -1
   at.value = near ? standFor(cell, next) : { col: 0, row: 0 }
   scroll(at.value.col, at.value.row, false)
-  const ms = parseFloat(getComputedStyle(root.value!).getPropertyValue('--ag-moderate-02')), from = centre(old, cell, before), to = centre(next, cell, at.value)
-  if (!ms || !ground.value) return
+  const duration = timeOf('shut'), from = centre(old, cell, before), to = centre(next, cell, at.value)
+  if (!duration || !ground.value) return
   const { colOf, rowOf } = props.view.shape, transformOrigin = `${next.x[colOf[cell]!]! + next.cell / 2}px ${next.y[rowOf[cell]!]! + next.cell / 2}px`
   moving.value = true
-  ground.value.animate([{ transformOrigin, transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${old.cell / next.cell})` }, { transformOrigin, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(0.2, 0, 0.38, 0.9)' })
+  ground.value.animate([{ transformOrigin, transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${old.cell / next.cell})` }, { transformOrigin, transform: 'none' }], { duration, easing: curveOf('ease') })
     .finished.catch(() => {}).then(() => { moving.value = false })
 }, { flush: 'post' })
 /** The first sight of a board that needs the close view is the whole board. */
@@ -245,11 +245,13 @@ const names = computed(() => {
   const signs = { conflicts: props.conflicts, wrong: props.wrong, marked: new Set(pattern.value), brief: props.brief }
   return Array.from({ length: props.view.shape.size }, (_, cell) => cellLabel(props.view, cell, signs))
 })
+/** The chosen cells that show a frame: none while the words of a hint are read. */
+const framed = computed(() => (props.marks?.alone ? [] : props.chosen))
 const rows = computed(() => {
-  const { x, y } = plan.value!, { givens, shape: { n } } = props.view, group = new Set(props.chosen), several = group.size > 1
+  const { x, y } = plan.value!, { givens, shape: { n } } = props.view, group = new Set(props.chosen), drawn = new Set(framed.value), several = group.size > 1
   return y.map((top, row) => ({ top, cells: x.map((left, col) => {
     const cell = row * n + col
-    return { cell, left, given: givens[cell]! > 0, bad: Boolean(props.conflicts?.has(cell) || props.wrong?.has(cell)), selected: several ? group.has(cell) : undefined, chosen: group.has(cell) }
+    return { cell, left, given: givens[cell]! > 0, bad: Boolean(props.conflicts?.has(cell) || props.wrong?.has(cell)), selected: several ? group.has(cell) : undefined, chosen: drawn.has(cell) }
   }) }))
 })
 
@@ -300,7 +302,7 @@ defineExpose({
 .board-row { position: absolute; left: 0; width: 100%; }
 .board-cell { position: absolute; top: 0; height: 100%; scroll-margin: var(--ag-space-03); }
 /* The frame of the chosen cell is part of the picture and shows where the focus is, however it got there. Only a cell that has the
-   focus without being chosen needs a line of its own. */
+   focus without being chosen needs a line of its own, or one whose frame has given way to a hint. */
 .board-cell:focus-visible { outline: none; }
 .board-window[data-keyed] .board-cell:not([data-chosen]):focus { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-1 * var(--ag-focus)); }
 </style>

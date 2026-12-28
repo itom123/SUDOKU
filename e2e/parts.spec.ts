@@ -5,8 +5,8 @@ import { newGame, write } from '../src/game/game.ts'
 import { joinRun, newRun } from '../src/game/run.ts'
 import { pack } from '../src/game/save.ts'
 import { LOCALES } from '../src/i18n/index.ts'
-import { faultsOf, resizeTo } from './look.ts'
-import { boardOf, expect, open, speak, stands, test } from './stand.ts'
+import { BETWEEN_WORDS, faultsOf, lineEndsOf, resizeTo } from './look.ts'
+import { boardOf, expect, open, solve, speak, stands, test } from './stand.ts'
 
 /** The settings, or one of their pages. */
 async function settings(page: Page, level?: string): Promise<Locator> {
@@ -307,6 +307,29 @@ test('over a wide game a notice stands in the free paper, and cuts neither the b
     expect(at.lost, `${width} x ${height}`).toBeLessThanOrEqual(0)
   }
 })
+test('a question stands on the foot of every sheet, and its Chinese lines end between two words, as those of the ranking do', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'beside a wide board the acts stand one under the other')
+  await speak(page.context(), 'zh')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/play/1-1')
+  await solve(page, '1-1', 1)
+  await page.locator('.play-head-time').click()
+  await page.locator('.play-pause-acts > .play-tool').nth(3).click()
+  const foot = page.locator('.play-panel > .ink-foot'), ends: string[] = []
+  for (const [width, height] of [[390, 844], [320, 568]] as const) {
+    await resizeTo(page, width, height)
+    const [less, more] = await foot.locator('button').evaluateAll(all => all.map(act => act.getBoundingClientRect().width))
+    expect(Math.abs(more! / less! - 2), `at ${width}`).toBeLessThan(0.02)
+    ends.push(...await lineEndsOf(page, '.play-panel-sentence [data-places]'))
+  }
+  expect(ends).toHaveLength(2)
+  // Nobody answers here, so the ranking says that there is no connection.
+  await open(page, '/ranking')
+  await expect(page.locator('.ranking-said')).toBeVisible()
+  ends.push(...await lineEndsOf(page, '.ranking-said > [data-places]'))
+  expect(ends).toHaveLength(3)
+  for (const end of ends) expect(end).toMatch(BETWEEN_WORDS)
+})
 })
 
 test.describe('a page', () => {
@@ -408,28 +431,15 @@ test.describe('the words of the language', () => {
   test('break in Chinese between two words, and no line begins with a comma', async ({ page }) => {
     await speak(page.context(), 'zh')
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    /** The ends of all lines but the last: what stands before and after them. */
-    const ends = (part: string) => page.locator(part).evaluateAll(all => all.flatMap(sentence => {
-      const node = sentence.firstChild as Text, text = node.data, found: string[] = [], range = document.createRange()
-      let last: number | null = null
-      for (let i = 0; i < text.length; i++) {
-        range.setStart(node, i); range.setEnd(node, i + 1)
-        const box = [...range.getClientRects()].find(({ width }) => width > 0)
-        if (!box) continue
-        if (last !== null && box.top > last + 5) found.push(`${text.slice(0, i)}/${text.slice(i)}`)
-        last = box.top
-      }
-      return found
-    }))
     let lines = 0
     for (const [width, height] of [[390, 844], [320, 568]] as const) for (const [path, act] of [['/level/9'], ['/level/7'], ['/lessons/x-wing'], ['/open'], ['/', 'sign-in'], ['/', 'erase'], ['/play/5-9']] as const) {
       await page.setViewportSize({ width, height })
       await open(page, path)
       if (act === 'sign-in') await (await settings(page)).locator('button.settings-account').click()
       if (act === 'erase') await (await settings(page, 'data')).locator('.sheet-line').last().click()
-      const found = await ends(act ? 'dialog [data-places]' : 'main [data-places]')
+      const found = await lineEndsOf(page, act ? 'dialog [data-places]' : 'main [data-places]')
       lines += found.length
-      for (const end of found) expect(end, `${act ?? path} at ${width}`).toMatch(/[\u200b ]\/[^，。；：？！、）”》]/)
+      for (const end of found) expect(end, `${act ?? path} at ${width}`).toMatch(BETWEEN_WORDS)
     }
     expect(lines).toBeGreaterThan(12)
     // The places are for the lines alone. The name of the tab, here that of a closed board, has none.

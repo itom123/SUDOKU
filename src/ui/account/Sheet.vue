@@ -9,7 +9,7 @@
         <h2 ref="name" tabindex="-1">{{ title }}</h2>
         <button v-if="!fixed" type="button" :aria-label="t('close')" @click="leave()"><Icon name="x" :size="20" flush="right" /></button>
       </header>
-      <div class="sheet-body"><slot /></div>
+      <div ref="body" class="sheet-body" v-bind="reads ? { tabindex: 0, role: 'region', 'aria-label': title } : {}"><slot /></div>
       <slot name="foot" />
       <!-- What the page says while a sheet is open: the line behind it is out of hearing. -->
       <p class="sr-only" role="status">{{ notice?.text }}</p>
@@ -63,6 +63,12 @@ watch(() => props.page, () => { const move = push(paper.value!), deeper = Boolea
 /** The browser lets nobody keep a dialog open: the third Escape closes it without asking. A question that has to be answered comes back. */
 function shut(): void { if (gone) return; if (props.fixed) { room.value!.showModal(); toTitle() } else emit('close') }
 defineExpose({ toTitle })
+
+/** Longer than its room, and with nothing in it to press, the body is moved by the keys alone. So it is a stop on their way, and says whose it is. */
+const body = ref<HTMLElement | null>(null), reads = ref(false)
+const eye = new ResizeObserver(() => { const at = body.value; reads.value = at !== null && at.scrollHeight > at.clientHeight && !at.querySelector('a, button, input, select, textarea') })
+onMounted(() => eye.observe(body.value!))
+onBeforeUnmount(() => eye.disconnect())
 
 function leave(thrown = 0): void { if (props.fixed) return; speed = thrown; emit('close') }
 
@@ -137,6 +143,7 @@ function touch(event: TouchEvent) {
 @media (hover: hover) { .sheet-head > button:hover > .icon { stroke-width: 2.5; } }
 .sheet-body { flex: 0 1 auto; min-height: 0; padding-inline: var(--aside); overflow-y: auto; overscroll-behavior: contain; }
 .sheet-body > * { width: 100%; max-width: 560px; margin-inline: auto; }
+.sheet-body:focus-visible { outline-offset: -2px; }
 /* One line: a name at the left edge, what it is or does at the right one. 48 and its hairline, so that everything in it stands on whole pixels. */
 .sheet-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 49px; padding: 4px 16px; border-top: 1px solid var(--ag-wall); font-size: 16px; line-height: 24px; text-align: left; }
 .sheet-line > :first-child { min-width: 0; }

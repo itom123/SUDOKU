@@ -49,7 +49,8 @@ const lines = computed(() => {
 .play-key-list dd { text-wrap: balance; }
 .play-key-list dd::first-letter { text-transform: uppercase; }
 .play-key-list dt { order: 2; display: flex; flex: none; gap: 4px; }
-.play-key-list kbd { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding-inline: 8px; border-width: 1px 1px 2px; font-weight: 600; }
+/* The letter stands in the middle of its key and of the words beside it: the font alone would set it half a pixel too high. */
+.play-key-list kbd { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 1px 8px 0; border-width: 1px 1px 2px; font-weight: 600; }
 .play-key-arrow { margin-inline: -4px; }
 .sheet-body > .play-key-off { padding: 0 16px 24px; font-size: 14px; line-height: 20px; text-align: center; }
 </style>

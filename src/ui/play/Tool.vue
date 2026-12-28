@@ -17,12 +17,12 @@ const again = ref(false)
 <style>
 .play-tool { display: grid; min-width: 0; color: inherit; font-size: var(--word); line-height: var(--lead); white-space: nowrap; }
 .play-tool-face { grid-area: 1 / 1; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; padding-top: var(--sink); }
-.play-tool-ink { background: var(--ag-ink); color: var(--ag-paper); clip-path: circle(0px at var(--press-x, 50%) var(--press-y, 50%)); transition: clip-path var(--ink-small) var(--ag-ease); }
+/* The ink lies over the line of the focus as well, so it has the same line once more, in paper: that turns over with the words. */
+.play-tool-ink { background: var(--ag-ink); color: var(--ag-paper); outline: inherit; outline-color: currentcolor; outline-offset: inherit; clip-path: circle(0px at var(--press-x, 50%) var(--press-y, 50%)); transition: clip-path var(--ink-small) var(--ag-ease); }
 .play-tool[data-on] > .play-tool-ink { clip-path: circle(calc(var(--press-r, 100%) + 1px) at var(--press-x, 50%) var(--press-y, 50%)); }
 .play-tool[data-again]::after { background: var(--ag-paper); }
 .play-tool[aria-disabled] { cursor: default; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }
 @media (hover: hover) { .play-tool:not([aria-disabled], [data-on]):hover { background: var(--ag-hover); } }
 .play-tool:focus-visible { outline-offset: -4px; }
-.play-tool[data-on]:focus-visible { outline-color: var(--ag-paper); }
 @media (forced-colors: active) { .play-tool-ink { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 </style>

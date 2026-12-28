@@ -248,6 +248,10 @@ describe('the card of a player', () => {
     // As long as nothing has come it says nothing.
     expect(await words(null)).toMatchObject({ title: '', said: '', hub: 'Compare' })
   })
+  it('leads back before anything else, and says one thing in a line beside the ring', async () => {
+    const card = sampleCard('p3')!, html = (await renderToString(createSSRApp({ render: () => h(PlayerCard, { row: card, card, mine: null, mineCard: null, trouble: null }) }))).replace(/<!--.*?-->/g, '')
+    expect(html.indexOf('class="player-card-back"')).toBeGreaterThan(0); expect(html.indexOf('class="player-card-back"')).toBeLessThan(html.indexOf('class="instrument"'))
+  })
   it('takes the score of a board apart, and names how well it fitted him only where that made a difference', async () => {
     const card = sampleCard('p3')!, [best, ...others] = card.best
     const partsWith = async (fit: number) => {

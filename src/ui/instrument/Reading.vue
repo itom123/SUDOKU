@@ -1,6 +1,6 @@
 <template>
   <!-- What the instrument reads: a large number or words, its name, and small words as twins at both edges. On a wide window two large numbers
-       stand beside the ring on one line, each with its words under it. -->
+       stand beside the ring on one line, each with its words under it. A second number of another kind or length is a new one: the old signs would say something else in the new place, or reach into the ring. -->
   <div class="instrument-reading" :data-wide="place.wide || undefined" :data-low="place.low || undefined" :data-heading="heading ? '' : undefined" :style="{ '--letters': lettersOf(big), '--words': `${wordSize}px`, '--over': over }">
     <component :is="title ? 'h1' : 'div'" v-if="!place.wide" class="instrument-name" data-part="name" :class="{ typed }">{{ name }}</component>
     <div v-if="heading" class="instrument-heading"><span :key="landed" :class="{ 'ink-slip': landed }">{{ heading }}</span></div>
@@ -10,7 +10,7 @@
     <div v-if="pair" class="instrument-twin" data-side="right" :data-own="own || undefined"><b>{{ pair[0] }}</b><span>{{ pair[1] }}</span></div>
     <slot v-if="place.wide" name="under" />
   </div>
-  <div v-if="place.wide && score" class="instrument-score" :data-low="place.low || undefined" :data-heading="heading ? '' : undefined" :style="{ '--letters': lettersOf(score.value), '--over': over }">
+  <div v-if="place.wide && score" :key="`${lettersOf(score.value)} ${score.over}`" class="instrument-score" :data-low="place.low || undefined" :data-heading="heading ? '' : undefined" :style="{ '--letters': lettersOf(score.value), '--over': over }">
     <component :is="score.href ? 'a' : 'p'" class="instrument-count" :href="score.href" :aria-label="score.label" :data-free="score.href ? '' : undefined"><span class="instrument-over">{{ score.over }}</span><strong class="ink-big" data-edge="right" :style="bearings(score.value)"><GlitchValue :value="score.value" :runs="runs" /></strong></component>
     <div v-if="score.name" class="instrument-name">{{ score.name }}</div>
     <div v-if="score.small" class="instrument-twin"><span>{{ score.small }}</span></div>

@@ -15,6 +15,8 @@ test.use({ serviceWorkers: 'block' })
 
 const PHONES = [[320, 568], [360, 640], [390, 664], [390, 844], [430, 932], [844, 390]] as const
 const SCREENS = [[768, 1024], [1024, 768], [1280, 720], [1440, 900]] as const
+/** Wide windows in which the card has little room under its second number, as when a page is enlarged or a phone lies on its side, and one with a wide column. */
+const LOW = [[568, 320], [640, 400], [667, 375], [900, 460], [960, 540], [1024, 600], [1920, 1080]] as const
 const PLAYER = { id: 'sample', username: 'sample', displayName: 'Kestrel' }
 /** Who has played as a guest, and how much: nine boards of the campaign, and one of today, whose date only the page knows. */
 const RUNS = [...STAGES.slice(0, 9).map(({ id }) => id), 'today-5'].map((stage, i) => ({ stage, score: 900 + 37 * i, strength: 3 + i * 5 % 7, mode: 'classic', hints: 0, slips: i % 2, tempo: 1.1, at: Date.now() - i * 60_000, trace: Array.from({ length: 53 }, (_, nth) => [11 * nth, Number(nth === 30)]) }))
@@ -40,17 +42,17 @@ async function stage(page: Page, options: SampleOptions | null): Promise<void> {
 }
 /**
  * What is wrong at each of these sizes. One's own row stands over others when its place is out of sight: they are covered and not overwritten.
- * A long name ends in points, but it is measured whole. The marks on top have tests of their own.
+ * The marks on top have tests of their own.
  */
-async function faultsAt(page: Page, isMobile: boolean, when: string): Promise<string[]> {
+async function faultsAt(page: Page, isMobile: boolean, when: string, sizes: readonly (readonly [number, number])[] = isMobile ? PHONES : SCREENS): Promise<string[]> {
   const faults: string[] = []
-  for (const [width, height] of isMobile ? PHONES : SCREENS) {
+  for (const [width, height] of sizes) {
     await resizeTo(page, width, height)
     await page.evaluate(() => {
       const own = document.querySelector('.ranking-list > [data-me]')?.getBoundingClientRect()
       for (const one of document.querySelectorAll<HTMLElement>('.ranking-list > li:not([data-me])')) { const { top, bottom } = one.getBoundingClientRect(); one.style.visibility = own && top < own.bottom - 1 && bottom > own.top + 1 ? 'hidden' : '' }
     })
-    for (const fault of await faultsOf(page, { oneScreen: true })) if (!/ in \.(?:ink-press|top-marks)|stands on .* in \.rank-name/.test(fault)) faults.push(`${when} at ${width} x ${height}: ${fault}`)
+    for (const fault of await faultsOf(page, { oneScreen: true })) if (!/ in \.(?:ink-press|top-marks)/.test(fault)) faults.push(`${when} at ${width} x ${height}: ${fault}`)
   }
   return faults
 }
@@ -84,17 +86,75 @@ for (const { value: locale } of LOCALES) for (const [name, options] of Object.en
     expect(faults).toEqual([])
   })
 
-test('the card of a player and the comparison are whole at every size', async ({ page, isMobile }) => {
+/** What stands too close on the card: two words under the bar, and what hangs in the columns of a wide window to the marks of the ring. */
+const closeOn = (page: Page) => page.evaluate(() => {
+  const inkOf = (one: Element) => { const range = document.createRange(); range.selectNodeContents(one); const { left, right, top, bottom } = range.getBoundingClientRect(), box = one.getBoundingClientRect(); return { left: Math.max(left, box.left), right: Math.min(right, box.right), top, bottom } }
+  const all = (what: string) => Array.from(document.querySelectorAll(what)).filter(one => one.checkVisibility()), close: string[] = []
+  const words = all('.modes-words > span')
+  words.slice(1).forEach((word, i) => { const [a, b] = [inkOf(words[i]!), inkOf(word)]; if (Math.abs(a.top - b.top) < 2 && b.left - a.right < 8) close.push(`"${words[i]!.textContent}" and "${word.textContent}": ${Math.round(b.left - a.right)}px`) })
+  const marks = Array.from(document.querySelectorAll<SVGPathElement>('.instrument-ring .instrument-mark')).flatMap(path => { const place = path.getScreenCTM()!; return Array.from(path.getAttribute('d')!.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g), ([, x, y]) => new DOMPoint(Number(x), Number(y)).matrixTransform(place)) })
+  for (const one of all('.player-card-sums .modes-bar, .player-card-sums .modes-name > :not(.sr-only), .player-card-side p > :not(i, .sr-only)')) {
+    const { left, right, top, bottom } = one.matches('.modes-bar') ? one.getBoundingClientRect() : inkOf(one), far = Math.min(...marks.map(({ x, y }) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))))
+    if (far < 12) close.push(`"${one.textContent}" is ${Math.round(far)}px from a mark`)
+  }
+  return close
+})
+for (const id of ['p3', 'p6'])
+  test(`the card of a player and the comparison are whole at every size, with ${id === 'p6' ? 'the longest name' : 'somebody who plays now'}`, async ({ page, isMobile }) => {
+    await stage(page, { players: 23, me: 5 })
+    await open(page, `/ranking#${id}`)
+    await expect(page.locator('.player-card .modes').first()).toBeAttached()
+    const faults: string[] = []
+    for (const compared of [false, true]) {
+      if (compared) await page.locator('.instrument-hub').click()
+      await rest(page)
+      for (const size of [...(isMobile ? PHONES : SCREENS), ...(isMobile ? [] : LOW)]) {
+        const when = compared ? 'compared' : 'one player'
+        faults.push(...await faultsAt(page, isMobile, when, [size]), ...(await closeOn(page)).map(fault => `${when} at ${size.join(' x ')}: ${fault}`))
+      }
+    }
+    expect(faults).toEqual([])
+  })
+
+test('the comparison pushes nothing, and reads no score that does not exist', async ({ page, isMobile }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking#p3')
   await expect(page.locator('.player-card .modes').first()).toBeAttached()
-  const faults: string[] = []
-  for (const compared of [false, true]) {
-    if (compared) await page.locator('.instrument-hub').click()
-    await rest(page)
-    faults.push(...await faultsAt(page, isMobile, compared ? 'compared' : 'one player'))
+  await rest(page)
+  /** The places of what stands under the numbers, and both numbers as the eye reads them, also in the first frame after a press. The second one stands beside a wide ring alone. */
+  const look = (press = false) => page.evaluate(async press => {
+    if (press) { document.querySelector<HTMLElement>('.instrument-hub')!.click(); await new Promise(done => requestAnimationFrame(done)) }
+    const places = ['.player-card-figure > .modes', '.instrument-figure .board-figure', '.player-card-figure > p:last-child', '.instrument-ring > svg'].map(what => { const one = document.querySelector(what); return one?.checkVisibility() ? (({ top, height }) => `${what} ${Math.round(top)} ${Math.round(height)}`)(one.getBoundingClientRect()) : what })
+    return { places, reads: Array.from(document.querySelectorAll('.instrument-big .gauge-part .glitch-value > span:last-child'), part => part.textContent).join(''), counts: document.querySelector('.instrument-count .glitch-value > span:last-child')?.textContent ?? '' }
+  }, press)
+  const alone = await look(), both = await look(true)
+  expect(both.reads).toMatch(/^\d+:\d+$/); expect(both.places).toEqual(alone.places)
+  await rest(page)
+  expect(await look()).toEqual(both)
+  expect(await look(true)).toEqual(alone)
+  if (isMobile) expect(alone.places.join()).toMatch(/figure \d+ \d+/)
+})
+
+test('the way back is the first stop on the card, as it is for the eye', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking#p3')
+  await expect(page.locator('.player-card')).toBeVisible()
+  expect(await page.locator('.player-card').evaluate(card => { const [first] = card.querySelectorAll('a[href], button, [tabindex="0"]'), { left, top } = first!.getBoundingClientRect(); return [first!.className, left < innerWidth / 8, top < 120, document.elementFromPoint(left + 22, top + 22) === first || first!.contains(document.elementFromPoint(left + 22, top + 22))] })).toEqual(['player-card-back', true, true, true])
+  await page.locator('.player-card-back').click()
+  await expect(page.locator('.player-card')).toHaveCount(0)
+})
+
+test('in every wide window the way back stands over the words of the card, and beside the camera of a phone', async ({ page, browserName, isMobile }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test set the insets')
+  const cdp = await page.context().newCDPSession(page), side = isMobile ? 59 : 0
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, topMax: 0, left: side, leftMax: side, right: side, rightMax: side, bottom: 0, bottomMax: 0 } })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking#p3')
+  for (const [width, height] of isMobile ? [[844, 390], [667, 375]] as const : [[1440, 900], [1024, 600], [650, 600]] as const) {
+    await resizeTo(page, width, height)
+    const [arrow, name] = await page.evaluate(() => ['.player-card-back path', '.instrument-name'].map(part => document.querySelector(part)!.getBoundingClientRect().left))
+    expect(name, `${width} x ${height}`).toBeGreaterThanOrEqual(side); expect(Math.abs(arrow! - name!), `${width} x ${height}`).toBeLessThan(1.5)
   }
-  expect(faults).toEqual([])
 })
 
 for (const { value: locale } of LOCALES)
@@ -112,14 +172,14 @@ for (const { value: locale } of LOCALES)
     await expect(card).toHaveCount(0); await expect(page).toHaveURL(/\/ranking$/)
   })
 
-test('in another span every player goes to his place, and the list begins at its top', async ({ page, browserName }) => {
+test('in another view every player goes to his place, and the list begins at its top', async ({ page, browserName }) => {
   await stage(page, { players: 23, me: 5 })
   if (browserName === 'chromium') await watchShifts(page)
   await open(page, '/ranking')
   const ranks = () => page.locator('.ranking-list .rank-words > b').allTextContents(), order = Array.from({ length: 23 }, (_, i) => String(i + 1))
   await expect.poll(ranks).toEqual(order)
   await page.locator('.ranking-list').evaluate(list => { list.scrollTop = 400 })
-  // The second choice falls into the way of the first one, and the third into that of the second.
+  // Three choices, one after the other, as fast as a test can press.
   for (const view of ['week', 'day', 'yesterday'] as const) await field(page, view).click()
   await expect.poll(ranks).toEqual(order)
   await rest(page)
@@ -129,23 +189,134 @@ test('in another span every player goes to his place, and the list begins at its
   if (browserName === 'chromium') expect(await shiftsOf(page)).toEqual([])
 })
 
-test('a second choice takes the rows from where they are, and none of them jumps', async ({ page }) => {
+test('in the first frame of another view everybody stands in his place with rank and score, and one\'s own row alone travels there', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
-  // The answers for all views are here, so that each choice moves the rows at once.
+  // The answers for all views are here, so that each choice changes the list at once. And then what moves takes four seconds.
   for (const view of ['week', 'yesterday', 'day', 'all'] as const) await choose(page, view)
+  await page.waitForTimeout(400) // two pictures of the list stand 350 ms apart
   await page.addStyleTag({ content: ':root { --ag-moderate-02: 4000ms !important }' })
-  const jumps = await page.evaluate(async ([first, second]) => {
-    const choose = (nth: number) => document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]')[nth]!.click(), frame = () => new Promise(done => requestAnimationFrame(done))
-    const seen = () => new Map(Array.from(document.querySelectorAll('.ranking-list > li'), row => [row.querySelector('.rank-name')!.textContent!, row.getBoundingClientRect().top] as const))
-    choose(first)
-    await new Promise(done => setTimeout(done, 900)); await frame()
-    const before = seen()
-    choose(second); await frame()
-    const after = seen()
-    return [...before].filter(([name, top]) => top < innerHeight && after.has(name) && Math.abs(after.get(name)! - top) > 12).map(([name, top]) => `${name}: ${top} -> ${after.get(name)}`)
-  }, [VIEWS.indexOf('week'), VIEWS.indexOf('all')] as const)
-  expect(jumps).toEqual([])
+  for (const view of ['day', 'week', 'yesterday', 'all'] as const) {
+    const [before, first, last] = await page.evaluate(async nth => {
+      const list = document.querySelector('.ranking-list')!, foot = list.getBoundingClientRect().bottom - 1, frame = () => new Promise(done => requestAnimationFrame(done))
+      /** The rows that are seen: one's own, and the others from top to bottom, each with its rank, its name and its score. */
+      const seen = () => {
+        const all = Array.from(list.children, row => ({ me: row.hasAttribute('data-me'), top: Math.round(row.getBoundingClientRect().top), says: Array.from(row.querySelectorAll('.rank-words > b, .rank-name, .rank-words > strong'), one => one.textContent).join(' ') })).filter(({ top }) => top < foot)
+        return { own: all.find(({ me }) => me)!, others: all.filter(({ me }) => !me).sort((a, b) => a.top - b.top).map(({ top, says }) => `${top}: ${says}`) }
+      }
+      const before = seen()
+      document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]')[nth]!.click()
+      await frame()
+      const first = seen(), moves = list.querySelector(':scope > [data-me]')!.getAnimations()
+      // Where the way leads. Then it goes on from where it was, so that the next choice falls into it.
+      await new Promise(done => setTimeout(done, 900))
+      const at = moves.map(({ currentTime }) => currentTime)
+      moves.forEach(one => { one.pause(); one.currentTime = 3999 }); await frame()
+      const last = seen()
+      moves.forEach((one, i) => { one.currentTime = at[i]!; one.play() }); await frame()
+      return [before, first, last] as const
+    }, VIEWS.indexOf(view))
+    expect(first.others, view).toEqual(last.others)
+    const ranks = first.others.map(row => Number(/^\d+: (\d+)/.exec(row)![1])); expect(ranks, view).toEqual([...ranks].sort((a, b) => a - b)); expect(ranks[0], view).toBeLessThan(3)
+    // One's own row says at once how it stands in this view, and is seen where it was, also when that was in the middle of its way.
+    expect(first.own.says, view).toBe(last.own.says); expect(Math.abs(first.own.top - before.own.top), view).toBeLessThanOrEqual(12)
+  }
+})
+
+test('however fast the views are chosen, the list changes less than three times in a second, and ends with the last choice', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  for (const view of ['week', 'day', 'all'] as const) await choose(page, view)
+  const { first, gaps, last } = await page.evaluate(async order => {
+    const fields = document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]'), scores = () => Array.from(document.querySelectorAll('.ranking-list .rank-words > strong'), one => one.textContent).slice(0, 3).join(), begin = performance.now(), changes: number[] = []
+    let says = scores(), presses = 0
+    // The moment at which the list has become another one, and not the frame that shows it: on a busy computer a frame comes late, and the one after it does not.
+    const eye = new MutationObserver(() => { if (scores() !== says) { says = scores(); changes.push(performance.now() - begin) } })
+    eye.observe(document.querySelector('.ranking-list')!, { childList: true, characterData: true, subtree: true })
+    for (let now = begin; now - begin < 2400; now = performance.now()) {
+      if (now - begin < 1600 && now - begin >= presses * 70) fields[order[presses++ % order.length]!]!.click()
+      await new Promise(done => requestAnimationFrame(done))
+    }
+    eye.disconnect()
+    return { first: changes[0]!, gaps: changes.slice(1).map((at, i) => Math.round(at - changes[i]!)), last: order[(presses - 1) % order.length]! }
+  }, [VIEWS.indexOf('day'), VIEWS.indexOf('week'), VIEWS.indexOf('all')])
+  expect(first).toBeLessThan(150) // the first choice waits for nothing
+  // They are 350 ms apart, less the time that the list before took to be made.
+  expect(gaps.length).toBeGreaterThan(2); expect(Math.min(...gaps), String(gaps)).toBeGreaterThan(250)
+  expect(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length, String(gaps)).toBeGreaterThan(1000 / 3)
+  await expect(page.getByRole('radio').nth(last)).toBeChecked(); await expect(page.locator('.ranking-list')).toHaveAttribute('aria-busy', 'false')
+})
+
+test('a tape that has begun to rise never falls back to nothing, whatever is chosen next', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  for (const view of ['week', 'all'] as const) await choose(page, view)
+  await page.addStyleTag({ content: ':root { --ag-moderate-02: 2000ms !important }' })
+  const fallen = await page.evaluate(async order => {
+    /** How high the highest mark of each tape stands, by player. */
+    const highs = () => new Map(Array.from(document.querySelectorAll('.ranking-list > li'), row => { const tape = row.querySelector<SVGSVGElement>('.tape')!; return [row.querySelector('.rank-name')!.textContent! + row.querySelector('a')!.getAttribute('href'), Math.max(0, ...Array.from(tape.querySelectorAll<SVGPathElement>('path:not(.tape-none, pattern > *)'), path => (path.getAttribute('d') ? path.getBBox().height : 0))) / tape.viewBox.baseVal.height] as const }))
+    const fallen: string[] = []
+    for (const nth of order) {
+      const before = highs()
+      document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]')[nth]!.click()
+      await new Promise(done => requestAnimationFrame(done))
+      for (const [who, high] of highs()) if (high < (before.get(who) ?? 0) * 0.8) fallen.push(`${who}: ${before.get(who)!.toFixed(2)} -> ${high.toFixed(2)}`)
+      await new Promise(done => setTimeout(done, 700))
+    }
+    return fallen
+  }, [VIEWS.indexOf('week'), VIEWS.indexOf('all'), VIEWS.indexOf('week')])
+  expect(fallen).toEqual([])
+})
+
+for (const view of ['all', 'day'] as const)
+  test(`the row with the focus is never covered by one's own, whichever way the keys lead: ${view}`, async ({ page, browserName, isMobile }) => {
+    test.slow() // every key is pressed for itself
+    // One's own row waits at the foot for the first half of the players, and at the top for the others.
+    await stage(page, { players: 23, me: 12 })
+    await open(page, '/ranking')
+    await choose(page, view)
+    const covered: string[] = []
+    for (const [width, height] of !isMobile ? [[1440, 900]] as const : view === 'all' ? [[390, 844], [844, 390], [568, 320]] as const : [[844, 390]] as const) {
+      await resizeTo(page, width, height)
+      await expect(page.locator('.ranking-list > li')).toHaveCount(23)
+      // Safari goes from link to link with Tab only for those who have asked for it. The arrows lead through the list everywhere.
+      for (const [key, from] of [['ArrowDown', 'first'], ['ArrowUp', 'last'], ...(browserName === 'chromium' ? [['Tab', 'first'], ['Shift+Tab', 'last']] as const : [])] as const) {
+        await page.locator('.ranking-list a')[from]().focus()
+        for (let nth = 1; nth < 23; nth++) {
+          await page.keyboard.press(key)
+          const fault = await page.evaluate(async () => {
+            // WebKit scrolls to what has the focus when it draws the next time.
+            for (let i = 0; i < 2; i++) await new Promise(done => requestAnimationFrame(done))
+            const at = document.activeElement!, list = document.querySelector('.ranking-list')!.getBoundingClientRect(), own = document.querySelector('.ranking-list > [data-me]')!, { top, bottom } = at.getBoundingClientRect(), over = own.getBoundingClientRect()
+            if (!at.matches('.ranking-row')) return 'the focus is not on a row'
+            if (own.contains(at)) return ''
+            const hidden = Math.max(0, Math.min(bottom, over.bottom) - Math.max(top, over.top)) + Math.max(0, list.top - top) + Math.max(0, bottom - list.bottom)
+            return hidden > 2 ? `${at.getAttribute('aria-label')?.slice(0, 20)}: ${Math.round(hidden)}px` : ''
+          })
+          if (fault) covered.push(`${width} x ${height}, ${key}: ${fault}`)
+        }
+      }
+    }
+    expect(covered).toEqual([])
+  })
+
+test('what belongs together stands together: the numbers of the scale and their lines, a name and its tape', async ({ page, isMobile }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  await choose(page, 'all')
+  for (const [width, height] of isMobile ? PHONES : SCREENS) {
+    await resizeTo(page, width, height)
+    // Where the ink of a digit ends is known from its font: 0.73 of its size over its line.
+    const { scale, rows } = await page.evaluate(() => {
+      const box = (one: Element) => one.getBoundingClientRect(), number = document.querySelector('.scale-level text')!, top = box(document.querySelector('.scale')!).top, line = top + Number(number.getAttribute('y'))
+      return {
+        scale: { over: line - 11 * 0.73 - box(document.querySelector('.ranking-spans')!).bottom, under: top + Number(number.nextElementSibling!.getAttribute('y')) - line },
+        rows: Array.from(document.querySelectorAll('.ranking-list > li'), row => { const words = document.createRange(); words.selectNodeContents(row.querySelector('.rank-words > b')!); const line = words.getBoundingClientRect().top + 1.02 * 28; return { over: line - 28 * 0.73 - box(row).top, under: box(row.querySelector('svg')!).top - line } }),
+      }
+    })
+    expect(scale.over - scale.under, `scale at ${width}`).toBeGreaterThan(3)
+    for (const { over, under } of rows.slice(0, 4)) { expect(over - under, `row at ${width}`).toBeGreaterThan(8); expect(under, `row at ${width}`).toBeGreaterThanOrEqual(3) }
+  }
 })
 
 test('on a day everybody has the board of his own level, and his run is measured by that', async ({ page }) => {
@@ -157,7 +328,7 @@ test('on a day everybody has the board of his own level, and his run is measured
   const runs = await page.locator('.ranking-list > li').evaluateAll(rows => rows.slice(0, 7).map(row => {
     const words = row.querySelector('.rank-who')!.textContent!, [minutes, seconds] = row.querySelector('.rank-aside')!.textContent!.split(':').map(Number), drawing = row.querySelector<SVGElement>('.trace')!
     // The ticks are the third drawing, whatever tone they have: after the dots of the ground and those of par.
-    const ticks = Array.from(drawing.children[2]!.getAttribute('d')!.matchAll(/M([\d.]+) /g), match => Number(match[1]))
+    const ticks = Array.from(drawing.querySelectorAll('path')[2]!.getAttribute('d')!.matchAll(/M([\d.]+) /g), match => Number(match[1]))
     return { rung: Number(/level (\d+)$/.exec(words.trim())?.[1]), seconds: minutes! * 60 + seconds!, last: Math.max(...ticks) / Number(drawing.getAttribute('viewBox')!.split(' ')[2]) }
   }))
   expect(new Set(runs.map(run => run.rung)).size).toBeGreaterThan(3)
@@ -239,10 +410,13 @@ test('the tape of a row bends into the ring of the card, and the way back leads 
     return [stood, foot(document.querySelector('.player-card-bend')!)] as const
   })
   expect(Math.abs(begins - stood)).toBeLessThan(6)
-  // A finger has the ring at once.
-  const hub = (await page.locator('.instrument-hub').boundingBox())!
+  // The whole ring stands under the tape already, so a finger has it at once, and nothing of it is still to come.
+  const ring = () => page.evaluate(() => Array.from(document.querySelectorAll('.instrument-ring g > g > .instrument-mark:not(.player-card-bend > *, .player-card-inner > *)'), marks => marks.getAttribute('d')).join(' '))
+  const under = await ring(), hub = (await page.locator('.instrument-hub').boundingBox())!
   await page.mouse.move(hub.x + hub.width / 2, hub.y + 40); await page.mouse.down()
   await expect(page.locator('.player-card-bend')).toHaveCount(0)
+  expect(under.match(/Z/g)).toHaveLength(STAGES.length); expect(await ring()).toBe(under)
+  expect(await page.evaluate(() => Array.from(document.querySelectorAll('.instrument-ring .instrument-mark'), marks => getComputedStyle(marks).visibility))).not.toContain('hidden')
   await page.mouse.up()
   await expect(page.locator('.player-card[data-compare] .player-card-inner')).toBeAttached()
   await page.goBack()
@@ -250,6 +424,53 @@ test('the tape of a row bends into the ring of the card, and the way back leads 
   await expect(row(page, 2)).toBeFocused()
   // Everything stands: nobody has to see it come twice.
   expect(await page.evaluate(() => document.querySelectorAll('.ranking-list [data-arrive]').length)).toBe(0)
+})
+
+test('the card and the list take each other\'s place behind an edge, as two pages do, and out of a tape the card comes without one', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  for (const view of ['day', 'all'] as const) await choose(page, view)
+  await page.addStyleTag({ content: ':root { --ag-moderate-02: 1500ms !important }' })
+  test.skip(!await page.evaluate(() => 'startViewTransition' in document), 'this browser changes its pages at once')
+  /** Behind which edge the act changes the page, once the other side stands there. */
+  const edge = (act: string, stands: string) => page.evaluate(async ([act, stands]) => { document.querySelector<HTMLElement>(act!)!.click(); const { dataset } = document.documentElement; while (!document.querySelector(stands!)?.checkVisibility()) await new Promise(done => requestAnimationFrame(done)); return dataset.way ?? 'none' }, [act, stands])
+  const tape = '.ranking-list > li:nth-child(3) > a', card = '.player-card', list = '.ranking-list'
+  expect(await edge(tape, card)).toBe('none')
+  expect(await edge('.player-card-back', list)).toBe('back')
+  await expect(page.locator(tape)).toBeFocused(); await rest(page)
+  // The run of a day is no tape.
+  await choose(page, 'day')
+  expect(await edge('.ranking-list > li:not([data-me]) > a', card)).toBe('deeper')
+  // Who hurries ends the edge, and nothing of it stays.
+  await page.goBack()
+  await expect(page.locator(card)).toHaveCount(0); await rest(page)
+  await expect(page.locator('html')).not.toHaveAttribute('data-way')
+})
+
+test('back from a card the row has the focus, and its frame only for whoever has come with the keys', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  const card = page.locator('.player-card'), framed = async () => { await expect(card).toHaveCount(0); await expect(row(page, 2)).toBeFocused(); return row(page, 2).evaluate(one => one.matches(':focus-visible')) }
+  await row(page, 2).click()
+  await page.locator('.player-card-back').click()
+  expect(await framed()).toBe(false)
+  await row(page, 1).focus()
+  for (const key of ['ArrowDown', 'Enter']) await page.keyboard.press(key)
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(await framed()).toBe(true)
+})
+
+test('what is heard while the edge of the page still passes is drawn when it has passed', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/')
+  await page.waitForTimeout(1700) // by then the files of all pages are here
+  await page.addStyleTag({ content: ':root { --ag-moderate-02: 1200ms !important }' })
+  const heard = page.waitForResponse(/\/api\/ranking/)
+  await page.locator('.top-marks a').nth(3).click()
+  await heard
+  // In every frame until the rows are there: does the edge still pass?
+  expect(await page.evaluate(async () => { while (!document.querySelector('.ranking-list .tape')) await new Promise(done => requestAnimationFrame(done)); return document.documentElement.dataset.way ?? 'the page stands' })).toBe('the page stands')
 })
 
 test('with reduced motion everything stands at once', async ({ page }) => {

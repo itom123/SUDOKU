@@ -52,9 +52,9 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
 .pad-key { display: grid; place-items: center; min-width: 0; container-type: size; }
 /* Where the map has no room beside the digit, it goes under it. 10px stay free between a key and the next */
 .pad-face { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-space-03); max-width: calc(100% - 10px); }
-/* How many of a digit are still to come stands at its top, as an index does. On large boards it has room for two signs on every key, so that the digits stand in columns */
+/* How many of a digit are still to come stands at its top, as an index does, in the type of all small words round the board (--word). On large boards it has room for two signs on every key, so that the digits stand in columns */
 .pad-count { display: flex; align-items: flex-start; gap: var(--ag-space-02); }
-.pad-left { font-size: 12px; line-height: 0.73; font-weight: 600; text-align: left; }
+.pad-left { font-size: var(--word, 12px); line-height: 0.73; font-weight: var(--ag-weight); text-align: left; }
 .pad-face[data-wide] .pad-left { min-width: 2ch; }
 /* The narrowest keys have the number under the digit as well */
 @container (max-width: 47px) { .pad-count { gap: 2px; } }

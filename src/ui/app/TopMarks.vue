@@ -71,7 +71,7 @@ const attention = computed(() => attentionOf(session))
 .top-marks-leaf > text { font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: currentColor; }
 .top-marks-leaf[data-full] > path { fill: currentColor; }
 .top-marks-leaf[data-full] > text { fill: var(--ag-paper); }
-.top-marks b { position: absolute; top: 6px; left: calc(50% + 14px); font-size: var(--ag-type-note); line-height: 12px; }
+.top-marks b { position: absolute; top: 6px; left: calc(50% + 14px); font-size: var(--ag-type-note); line-height: 12px; font-weight: var(--ag-weight-strong); }
 .top-marks-attention { position: absolute; top: 8px; right: calc(50% - 18px); width: 6px; height: 6px; background: var(--ag-warn); }
 /* The board of today waits: the square has the colour of its level, and is gone when the leaf is full. */
 .top-marks-attention[data-zone] { right: calc(50% - 20px); background: var(--ag-zone); }

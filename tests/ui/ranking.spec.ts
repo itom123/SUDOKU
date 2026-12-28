@@ -31,7 +31,7 @@ import { innerRing, lead, ringOf } from '../../src/ui/ranking/ring.ts'
 import Row from '../../src/ui/ranking/Row.vue'
 import { sampleCard, sampleRanking } from '../../src/ui/ranking/sample.ts'
 import Scale from '../../src/ui/ranking/Scale.vue'
-import { BOARDS, EMPTY, WORDS, drawMarks, fitRows, gridFor, isChecked, layTape, modesOf, reachedBy, type Grid } from '../../src/ui/ranking/tape.ts'
+import { BOARDS, EMPTY, WORDS, drawMarks, fitRows, gridFor, inHeight, isChecked, layTape, modesOf, reachedBy, type Grid } from '../../src/ui/ranking/tape.ts'
 import { PARS, drawTrace } from '../../src/ui/ranking/trace.ts'
 import { apart, endOf, zoneOfBoard } from '../../src/ui/ranking/words.ts'
 import { readRunRequest, strengthOf, tapeSign } from '../../worker/src/ranking-wire.ts'
@@ -129,6 +129,18 @@ describe('a tape', () => {
     }
     const tape = tapeOf({ 5: ['classic', 9], 30: ['guided', 4] }); expect(drawMarks(to, modesOf(tape), wider)).toEqual(drawTape(tape, wider, 80))
   })
+  it('rises out of the dots of a tape on which nothing is done', () => {
+    for (const dpr of DENSITIES) for (const reached of [2, 12]) {
+      const grid = gridFor(390, dpr, reached), tape = tapeOf({ 0: ['strict', 9], 5: ['classic', 3], 20: ['guided', 6] }), first = drawMarks(layTape(EMPTY, grid, 34), modesOf(tape), grid), all = Math.round(34 * dpr), dot = Math.max(1, Math.round(dpr))
+      // Every mark is there in the first frame already, as a dot on the line, and nothing reaches higher.
+      for (const part of [first.strict, first.guided]) { expect(blocks(part).length).toBeGreaterThan(0); for (const [, y, , high] of blocks(part)) { expect(y).toBeGreaterThanOrEqual(all - dot); expect(high).toBeGreaterThan(0) } }
+    }
+  })
+  it('stands on its new line at once when its row becomes lower or higher, and no mark reaches over it', () => {
+    const grid = gridFor(390, 3), high = layTape(tapeOf({ 0: ['strict', 9], 5: ['classic', 3] }), grid, 70), low = inHeight(high, 105)
+    expect(low.at(-1)).toBe(105); expect([low[2], low[17]]).toEqual([105, 35]); expect([low[0], low[1], low[15]]).toEqual([high[0], high[1], high[15]])
+    expect(inHeight(high, 210)).toBe(high)
+  })
   it('takes a damaged or missing tape for an empty one', () => {
     const grid = gridFor(390, 2), empty = drawTape(EMPTY, grid, 40)
     for (const tape of ['', '000', '?'.repeat(BOARDS), 'z'.repeat(BOARDS), 'ü'.repeat(200)]) expect(drawTape(tape, grid, 40)).toEqual(empty)
@@ -137,10 +149,10 @@ describe('a tape', () => {
 
 describe('the rows of the list', () => {
   it('end with a whole one at the lower edge, whatever the height of the window', () => {
-    for (const dpr of DENSITIES) for (let room = 220; room < 1400; room += 7) {
-      const { row, tape, lead: first } = fitRows(room, 40, dpr), leader = row - tape + first, rows = (room - leader) / row, name = `${room} at ${dpr}`
+    for (const dpr of DENSITIES) for (const usual of [32, 44]) for (let room = 170; room < 1400; room += 7) {
+      const { row, tape, lead: first } = fitRows(room, usual, dpr), leader = row - tape + first, rows = (room - leader) / row, name = `${room} at ${dpr}, usually ${usual}`
       expect(Math.abs(rows - Math.round(rows)) * row, name).toBeLessThanOrEqual(1 / dpr + 1e-6)
-      expect(tape, name).toBeGreaterThanOrEqual(30); expect(tape, name).toBeLessThanOrEqual(50)
+      expect(tape, name).toBeGreaterThanOrEqual(usual * 2 / 3); expect(tape, name).toBeLessThanOrEqual(usual * 4 / 3); expect(row - tape, name).toBeCloseTo(WORDS, 0)
       expect(first / tape, name).toBeGreaterThanOrEqual(2); expect(first / tape, name).toBeLessThan(2.6)
       for (const height of [row, tape, first]) expect(height * dpr, name).toBeCloseTo(Math.round(height * dpr), 6)
     }
@@ -153,7 +165,7 @@ describe('the rows of the list', () => {
       if (count > 1) { expect(lead / tape, name).toBeGreaterThanOrEqual(2 - 1e-9); expect(lead - 2 * tape, name).toBeLessThanOrEqual((2 * count + 1) / dpr) }
     }
   })
-  it('keep their usual height in a window that is too low for one', () => { expect(fitRows(10, 40, 1)).toEqual({ row: 72, tape: 40, lead: 80 }) })
+  it('keep their usual height in a window that is too low for one', () => { expect(fitRows(10, 32, 1)).toEqual({ row: 72, tape: 32, lead: 64 }) })
 })
 
 describe('the trace of a day', () => {
@@ -167,6 +179,10 @@ describe('the trace of a day', () => {
   })
   it('runs off the paper after two pars, and never over its edge', () => {
     for (const width of [320, 780, 1170]) { const drawn = drawTrace([...trace, [201, 0], [5000, 1]], 100, width, 80, 3, 2); for (const [x, , w] of [...blocks(drawn.bars), ...blocks(drawn.slips), ...blocks(drawn.ground)]) expect(x + w).toBeLessThanOrEqual(width) }
+  })
+  it('begins as a line of dots before it rises', () => {
+    const { bars, slips, ground, par } = drawTrace(trace, 100, 400, 0, 2, 1)
+    expect(bars.match(/M\d+ -1h2v1h-2z/g)).toHaveLength(5); expect(ground).toMatch(/^(?:M\d+ -1h1v1h-1z)+$/); expect(slips).toMatch(/v0/); expect(par).toBe('')
   })
   it('is only its ground when there is no run', () => { const drawn = drawTrace([], 100, 400, 80, 2, 1); expect([drawn.bars, drawn.lines, drawn.slips]).toEqual(['', '', '']); expect(blocks(drawn.ground)).toHaveLength(200) })
 })
@@ -212,7 +228,17 @@ describe('a tape that bends into the ring', () => {
     }
   })
   it('keeps its marks in their order and whole on the way', () => {
-    for (const way of [0.1, 0.5, 0.9]) { const all = bendTape(flat, marks, 100, 2.5, way), text = Object.values(all).join(''); expect(text.match(/Z/g)).toHaveLength(BOARDS); expect(text).not.toMatch(/NaN|Infinity/) }
+    for (const way of [0.1, 0.5, 0.9]) { const { paper, ...all } = bendTape(flat, marks, 100, 2.5, way), text = Object.values(all).join(''); expect(text.match(/Z/g)).toHaveLength(BOARDS); expect(text + paper).not.toMatch(/NaN|Infinity/) }
+  })
+  it('takes its strip of paper along, from its first mark to the last and as high as the highest', () => {
+    const boxOf = (d: string) => { const all = corners(d).flat(), [xs, ys] = [all.map(([x]) => x), all.map(([, y]) => y)]; return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
+    for (const way of [0, 0.3, 1]) {
+      const { paper, ...all } = bendTape(flat, marks, 100, 2.5, way), [sheet, ink] = [boxOf(paper), boxOf(Object.values(all).join(''))]
+      expect(paper.match(/Z/g)).toHaveLength(1)
+      // No mark reaches over it, and it reaches hardly further than they do.
+      expect(sheet[0]).toBeLessThanOrEqual(ink[0]! + 0.01); expect(sheet[1]).toBeLessThanOrEqual(ink[1]! + 0.01); expect(sheet[2]).toBeGreaterThanOrEqual(ink[2]! - 0.01); expect(sheet[3]).toBeGreaterThanOrEqual(ink[3]! - 0.01)
+      sheet.forEach((edge, i) => expect(Math.abs(edge - ink[i]!)).toBeLessThan(way ? 90 : 3))
+    }
   })
 })
 

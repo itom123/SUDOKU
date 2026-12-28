@@ -315,6 +315,16 @@ describe('modes and help', () => {
     back.table.askHint(); await vi.waitFor(() => expect(back.table.hint.value).not.toBeNull())
     expect([back.table.game.value.hints, back.table.run.value.hints]).toEqual([2, 2])
   })
+  it('has the board to itself while its words are read, also when the keys walk over it, and gives it back to a finger', async () => {
+    const { table, empty } = await sit('1-1', { settings: { mode: 'guided' } })
+    table.touch([empty[0]!], 'one', false)
+    table.askHint(); await vi.waitFor(() => expect(table.hint.value).not.toBeNull())
+    for (const stage of [1, 2, 3]) { expect(table.marks.value, `step ${stage}`).toMatchObject({ alone: true, aside: false }); if (stage < 3) table.askHint() }
+    table.touch([empty[1]!], 'one', true)
+    expect(table.marks.value).toMatchObject({ alone: true })
+    table.touch([empty[2]!], 'one', false)
+    expect(table.marks.value).toMatchObject({ alone: false, aside: true })
+  })
   it('leaves no digit behind that nobody has written, when a hint is closed at its last step', async () => {
     const { table, empty, givens } = await sit('1-1', { settings: { mode: 'guided' } })
     table.askHint(); await vi.waitFor(() => expect(table.hint.value).not.toBeNull())
