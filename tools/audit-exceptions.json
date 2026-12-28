@@ -65,6 +65,11 @@
     "reason": "The sheet is the picture of a page of A4 or Letter, made as small as the window asks for. Its type is that of the paper, where the names of the levels have their true size."
   },
   {
+    "gate": "type",
+    "selector": ".rings-last",
+    "reason": "The digit that was written last stands in the middle of the picture of a finished board. It belongs to that picture, and is as heavy there as a given on the board."
+  },
+  {
     "gate": "small",
     "selector": ".certificate-sheet",
     "reason": "Nobody reads the sheet in the window: it shows how the paper will look. On the paper its smallest words are 9 points high, and whatever has to be read in the window stands around it."

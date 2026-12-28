@@ -314,10 +314,6 @@ onBeforeUnmount(() => {
 <style>
 html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env(safe-area-inset-bottom, 0px); }
 html.playing, html.playing body { overscroll-behavior: none; }
-/* A figure on the wall may be blended with its ground. On its way it is a board on paper, or it would travel as its own negative. */
-::view-transition-group(ink-figure) { mix-blend-mode: normal; }
-/* The picture of a finished board is no square. It fills the place on the wall, and nothing of its paper is seen beside it. */
-:root[data-shrinks]::view-transition-old(ink-figure) { object-fit: cover; overflow: clip; }
 /* The frame of the focus is for who plays with keys: it comes with the first one, and goes with the next press of a finger or the mouse. */
 .play[data-pointed] :focus-visible, .play[data-pointed] .board-window[data-keyed] .board-cell:focus { outline: none; }
 /* All small words round the board have one size: --word on a line of --lead. Where one stands under a sign, both together are a pixel lower

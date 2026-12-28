@@ -6,7 +6,7 @@ export const GATES = ['centre', 'twins', 'space', 'edges', 'type', 'target', 'li
 export const RULES = {
   large: 48, near: 40, // a number of this size whose middle lies so close to the axis is meant to stand on it
   scale: [0, 1, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 160], // tokens.css, and 1 px for a printed line
-  sideways: 0.75, height: 1, digits: 1.25, tail: 1.5, target: 44, styles: 6, small: 11, lines: width => (width < 768 ? 4 : 6),
+  sideways: 0.75, height: 1, digits: 1.25, tail: 1.5, target: 44, styles: 6, weights: ['400', '600'], small: 11, lines: width => (width < 768 ? 4 : 6),
   same: 0.6, // what is equal differs by less
   off: [0.3, 2.5], strip: 96, // words that miss one line by so much were meant to stand on it, when they share a part of the page that is no higher
   field: 4, stranger: 8, // so much lies between a word and the edge of its own field, and between the words of a drawing and a field that is not theirs
@@ -110,7 +110,8 @@ function measure({ rules, lines, except, gates }, written) {
   const words = outside.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
   if (on.has('type')) {
     const styles = {}, list = written(sheet ?? document.body).filter(w => !w.e.closest('.board'))
-    for (const e of words) if (!free(e, 'type')) { const s = getComputedStyle(e); (styles[`${s.fontSize}/${s.fontWeight}`] ??= new Set()).add(name(e)) }
+    // A <b> or a heading that nobody has given a weight has that of the browser, which is heavier than ours.
+    for (const e of words) if (!free(e, 'type')) { const s = getComputedStyle(e); (styles[`${s.fontSize}/${s.fontWeight}`] ??= new Set()).add(name(e)); if (!rules.weights.includes(s.fontWeight)) add('type', `${name(e)} "${say(e)}"`, `its weight is ${s.fontWeight}, and ours are ${rules.weights.join(' and ')}`) }
     // The words of a drawing are words of the page.
     for (const { e, drawn, size, weight } of list) if (drawn && !free(e, 'type')) (styles[`${round(size)}px/${weight}`] ??= new Set()).add(name(e))
     for (const { e, size, text } of list) if (size < rules.small - 0.05 && !free(e, 'small')) add('type', `${name(e)} "${text}"`, `${round(size)}px is too small`)

@@ -119,3 +119,8 @@ test('type: the words of a drawing count as well, and none is too small', async 
   expect(await look(page, drawn(18))).toEqual(['type: text "Drawn": 9px is too small'])
   expect(await look(page, drawn(18), { except: [{ gate: 'small', selector: '.ruler', reason: 'a picture' }] })).toEqual([])
 })
+
+test('type: every word has one of the two weights', async ({ page }) => {
+  expect(await look(page, '<p><b>Yes</b></p><p>and no</p>')).toEqual([])
+  expect(await look(page, '<p><strong>Yes</strong></p><p>and no</p>')).toEqual(['type: strong "Yes": its weight is 700, and ours are 400 and 600'])
+})
