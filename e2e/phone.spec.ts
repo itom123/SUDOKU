@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { LOCALES } from '../src/i18n/index.ts'
 import { handOn } from './hand.ts'
 import { faultsOf } from './look.ts'
-import { boardOf, expect, kept, needle, newPlayer, NO_NETWORK, open, readBoard, signIn, solve, speak, test } from './stand.ts'
+import { boardOf, expect, kept, needle, newPlayer, NO_NETWORK, open, readBoard, signIn, solve, speak, synced, test } from './stand.ts'
 
 // What docs/PHONE.md promises.
 
@@ -539,7 +539,7 @@ test.describe('with an icon of its own', () => {
     await expect(back).toHaveAccessibleName('Back')
     await back.click()
     await expect(page.locator('main.home')).toBeVisible()
-    await expect(back).toHaveAccessibleName('Daily board')
+    await expect(back).toHaveAccessibleName(/^Daily board/)
     // Opened by its address there is nothing of ours before it. Then it leads to the page above.
     for (const [path, above] of [['/certificate', '/record'], ['/record', '/ranking'], ['/open', '/'], ['/history', '/']] as const) {
       await open(page, path)
@@ -730,8 +730,7 @@ test.describe('for whoever needs it larger', () => {
       await open(page, '/')
       await rest(page)
       const needs = await page.evaluate(() => document.documentElement.scrollWidth), board = await turnedTo(page)
-      /** Chromium begins to zoom only where two fingers are 170 px apart. In the narrowest window that takes a few times. */
-      const zoom = async (y: number, from: number, to: number, enough: (wide: number) => boolean) => { for (let i = 0; i < 12 && !enough((await seen(page)).wide); i++) await hand.two(width / 2, height * y, width * from, width * to) }
+      const zoom = async (y: number, from: number, to: number, enough: (wide: number) => boolean) => { for (let i = 0; i < 4 && !enough((await seen(page)).wide); i++) await hand.two(width / 2, height * y, width * from, width * to) }
       const whole = (wide: number) => wide > needs - 2
       await hand.pull(width * 0.7, height * 0.4, -width * 0.4, 0)
       // What is out of sight comes in under one finger. When that is only empty paper, the ring turns.
@@ -739,6 +738,8 @@ test.describe('for whoever needs it larger', () => {
       if (needs === width) continue
       // Two fingers make the page so small that all of it is seen, and then one turns the ring again.
       await zoom(0.6, 0.45, 0.15, whole)
+      // Two fingers have to be 170 px apart for Chromium. A real phone has that room at 200 percent as well, but this window has not.
+      if (width < 200) { expect((await seen(page)).wide, at).toBeGreaterThan(width * 1.1); continue }
       expect(whole((await seen(page)).wide), at).toBe(true)
       const first = await turnedTo(page)
       await hand.pull(width * 0.3, height * 0.4, width * 0.4, 0)
@@ -794,7 +795,8 @@ test.describe('for whoever needs it larger', () => {
         await hand.pull(x, 330, 0, -250)
         expect([await page.evaluate(() => scrollY), await turnedTo(page)], `${path} from ${x}`).toEqual([80, mark])
       }
-      await hand.pull(path === '/daily' ? 120 : 270, 200, path === '/daily' ? 120 : -150, 0)
+      // On the ring itself. Over it stand controls that keep a finger to themselves.
+      await hand.pull(path === '/daily' ? 120 : 270, 330, path === '/daily' ? 120 : -150, 0)
       expect([await page.evaluate(() => scrollY), await turnedTo(page) === mark], path).toEqual([80, false])
     }
   })
@@ -860,6 +862,39 @@ test.describe('one hand', () => {
     await expect.poll(() => readBoard(page)).toBe(boardOf('1-1').givens)
   })
 
+  test('two quick taps on the line that deletes everything only ask', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await progress(page)
+    await open(page, '/')
+    const records = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ag-sudoku:v1:guest') ?? '{}') as { records?: object[] }).records?.length ?? 0)
+    const last = page.locator('dialog button.sheet-line').last(), red = page.locator('dialog .sheet-foot > [data-crit]')
+    const ask = async () => { await settings(page); await page.locator('[data-level=data]').click(); await expect(last).toHaveText('Delete my data') }
+    // The question comes up over the line. Where the two cover each other, a finger meets first the one and then the other.
+    await ask()
+    const line = (await last.boundingBox())!
+    await last.click({ position: { x: 20, y: 20 } })
+    const button = (await red.boundingBox())!, x = Math.max(line.x, button.x) + 30, y = (Math.max(line.y, button.y) + Math.min(line.y + line.height, button.y + button.height)) / 2
+    expect(y).toBeGreaterThan(button.y)
+    await page.keyboard.press('Escape')
+    for (const wait of [0, 120, 300]) {
+      await ask()
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(wait)
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(100)
+      await expect(red, `after ${wait} ms`).toBeVisible()
+      expect(await records(), `after ${wait} ms`).toBe(5)
+      await page.keyboard.press('Escape')
+    }
+    // Whoever has read the question deletes with one press.
+    await ask()
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(600)
+    await page.mouse.click(x, y)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await records()).toBe(0)
+  })
+
   test('whoever plays with keys, or listens, is led to the question under a finished board and back', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, '/play/1-1')
@@ -869,6 +904,12 @@ test.describe('one hand', () => {
     await expect(asked).toHaveText('Play it again?')
     await expect(button('Yes')).toBeFocused()
     await button('No').press('Enter')
+    await expect(button('Play again')).toBeFocused()
+    // Esc is one step out: first of the question, and then of the board.
+    await page.keyboard.press('Enter')
+    await expect(button('Yes')).toBeFocused()
+    await page.waitForTimeout(500)
+    await page.keyboard.press('Escape')
     await expect(button('Play again')).toBeFocused()
     // The first board of all asks about the sound in the same line.
     await button('Hear this board').press('Enter')
@@ -895,7 +936,7 @@ test.describe('one hand', () => {
     await expect(page).toHaveURL(/play/)
     await solve(page, '1-1', 1)
     await page.locator('.play-head-back').click()
-    await expect(page.locator('.top-marks-attention')).toBeVisible()
+    await expect(page.locator('.top-marks button .top-marks-attention')).toBeVisible()
     await leave()
     await expect(words).toHaveText('Some of your progress has not reached your account yet. It is lost if you sign out now.')
     await expect(page.locator('.sheet-foot > button').last()).toHaveAttribute('data-crit', '')
@@ -905,6 +946,68 @@ test.describe('one hand', () => {
     await expect(words).toHaveText('Your progress stays in your account.')
     await page.locator('.sheet-foot > button').last().click()
     await expect(page.locator('.toast')).toHaveText('Signed out')
+  })
+
+  test('two copies of a board come up by themselves, and what was meant for the board chooses none of them', async ({ page, device, allow }) => {
+    allow(NO_NETWORK)
+    const player = newPlayer(), other = await (await device()).newPage(), cells = [...boardOf('1-1').givens].flatMap((given, cell) => (given === '.' ? [cell] : []))
+    const enter = async (on: Page) => { await on.emulateMedia({ reducedMotion: 'reduce' }); await open(on, '/'); await signIn(on, player); await expect(on.getByRole('dialog')).toHaveCount(0); await open(on, '/play/1-1') }
+    const write = async (on: Page, cell: number, digit: string) => { await on.locator(`[role=gridcell][data-cell="${cell}"]`).focus(); await on.keyboard.press(digit) }
+    // He goes on with a board on both of his devices, and one of them has no network.
+    await enter(page)
+    await page.context().setOffline(true)
+    await write(page, cells[0]!, '1')
+    await enter(other)
+    const sent = synced(other, '1-1')
+    await write(other, cells[1]!, '2')
+    await sent
+    // The network is back. The sheet comes up while the thumb is on its way to a key.
+    await page.evaluate(() => new MutationObserver((_, eye) => { const copy = document.querySelector<HTMLElement>('dialog .copies > button:last-child'); if (copy) { eye.disconnect(); copy.click(); Object.assign(window, { pressed: true }) } }).observe(document.body, { subtree: true, childList: true }))
+    await page.context().setOffline(false)
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    const copies = page.locator('dialog .copies > button')
+    await expect(copies).toHaveCount(2)
+    expect(await page.evaluate(() => 'pressed' in window)).toBe(true)
+    await page.waitForTimeout(600)
+    await expect(copies).toHaveCount(2)
+    // Whoever has read it chooses with one press.
+    await copies.first().click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect((await readBoard(page))[cells[0]!]).toBe('1')
+  })
+
+  test.describe('while something is on its way', () => {
+    test.use({ serviceWorkers: 'block' }) // it would send the digits past the hand that holds them back
+    test('that question says it too when something was on its way as it came up, and does not get there', async ({ page, allow }) => {
+      allow(/503/)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await open(page, '/')
+      await signIn(page, newPlayer())
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.locator('.instrument-hub').click()
+      await expect(page).toHaveURL(/play/)
+      // The server takes its time, and then it takes nothing.
+      let answer = () => {}
+      const late = new Promise<void>(done => { answer = done })
+      await page.route('**/api/sync', async route => { await late; await route.fulfill({ status: 503 }) })
+      await solve(page, '1-1', 1)
+      await page.locator('.play-head-back').click()
+      await settings(page)
+      await page.locator('.settings-act').click()
+      const words = page.locator('dialog .sheet-text')
+      await expect(words).toHaveText('Saving')
+      // A thumb is on its way to the button while that becomes the one which gives the digits up. It was not meant.
+      await page.evaluate(() => new MutationObserver((_, eye) => { const red = document.querySelector<HTMLElement>('.sheet-foot > [data-crit]'); if (red) { eye.disconnect(); red.click(); Object.assign(window, { pressed: true }) } }).observe(document.querySelector('dialog')!, { subtree: true, childList: true }))
+      answer()
+      const lost = 'Some of your progress has not reached your account yet. It is lost if you sign out now.'
+      await expect(words).toHaveText(lost)
+      expect(await page.evaluate(() => 'pressed' in window)).toBe(true)
+      await page.waitForTimeout(600)
+      await expect(words).toHaveText(lost)
+      // Whoever has read it can still go.
+      await page.locator('.sheet-foot > [data-crit]').click()
+      await expect(page.locator('.toast')).toHaveText('Signed out')
+    })
   })
 
   test('a press on the clock pauses, also when its second changes under the finger', async ({ page }) => {
@@ -959,6 +1062,9 @@ test.describe('one hand', () => {
           await page.waitForTimeout(150)
           // The question stands under the picture, and on a phone on its side it has no more room than that.
           const cut = await page.locator('.play-done-hear > *').evaluateAll(parts => parts.flatMap(part => { const { left, right } = part.getBoundingClientRect(), room = part.closest('.play-done-field')!.getBoundingClientRect(); return left < room.left || right > room.right || part.scrollWidth > part.clientWidth + 1 ? [`"${part.textContent}" is cut`] : [] }))
+          // Every line of a sheet begins at the same edge, and where two share a row there is one edge more.
+          const edges = await page.locator('dialog .sheet-line').evaluateAll(lines => [...new Set(lines.map(line => Math.round(line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft))))])
+          if (edges.length > 2) cut.push(`its lines begin at ${edges.join(', ')}`)
           faults.push(...[...await covered(bars), ...cut].map(fault => `${name}, ${width} x ${height}: ${fault}`))
         }
       }

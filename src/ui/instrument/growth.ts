@@ -45,7 +45,8 @@ export function run(host: Element, ms: number, draw: (t: number) => void, done: 
   const stop = () => { cancelAnimationFrame(frame); clock.cancel() }
   const next = () => {
     if (clock.playState === 'finished') { stop(); done(); return }
-    draw(Number(clock.currentTime ?? 0))
+    // Chromium rounds the time of the page and not the one at which a movement starts. So its first frame can stand a hair before zero.
+    draw(Math.max(0, Number(clock.currentTime ?? 0)))
     frame = requestAnimationFrame(next)
   }
   draw(0)

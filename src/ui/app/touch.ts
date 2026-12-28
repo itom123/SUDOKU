@@ -62,6 +62,22 @@ function countFingers(): void {
   document.addEventListener('touchcancel', ({ changedTouches }) => { for (const { identifier } of changedTouches) fingers.delete(identifier) })
 }
 
+/** So close in time, in ms, two taps on one spot are a pair. */
+const PAIR = 500
+/**
+ * What cannot be undone is a red button, and its question comes up from below, over the line that has asked for it. So the second of two
+ * quick taps, or of a double click, would say yes before anybody has read a word. It presses no such button. Keys have no place, and count.
+ */
+function guardRed(): void {
+  let x = 0, y = 0, time = -Infinity
+  document.addEventListener('click', event => {
+    if (!event.detail) return
+    const pair = event.timeStamp - time < PAIR && Math.hypot(event.clientX - x, event.clientY - y) < FAR
+    x = event.clientX; y = event.clientY; time = event.timeStamp
+    if (pair && event.target instanceof Element && event.target.closest('[data-crit]')) { event.preventDefault(); event.stopImmediatePropagation() }
+  }, true)
+}
+
 export function startTouch(): void {
   const root = page()
   /** A finger or a mouse, whichever was here last: some computers have both. A pen rests like a finger. */
@@ -69,6 +85,7 @@ export function startTouch(): void {
   by(matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
   document.addEventListener('pointerdown', ({ pointerType }) => by(pointerType), { capture: true, passive: true })
   countFingers()
+  guardRed()
 
   /** Android opens a menu under a finger that rests, and lifts links and pictures. Where words can be taken along, it may. */
   const calm = (event: Event): void => { if (root.hasAttribute('data-finger') && event.target instanceof Element && getComputedStyle(event.target).getPropertyValue('--marks').trim() !== 'text') event.preventDefault() }

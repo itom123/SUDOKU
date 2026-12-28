@@ -160,7 +160,7 @@ async function share() {
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.result' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
 }
 
-// Whoever has played with keys goes on with keys: Enter or Space to the next board, Esc back
+// Whoever has played with keys goes on with keys: Enter or Space to the next board, Esc back, one step after the other
 
 const title = ref<HTMLElement | null>(null)
 let begun = 0
@@ -171,7 +171,7 @@ function key(event: KeyboardEvent): void {
   event.preventDefault()
   // What comes in the first moment was still meant for the board
   if (performance.now() - begun < 500) return
-  if (goes) emit('next', ahead.value.path); else emit('leave')
+  if (goes) emit('next', ahead.value.path); else if (again.value) ask(false); else emit('leave')
 }
 onMounted(() => { begun = performance.now(); title.value?.focus({ preventScroll: true }); addEventListener('keydown', key); inkOnTop(true) })
 onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })

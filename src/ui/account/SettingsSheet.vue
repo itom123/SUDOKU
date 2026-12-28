@@ -96,9 +96,9 @@ function setTheme(next: Theme) {
 .settings-count { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .settings-count > .icon { color: var(--ag-ink); }
 label.sheet-line { cursor: pointer; }
-/* A small phone shows all lines at once: two that are short share one. */
+/* A small phone shows all lines at once: two that are short share one, and together they are as wide as a whole one. */
 @media (max-height: 660px) and (max-width: 639px) {
-  .sheet-body:has(> [data-half]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; }
+  .sheet-body:has(> [data-half]) { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); grid-auto-rows: min-content; justify-content: center; }
   .sheet-body > .sheet-line:not([data-half]) { grid-column: 1 / -1; }
   .sheet-line[data-half] { gap: 4px; padding-right: 8px; }
   .sheet-line[data-half] + .sheet-line[data-half] { padding: 4px 16px 4px 8px; border-left: 1px solid var(--ag-wall); }

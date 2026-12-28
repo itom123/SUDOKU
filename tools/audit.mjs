@@ -31,12 +31,13 @@ const settings = page => page.click('.top-marks button'), deeper = level => asyn
 const leave = async page => { await settings(page); await page.click('.settings-act') }
 /** Writes the last digit of a board that is nearly done. */
 const finish = async page => { await page.locator(`[role=gridcell][data-cell="${last}"]`).click({ force: true }); await page.keyboard.press(String(solution[last])); await page.locator('.play-done').waitFor() }
-const FINGER = { hasTouch: true, isMobile: true }, UPRIGHT_AND_ASIDE = [[320, 568], [390, 844], [568, 320], [844, 390]]
+const FINGER = { hasTouch: true, isMobile: true }, UPRIGHT = [[320, 568], [390, 844]]
 /**
  * The ways to the sheets that are opened from one page. `player`: somebody is signed in. `other`: his account has another copy of a
  * board that he has here. `cut`: nothing that he has done reaches his account. `guest`: somebody who is not signed in has done a board;
  * `nearly`: and another one but for its last digit. `phone`: the browser, where it is not the one of a computer. `bare`: no sheet opens, the
- * page itself has something else to show. `sizes`: where this can be seen, if that is not everywhere.
+ * page itself has something else to show. `sizes`: where this can be seen, if that is not everywhere. On its side such a page has two
+ * columns, and the lines and the axis of these gates belong to one; e2e/phone.spec.ts looks at it there.
  */
 const WAYS = {
   board: { go: deeper('board') },
@@ -54,11 +55,11 @@ const WAYS = {
   // A finger has lines of its own in the settings, and an iPhone is shown how the game gets an icon.
   finger: { phone: FINGER, go: settings },
   'finger-board': { phone: FINGER, go: deeper('board') },
-  icon: { phone: { userAgent: devices['iPhone 15'].userAgent }, guest: true, go: async page => { await settings(page); await page.click('[data-level=board] + .sheet-line') } },
+  icon: { phone: { userAgent: devices['iPhone 15'].userAgent }, guest: true, go: async page => { await settings(page); await page.click('dialog button.sheet-line:not([data-level], .settings-account)'); await page.locator('.icon-step').first().waitFor() } },
   // On a phone the pause has the whole screen among its acts, and the finished board offers it, or asks before it begins the board anew.
-  pause: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, path: '/play/1-1', go: async page => { await page.locator('.play-head-time').click(); await page.locator('.play-pause').waitFor() } },
-  offer: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-hear').waitFor() } },
-  again: { phone: FINGER, bare: true, sizes: UPRIGHT_AND_ASIDE, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-top > button').nth(1).click(); await page.locator('.play-done-hear > button').nth(1).waitFor() } },
+  pause: { phone: FINGER, bare: true, sizes: UPRIGHT, path: '/play/1-1', go: async page => { await page.locator('.play-head-time').click(); await page.locator('.play-pause').waitFor() } },
+  offer: { phone: FINGER, bare: true, sizes: UPRIGHT, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-hear').waitFor() } },
+  again: { phone: FINGER, bare: true, sizes: UPRIGHT, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-top > button').nth(1).click(); await page.locator('.play-done-hear > button').nth(1).waitFor() } },
 }
 const wanted = option('sheets', args.includes('--pages') ? 'none' : 'all'), ALL = ['settings', 'sign-in', ...Object.keys(WAYS)]
 const SHEETS = new Set(wanted === 'all' ? ALL : wanted === 'none' ? [] : wanted.split(','))
