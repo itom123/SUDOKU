@@ -412,6 +412,32 @@ class LifeTests(Life):
                 self.github.issues[1]["labels"].discard(HELD)
         self.assertEqual(self.github.branches(), [LIVE, MAIN])
 
+    def test_a_new_test_that_is_switched_off_goes_back_to_the_agent_once(self):
+        self.queued()
+        tries = iter(({"src/app.ts": "whole\n", "tests/ring.spec.ts": "it.skip('is new', () => {})\n"}, {"tests/ring.spec.ts": "it('is new', () => { expect(1).toBe(1) })\n"}))
+        self.edits = lambda state: next(tries)
+        self.assertIn("PR #2, round 1, $0.50", self.work())
+        self.assertEqual((len(self.prompts), self.notices()), (2, []))
+        self.assertTrue(self.prompts[1].startswith(self.prompts[0]))
+        self.assertIn("+it.skip('is new', () => {})", self.prompts[1])
+        self.assertIn("It was refused: tests/ring.spec.ts: a test was switched off.", self.prompts[1])
+
+    def test_the_agent_hears_only_once_of_a_test_and_never_of_anything_else(self):
+        self.queued()
+        off = {"tests/ring.spec.ts": "it.skip('is new', () => {})\n"}
+        for edits, runs in ((off, 2), ({**off, "src/app.ts": "const token = '%s'\n" % TOKEN}, 1), ({"tests/app.spec.ts": None}, 1), ({**off, ".github/workflows/helper.yml": "on: push\n"}, 1)):
+            with self.subTest(edits=list(edits)):
+                self.prompts, self.edits = [], edits
+                self.assertEqual(self.work(), "Issue #1: blocked by the safety check")
+                self.assertEqual((len(self.prompts), self.labels(1)), (runs, {QUEUE, HELD}))
+                self.github.issues[1]["labels"].discard(HELD)
+        # What the first try has done well does not cover what the second one does badly.
+        tries = iter((off, {"tests/ring.spec.ts": None, "tests/app.spec.ts": None}))
+        self.edits = lambda state: next(tries)
+        self.assertEqual(self.work(), "Issue #1: blocked by the safety check")
+        self.assertIn("tests/app.spec.ts: a test was deleted", self.github.said(1)[-1])
+        self.assertEqual(self.github.branches(), [LIVE, MAIN])
+
     def test_a_migration_that_the_database_has_refused_can_be_corrected(self):
         self.queued("Going live fails: the database", "The database refused `worker/migrations/0001_start.sql`. Correct this file itself.")
         self.edits = {"worker/migrations/0001_start.sql": "CREATE TABLE players (id INTEGER, name TEXT);\n"}

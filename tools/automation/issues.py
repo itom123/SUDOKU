@@ -73,6 +73,7 @@ FAILURE_LINE = re.compile(
     r"^(?:ERROR|FAIL): |^Traceback |^FAILED|\berror TS\d+|npm (?:ERR!|error)|\berror during build\b|^not ok "
     r"|^\s*FAIL\s+\S|^\s*\d+\) \[|^\s*[✘×✖] |^\s*(?:\w+\.)*\w*Error: |^[\w./-]+:\d+: (?!\w*Warning)|^REFUSED ")
 SWITCHED_OFF = re.compile(r"\b(?:it|test|describe|suite)(?:\.\w+)*\.(?:skip|fixme|todo|only)\b|\bx(?:it|describe)\(|@unittest\.skip|\.skipTest\(")
+TEST_OFF = "a test was switched off"
 TEST_FILE = re.compile(r"(?:^|/)(?:test_[^/]+\.py|[^/]+\.(?:spec|check|test)\.[cm]?[jt]s)$")
 # The mark tells the agent's comments from those of the owner, because both use the same account.
 MARK = "<!-- fixing agent -->"
@@ -92,6 +93,7 @@ Read AGENTS.md first. These documents are binding: docs/ARCHITECTURE.md (the par
 
 - Find the root cause and make the smallest complete fix.
 - Add or change a test that fails without the fix. You cannot run it, so read it once more against the code. Never skip, weaken or delete a test or a gate to get CI to pass, and keep what a pull request set out to do.
+- No new line may hold test.skip, .only, .fixme or .todo, not even with a condition in a new test: your change would be refused. A test about the size of a window sets that size itself and runs everywhere. What needs the fingers of a phone goes into a test that has its condition already, or into a unit test.
 - Every text that a player sees exists in English, Simplified Chinese and Korean. Change all three. The Chinese and Korean fonts hold only the characters that the game uses already: take characters that you find with Grep in the texts of src/, because a new one fails CI.
 - Tools make and prove the boards. Do not edit anything under daily/, src/data/boards/ or worker/src/boards.json. A day that is live already is never changed.
 - Other tools write public/fonts/, src/styles/fonts.css, the pictures in public/ and package-lock.json. Do not edit them. If the fix needs one of these tools to run, change nothing and say which one.
@@ -726,7 +728,7 @@ def refusal(path: str, kind: str, start: str, task: str) -> str | None:
     if is_test:
         diff = git("diff", "--cached", "--no-renames", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", start, "--", path)
         if any(SWITCHED_OFF.search(line) for _, line in base.added_lines(diff)):
-            return "a test was switched off"
+            return TEST_OFF
     return base.file_reason(path, base.run([base.GIT, "cat-file", "blob", ":" + path], cwd=clone()).stdout)
 
 
@@ -744,7 +746,28 @@ def review_changes(start: str, task: str) -> tuple[list[str], list[str]]:
     return list(changed), problems
 
 
+def let_agent_change(state: Row, prompt: str, start: str) -> tuple[str, float, list[str], list[str]]:
+    """
+    Its summary, what it cost, the files that it has changed, and what forbids to publish them. A new test with a line that switches it off is most often one
+    for phones alone, and the agent can write it in another way. So it hears of that once, before the owner does. Every other reason stops it at once.
+    """
+    summary, cost = run_agent(state, prompt)
+    changed, problems = review_changes(start, prompt)
+    if problems and all(problem.endswith(": " + TEST_OFF) for problem in problems):
+        readable = [name for name in changed if not base.matches(name, base.GENERATED)]
+        diff = git("diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", start, "--", *readable)[:DIFF_CHARS]
+        summary, more = run_agent(state, "%s\n\nYou have worked on this already, and your change is in this clone:\n<diff>\n%s\n</diff>\n\n%s" % (
+            prompt, diff, WITHOUT_SKIP % ", ".join(problems)))
+        cost += more
+        changed, problems = review_changes(start, prompt)
+    return summary, cost, changed, problems
+
+
 # ----- What the agent is told
+
+
+WITHOUT_SKIP = """It was refused: %s. No added line may hold test.skip, .only, .fixme or .todo, not even with a condition.
+Write these tests without such a line, and let them still prove the fix: do not hide the condition in another way, and do not take the tests out. Keep the rest of the change. End with the summary for the whole change."""
 
 
 def words_of_the_owner(comments: list[Row]) -> str:
@@ -896,8 +919,7 @@ def fix_issue(state: Row, row: Row, rounds: int, extra: str = "") -> str:
     prepare(branch, "origin/main")
     issue = read_issue(number)
     prompt = issue_prompt(issue, extra)
-    summary, cost = run_agent(state, prompt)
-    changed, problems = review_changes("origin/main", prompt)
+    summary, cost, changed, problems = let_agent_change(state, prompt, "origin/main")
     if not changed:
         hold(state, "issue", number, "The agent made no change.\n\n" + summary)
         return "Issue #%d: no change, $%.2f" % (number, cost)
@@ -956,8 +978,7 @@ def repair(state: Row, pull: Row, rounds: int, trouble: str) -> str:
         prompt = pull_prompt(pull, task)
         git("add", "-A")
         start = git("write-tree")
-        summary, cost = run_agent(state, prompt)
-        changed, problems = review_changes(start, prompt)
+        summary, cost, changed, problems = let_agent_change(state, prompt, start)
         problems += ["%s: unresolved conflict" % path for path in conflicts if has_markers(path)]
         if not changed:
             hold(state, "pr", number, "It is stuck (%s), and the agent found nothing to change.\n\n%s" % (trouble, summary), key=key)
@@ -987,12 +1008,11 @@ def repair_branch(state: Row, name: str, sha: str) -> str:
     prepare(branch, sha)
     prompt = "CI fails on %s at %s. That commit is in this clone. Fix the cause.\n<ci-log>\n%s\n</ci-log>" % (label, sha[:7], failure_log(sha))
     try:
-        summary, cost = run_agent(state, prompt)
+        summary, cost, changed, problems = let_agent_change(state, prompt, sha)
     except Outside:
         raise
     except RuntimeError as exc:
         return give_up(str(exc))
-    changed, problems = review_changes(sha, prompt)
     if not changed or problems:
         return give_up(", ".join(problems[:6]) or "it found nothing to change. " + summary)
     publish(branch, "Fix failing CI on %s" % label)
