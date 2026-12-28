@@ -2,7 +2,9 @@ name: Owner approval
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Not ready_for_review: a draft is looked at as well. A second run for the same commit cancels the one that waits, and the cancelled one
+    # then stands beside the good one as a failure that blocks the merge.
+    types: [opened, synchronize, reopened]
   push:
     branches: [live]
 
