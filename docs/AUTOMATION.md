@@ -148,8 +148,9 @@ The fixing agent works only for the owner. Issues, comments and pull requests of
 - An issue of the owner without any of these labels is queued after two minutes, unless its title is a question or it has a label such as `question` or `wontfix`.
 - The agent works in a clone of its own. It can read and edit there, but it cannot run commands or read other files. Its code runs first on GitHub's machines.
 - Its change is checked before it is published: private data in files and names, forbidden files, tests that were deleted or switched off, files that only a tool may write, migrations of `main` that the issue does not name, and more than 40 files or 2,000 lines.
+- If the only reason is a line that switches a test off, also with a condition in a new test, the agent gets its change back once and writes the test in another way. Then the whole check runs again. Any other reason stops the issue at once.
 - **It never changes the rules that it works under:** `.github/`, `.claude/`, `ops/`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.gitattributes`, `owner_only.py` and `check_repo.py`. An issue can hold the words of a stranger, and a workflow runs on GitHub before anybody has looked at it. Such a change needs a pull request of somebody else.
-- An issue gets up to 3 rounds, with repairs, and up to 5 USD a round.
+- An issue gets up to 3 rounds, with repairs, and up to 5 USD a round. Where a change goes back to the agent, that round can cost twice as much.
 - When the fix is live, the issue and the pull request get a note.
 
 **Try a stopped issue again:** write in a comment what to do, and take the label `needs-owner` away.
