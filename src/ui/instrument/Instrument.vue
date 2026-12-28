@@ -4,7 +4,7 @@
   <section ref="root" class="instrument" :data-ready="place.w > 0 || undefined" :data-arrive="arriving || undefined" :style="styleOf(place)"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="roll">
     <Reading v-bind="reads" :place="place" :runs="running" :landed="landed" @name="rested() && $emit('name')">
-      <template #under><div v-if="aside" class="instrument-say" aria-hidden="true">{{ hub.line }}</div><slot name="under" /></template>
+      <template #under><div v-if="aside" class="instrument-say" aria-hidden="true"><Sentence :text="hub.line" /></div><slot name="under" /></template>
       <template #beside><slot name="beside" /></template>
     </Reading>
     <div v-if="!wide" class="instrument-figure" data-part="figure" @click="rested() && !hub.off && $emit('press', $event)"><slot name="figure" /></div>
@@ -19,7 +19,7 @@
               <g v-else-if="!place.low" :transform="`translate(0 ${-BASE - LONG - 34})`"><text class="instrument-word" :data-group="group.group" :data-on="group.group === marks[at]?.group || undefined" :transform="headDown(group.at) ? 'rotate(180)' : undefined">{{ words?.[group.group - 1] ?? group.group }}</text></g>
             </g>
           </g>
-          <g class="ink-drop"><path class="instrument-needle" :d="`M0 ${-BASE - LONG - 6}l-6 -9h12z`" /><path v-if="!wide" class="instrument-hair" :d="`M0 ${-BASE - LONG - 6}V${-HUB - 4}`" /></g>
+          <g class="ink-drop"><path class="instrument-needle" :d="`M0 ${-BASE - LONG - 6}l-6 -9h12z`" /><path v-if="!wide" class="instrument-hair" :d="`M0 ${-BASE - LONG - 6}V${-BASE + 10}`" /></g>
         </g>
       </svg>
     </div>
@@ -37,18 +37,19 @@ interface Before { marks: Standing[]; first: string; big?: string; shares?: read
 let stood = null as Before | null
 </script>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
 import { cameBack } from '../app/router.ts'
 import { widthOf } from '../level/lines.ts'
 import { land } from '../motion/feel.ts'
 import { still, timeOf } from '../motion/still.ts'
 import { useOnce } from '../motion/useOnce.ts'
-import { easeOf, run, turnOf, whenOf } from './growth.ts'
+import Sentence from '../parts/Sentence.vue'
+import { easeOf, run, turnOf } from './growth.ts'
 import Hub, { type HubWords } from './Hub.vue'
 import Marks from './Marks.vue'
-import { placeIn, styleOf } from './place.ts'
+import { notchOf, placeIn, styleOf } from './place.ts'
 import Reading, { type Readings } from './Reading.vue'
-import { BASE, HUB, LONG, groupsOf, pullOn, shortWay, stepFor, type RingMark } from './ring.ts'
+import { BASE, LONG, groupsOf, pullOn, shortWay, stepFor, type RingMark } from './ring.ts'
 
 const props = withDefaults(defineProps<Readings & {
   marks: readonly RingMark[]
@@ -76,14 +77,13 @@ const root = ref<HTMLElement | null>(null), wheel = ref<SVGGElement | null>(null
 
 /* ----- the place of everything, from the room there is */
 const place = shallowRef(placeIn(0, 0)), wide = computed(() => place.value.wide)
-function measure() { const { width, height } = root.value!.getBoundingClientRect(); place.value = placeIn(width, height) }
-/** The small ring of a low window has no room for a long line in its hub. Then it stands under the reading. */
+function measure() { const { width, height } = root.value!.getBoundingClientRect(); place.value = placeIn(width, height, notchOf(root.value!)) }
+/** The small ring of a low window has no room for a long line in its hub. Then it stands under the reading; and the way that opens a closed board takes the place of the right pair there. */
 const aside = computed(() => place.value.low && widthOf(props.hub.line, 12) > 130 * place.value.s)
 
 /*
- * ----- how it comes. At first it unfolds: the needle falls, the marks rise to both sides of it, the figure turns over, and then ink
- * runs into the numbers. Behind the edge of a page that changes only the ring rises; the rest stands, or has been brought along. On the
- * way back all of it stands at once.
+ * ----- how it comes. When the game opens with it, it unfolds: the needle falls, the marks rise to both sides of it, the figure turns over,
+ * and then ink runs into the numbers. Behind the edge of a page that changes all of it stands, or has been brought along.
  */
 const { way } = document.documentElement.dataset, old = still() || cameBack() ? null : stood
 const arriving = way || old || props.stands ? ref(false) : useOnce()
@@ -95,9 +95,8 @@ function begin(): void {
   if (still() || !ring.value) return
   const rises = timeOf('slide')
   if (way) {
-    // Each mark stands up as soon as the edge has passed it.
-    const edge = timeOf('shut'), { w, cx, s } = place.value, share = (at: number) => { const x = Math.min(1, Math.max(0, (cx + Math.sin(at * Math.PI / 180) * BASE * s) / w)); return way === 'deeper' ? 1 - x : x }
-    ring.value.begin(root.value!, turn, cameBack() ? null : at => edge * whenOf('ease', share(at)), cameBack() ? edge : edge + rises)
+    // What the player has done since he saw this ring last fills when the edge has passed.
+    ring.value.begin(root.value!, turn, null, timeOf('shut'))
   } else if (old) {
     // A month follows a month in the direction of time.
     const front = props.marks[0]!.id < old.first ? 'left' : 'right'
@@ -113,9 +112,10 @@ function leave(): void {
   setTimeout(() => { stood = null })
 }
 
-const reads = computed((): Readings => {
-  const { name, typed, big, heading, shares, left, right, score, opens, openLabel } = props
-  return { name, typed, heading, left, right, score, opens, openLabel, ...(before.value ? { big: before.value.big, shares: before.value.shares } : { big, shares }) }
+const slots = useSlots()
+const reads = computed((): Readings & { own: boolean } => {
+  const { name, typed, big, heading, shares, left, right, brief, score, opens, openLabel } = props
+  return { name, typed, heading, left, right: aside.value && props.hub.shut ? ['', ''] : right, brief, score, opens, openLabel, own: Boolean(slots.default), ...(before.value ? { big: before.value.big, shares: before.value.shares } : { big, shares }) }
 })
 let watcher: ResizeObserver | undefined
 onMounted(() => { measure(); watcher = new ResizeObserver(measure); watcher.observe(root.value!); setTurn(props.at * step.value, true); addEventListener('keydown', pageKey); void nextTick(begin) })
@@ -339,12 +339,15 @@ defineExpose({ focus: () => slider.value?.focus({ preventScroll: true }) })
 @media (hover: hover) { .instrument-word:hover { fill: var(--ag-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } }
 .instrument-needle { fill: var(--ag-ink); }
 .instrument-hair { fill: none; stroke: var(--ag-ink); stroke-dasharray: 1 3; }
-.instrument-figure { position: absolute; left: 50%; bottom: calc(100% - var(--top) + 8px); translate: -50% 0; height: calc(var(--top) * 0.765 - 52px); aspect-ratio: 1; max-width: calc(100vw - 32px); display: grid; cursor: pointer; }
+.instrument { --figure: calc(var(--top) * 0.765 - 52px); }
+.instrument-figure { position: absolute; left: 50%; bottom: calc(100% - var(--top) + 8px); translate: -50% 0; height: var(--figure); aspect-ratio: 1; max-width: calc(100vw - 32px); display: grid; cursor: pointer; }
 /* On a wide window it stands in the hub. To another page it goes with its ground, which reaches a little further, so that no hair of paper shows round it. */
 .instrument-hub-figure { width: 55%; aspect-ratio: 1; background: var(--ground); box-shadow: 0 0 0 1px var(--ground); }
 .instrument-hub-figure[data-low] { width: 57%; margin-top: 4px; }
 .instrument-hub-figure[data-low] ~ .instrument-hub-line { font-size: 11px; line-height: 13px; white-space: nowrap; }
-.instrument-say { margin-top: 8px; font-size: 14px; line-height: 20px; text-wrap: balance; }
+/* As large as the words over it. In the narrowest low window a long name over it takes two lines, and three of its own have room only if they are small. */
+.instrument-say { margin-top: 8px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: balance; }
+@media (max-width: 599px) { .instrument-say { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 /* First the instrument unfolds, then ink runs into the numbers. */
 .instrument[data-arrive] .gauge-part.ink-gauge { animation-delay: var(--ink-grow); }
 </style>

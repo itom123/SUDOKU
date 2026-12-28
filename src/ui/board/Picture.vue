@@ -299,14 +299,14 @@ defineExpose({ glitch, shake })
 </script>
 <style>
 .board-picture { --board-mark: var(--ag-zone); position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; font-family: var(--ag-font); font-variant-ligatures: none; }
-/* Orange alone is too light for a line on white paper; with a fifth of ink it has 3:1 */
-[data-zone='apps'] :is(.board-picture, .board-edge) { --board-mark: color-mix(in srgb, var(--ag-zone) 82%, var(--ag-ink)); }
 .board-picture path { shape-rendering: crispEdges; }
 .board-picture text { text-anchor: middle; fill: var(--ag-ink); }
 .board-picture [data-colour='1'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }
 .board-picture [data-colour='2'] { --ag-zone: var(--ag-zone-apps); --ag-zone-tint: var(--ag-tint-apps); }
 .board-picture [data-colour='3'] { --ag-zone: var(--ag-zone-observe); --ag-zone-tint: var(--ag-tint-observe); }
 .board-picture [data-colour='4'] { --ag-zone: var(--ag-zone-money); --ag-zone-tint: var(--ag-tint-money); }
+/* What the player has written is blue. A digit on an ink ground, one in red and the outline of a hint keep their own colours: their rules below weigh more. */
+.board-picture .board-sign:where(:not([data-given])), .board-picture .board-flicker:where(:not([data-given])) > text { fill: var(--ag-own); }
 /* On a screen the halftone says it; paper and high contrast get a plain ground */
 .board-seen { fill: none; }
 .board-picture .board-halftone { fill: none; stroke: var(--ag-ink); }
@@ -341,7 +341,7 @@ defineExpose({ glitch, shake })
 @media (prefers-contrast: more) { .board-picture, [data-zone] .board-picture { --board-mark: var(--ag-ink); } .board-thin { fill: var(--ag-ink); } }
 /* High contrast in Windows: the system's own few colours, and a shape for every state */
 @media (forced-colors: active) {
-  .board-picture, [data-zone] .board-picture { --board-mark: Highlight; forced-color-adjust: none; }
+  .board-picture, [data-zone] .board-picture { --board-mark: Highlight; --ag-own: CanvasText; forced-color-adjust: none; }
   .board-picture text { fill: CanvasText; }
   .board-picture .board-sign[data-tone='next'] { stroke: CanvasText; }
   .board-thin { fill: GrayText; }

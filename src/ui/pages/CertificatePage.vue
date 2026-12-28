@@ -63,18 +63,18 @@ const signs = computed(() => STAGES.filter(stage => isDone(stage.id)).map(({ id,
 const dots = computed(() => STAGES.filter(stage => !isDone(stage.id)).map(({ level, stage }) => `M${at(stage) - 1} ${at(level) - 1}h2v2h-2z`).join(''))
 </script>
 <style>
-.certificate { container-type: size; position: relative; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+.certificate { container-type: size; position: relative; }
 /* --tools: what stands under the sheet, with the air round it. */
-.certificate > * { --sheet-w: 210mm; --sheet-h: 297mm; --ratio: calc(210 / 297); --tools: 216px; --shown: min(100cqw - 32px, (100cqh - var(--tools)) * var(--ratio), var(--sheet-w)); }
+.certificate > * { --sheet-w: 210mm; --sheet-h: 297mm; --ratio: calc(210 / 297); --tools: calc(216px + env(safe-area-inset-bottom)); --shown: min(100cqw - 32px, (100cqh - var(--tools)) * var(--ratio), var(--sheet-w)); }
 .certificate[data-paper='letter'] > * { --sheet-w: 8.5in; --sheet-h: 11in; --ratio: calc(8.5 / 11); }
 .certificate-view { flex: none; width: var(--shown); height: calc(var(--shown) / var(--ratio)); margin: auto; overflow: hidden; outline: 1px solid var(--ag-wall); }
-/* Paper is white and ink is black, whatever the theme. */
-.certificate-sheet { --ag-paper: #ffffff; --ag-ink: #000000; --soft: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), var(--ag-paper));
+/* Paper is white and ink is black, whatever the theme, and where the system forces its colours too: it is the picture of a printed sheet. */
+.certificate-sheet { forced-color-adjust: none; --ag-paper: #ffffff; --ag-ink: #000000; --soft: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), var(--ag-paper));
   display: grid; grid-template-rows: auto 1fr auto auto auto auto; justify-items: center; width: var(--sheet-w); height: var(--sheet-h); padding: 48px; background: var(--ag-paper); color: var(--ag-ink); color-scheme: light; text-align: center;
   transform-origin: 0 0; transform: scale(tan(atan2(var(--shown), var(--sheet-w)))); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .certificate-mark { width: 72px; fill: currentColor; }
 .certificate-ring { width: 100%; max-height: 100%; min-height: 0; align-self: center; }
-.certificate-shut { fill: none; stroke: color-mix(in srgb, var(--ag-ink) 30%, var(--ag-paper)); }
+.certificate-shut { fill: none; stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }
 .certificate-done { fill: var(--ag-ink); }
 .certificate-caps { fill: none; stroke: var(--ag-ink); stroke-width: 2; }
 .certificate-ticks { fill: none; stroke: var(--ag-ink); }
@@ -96,7 +96,7 @@ const dots = computed(() => STAGES.filter(stage => !isDone(stage.id)).map(({ lev
 .certificate-tools input::placeholder { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); opacity: 1; }
 /* Wide or low: the sheet on the axis, its tools in the room beside it. */
 @container (min-aspect-ratio: 6 / 5) {
-  .certificate[data-paper] > * { --edge: var(--ag-margin); --shown: min(100cqw - 520px, (100cqh - 32px) * var(--ratio), var(--sheet-w)); }
+  .certificate[data-paper] > * { --edge: var(--ag-edge); --shown: min(100cqw - 520px, (100cqh - 32px - env(safe-area-inset-bottom)) * var(--ratio), var(--sheet-w)); }
   .certificate-tools { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: min(280px, (100cqw - var(--shown)) / 2 - var(--edge) - 24px); }
   .certificate-tools > :not(.ink-button) { width: 100%; }
   .certificate-tools > .ink-button { padding-bottom: 0; min-height: var(--high); }

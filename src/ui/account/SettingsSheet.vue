@@ -19,7 +19,7 @@
     </template>
     <template v-else-if="level === 'board'">
       <div class="sheet-line"><span>{{ t('set.mode') }}</span><Segments small :model-value="session.settings.mode" :label="t('set.mode')" :options="MODES.map(value => ({ value, label: t(`mode.${value}`) }))" @update:model-value="setSetting('mode', $event)" /></div>
-      <label v-for="key in PLAY" :key="key" class="sheet-line" data-two><span>{{ t(`set.${key}`) }}<small>{{ t(`set.${key}Says`) }}</small></span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
+      <label v-for="key in PLAY" :key="key" class="sheet-line" data-two><span><span :id="`set-${key}`">{{ t(`set.${key}`) }}</span><small :id="`set-${key}-says`">{{ t(`set.${key}Says`) }}</small></span><Switch :aria-labelledby="`set-${key}`" :aria-describedby="`set-${key}-says`" :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
       <label v-for="key in BOARD" :key="key" class="sheet-line"><span>{{ t(`set.${key}`) }}</span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
     </template>
     <!-- One under the other, because thirteen fields have no room beside each other on a phone. -->

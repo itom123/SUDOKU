@@ -79,6 +79,10 @@ class WorkflowTests(unittest.TestCase):
         for workflow in (CI, APPROVAL):
             self.assertIn("  cancel-in-progress: true\n", workflow)
 
+    def test_one_commit_gets_one_run_for_its_approval(self):
+        # Marking a draft as ready brings no new commit. A run for it cancelled the one that waited, and the merge was blocked for good.
+        self.assertIn("    types: [opened, synchronize, reopened]\n", APPROVAL)
+
     def test_the_rules_for_an_approval_come_from_main(self):
         inspect = jobs(APPROVAL)["inspect"]
         self.assertLess(inspect.index("ref: main\n"), inspect.index("owner_only.py"))

@@ -51,6 +51,7 @@ import { nextStage, placeOf } from '../../game/campaign.ts'
 import { notePenOf, type Pen } from '../../game/game.ts'
 import { addressOf } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
+import { useGate } from '../account/gate.ts'
 import { go } from '../app/router.ts'
 import { askSettings, session, setSetting, sheet } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
@@ -102,6 +103,7 @@ const layout = useLayout(shape), wide = computed(() => layout.value.name === 'wi
 const under = computed(() => (layout.value.name !== 'stack' || !layout.value.phone || !(large || (shape.n > 9 && layout.value.narrow)) ? undefined : large && layout.value.lens ? 'lens' : 'line'))
 const page = useTemplateRef('page'), board = useTemplateRef('board'), place = useTemplateRef('place'), tools = useTemplateRef('tools'), pane = useTemplateRef<{ focus(): void }>('pane')
 
+useGate()
 /** The list of the keys lies over the board. */
 const listed = ref(false)
 /** The ring turns from the last board to this one. */

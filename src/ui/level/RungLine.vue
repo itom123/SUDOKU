@@ -22,7 +22,7 @@ const asked = ref(false)
 function turn(by: 1 | -1): void { if (!RUNGS[props.rung - 1 + by]) return; asked.value = true; emit('turn', by) }
 </script>
 <style>
-.rung-line { display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; white-space: nowrap; cursor: default; }
+.rung-line { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; cursor: default; }
 .rung-line b { font-weight: 600; }
 /* As wide as its longest words in this language, so that no arrow moves away from the finger that presses it once more. */
 .rung-line > p { display: flex; justify-content: center; gap: 8px; min-width: calc(15ch + 8px); }
@@ -33,7 +33,7 @@ function turn(by: 1 | -1): void { if (!RUNGS[props.rung - 1 + by]) return; asked
 .rung-line > button[aria-disabled] { color: color-mix(in srgb, currentColor var(--ag-ink-off-share), transparent); cursor: default; }
 .rung-line > button:focus-visible { outline-offset: -4px; }
 @media (hover: hover) { .rung-line > button:not([aria-disabled]):hover { background: var(--ag-hover); } }
-.rung-line[data-tall] { width: max-content; margin: 8px 0 0 -12px; justify-content: flex-start; font-size: 14px; line-height: 20px; pointer-events: auto; }
+.rung-line[data-tall] { width: max-content; margin: 8px 0 0 -12px; justify-content: flex-start; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); pointer-events: auto; }
 .rung-line[data-tall] > button:first-child { justify-content: flex-start; padding-left: 12px; }
 .rung-line[data-tall] > p { display: grid; justify-content: start; gap: 0; min-width: 8ch; }
 .rung-line[data-tall] > p:lang(zh) { min-width: 6.5ch; }

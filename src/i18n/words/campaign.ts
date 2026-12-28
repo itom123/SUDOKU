@@ -7,6 +7,8 @@ export const campaign = area({
     'hub.play': 'Play', 'hub.continue': 'Continue', 'hub.again': 'Play again', 'hub.closed': 'Closed', 'hub.new': 'new', 'hub.best': 'best {time}',
     'hub.level': 'Finish one more board of level {before}, or solve {first}|Finish {n} more boards of level {before}, or solve {first}', 'hub.stage': 'Finish one more board of this level|Finish {n} more boards of this level',
     'state.locked': 'closed', 'state.open': 'not started', 'state.started': 'in progress', 'state.done': 'done with help', 'state.clean': 'done without help',
+    // Before the title of a closed board, for ears. It ends as a sentence does before the next one.
+    'halt.closed': '{id}, closed. ',
     // A level
     'level.name': 'Level {n}', 'level.beside': 'Levels beside this one', 'level.asks': 'Techniques of this level', 'level.start': 'Play {id}', 'level.goOn': 'Continue {id}',
     // The daily boards: which of a day's twelve the player gets, and why
@@ -27,6 +29,7 @@ export const campaign = area({
     'hub.play': '开始', 'hub.continue': '继续', 'hub.again': '再玩一次', 'hub.closed': '未解锁', 'hub.new': '新题', 'hub.best': '最快 {time}',
     'hub.level': '第 {before} 关再完成 {n} 题，或解出 {first}', 'hub.stage': '本关再完成 {n} 题',
     'state.locked': '未解锁', 'state.open': '未开始', 'state.started': '进行中', 'state.done': '已完成', 'state.clean': '独立完成',
+    'halt.closed': '{id}，未解锁。',
     'level.name': '第 {n} 关', 'level.beside': '相邻关卡', 'level.asks': '本关用到的技巧', 'level.start': '开始 {id}', 'level.goOn': '继续 {id}',
     'days.played': '游玩天数', 'days.opens': '{day}开放', 'days.none': '没有题目', 'days.today': '回到今天', 'days.offline': '没有网络',
     'days.level': '难度 {n}', 'days.fits': '适合你', 'days.start': '起步', 'days.fixed': '已固定', 'days.chosen': '自选', 'days.begun': '进行中', 'days.done': '已完成', 'days.easier': '简单一点', 'days.harder': '难一点',
@@ -42,6 +45,7 @@ export const campaign = area({
     'hub.play': '시작', 'hub.continue': '이어하기', 'hub.again': '다시 하기', 'hub.closed': '잠김', 'hub.new': '새 판', 'hub.best': '최고 기록 {time}',
     'hub.level': '{first}을 풀거나 레벨\u00a0{before}에서 {n}판을 더 풀면 열립니다', 'hub.stage': '이 레벨에서 {n}판을 더 풀면 열립니다',
     'state.locked': '잠김', 'state.open': '시작 전', 'state.started': '진행 중', 'state.done': '도움 받아 완료', 'state.clean': '도움 없이 완료',
+    'halt.closed': '{id}, 잠김. ',
     'level.name': '레벨 {n}', 'level.beside': '이웃 레벨', 'level.asks': '이 레벨에 필요한 기법', 'level.start': '{id} 시작', 'level.goOn': '{id} 이어하기',
     'days.played': '플레이한 날', 'days.opens': '{day}에 열립니다', 'days.none': '판 없음', 'days.today': '오늘로 돌아가기', 'days.offline': '인터넷 연결 없음',
     'days.level': '레벨 {n}', 'days.fits': '나에게 맞춤', 'days.start': '여기서 시작', 'days.fixed': '고정', 'days.chosen': '직접 선택', 'days.begun': '진행 중', 'days.done': '완료', 'days.easier': '더 쉽게', 'days.harder': '더 어렵게',

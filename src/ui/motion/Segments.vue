@@ -44,7 +44,7 @@ function move(event: KeyboardEvent) {
    side by side, 0 one under the other; then --columns is 1fr. */
 .segments { --beside: 1; --columns: repeat(var(--count), minmax(0, 1fr)); --line: 1px; position: relative; display: inline-grid; grid-template-columns: var(--columns); grid-auto-rows: 1fr; border: var(--line) solid var(--ag-ink); background: var(--ag-paper); }
 .segments[data-bare] { --line: 0px; border: 0; }
-.segments-field { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 16px; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; text-align: center; white-space: nowrap; }
+.segments-field { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 16px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 600; letter-spacing: 0; text-align: center; white-space: nowrap; }
 .segments[data-small] .segments-field { min-height: 30px; }
 button.segments-field { position: relative; }
 /* The target is at least 44 high. */

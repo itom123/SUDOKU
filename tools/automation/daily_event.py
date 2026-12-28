@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The hands of the daily event: it makes the boards of the coming days in a clone of its own and sends them as a pull request.
+"""The hands of the half-monthly event: it makes the boards of the coming days in a clone of its own and sends them as a pull request.
 
 begin     a fresh clone of main, the missing days, the calibration, the proof of every file, and a picture of each new day
 replace   another board for one rung of a coming day, for the case that its figure is no good
 finish    proves everything once more and opens the pull request, which merges by itself when CI is green
-cover     begin and finish in one, without a look at the pictures, but only when the stock runs low because nights were missed.
+cover     begin and finish in one, without a look at the pictures, but only when the stock runs low because an event was missed.
           The fixing agent asks for it (issues.py)
 
-What happens in between, looking at the pictures, is the part of whoever runs the event (docs/DAILY.md, "The daily event").
+What happens in between, looking at the pictures, is the part of whoever runs the event (docs/DAILY.md, "The event, twice a month").
 """
 from __future__ import annotations
 
@@ -23,9 +23,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto_sync as base
 import issues
 
-AHEAD = 14
-LOW = 10
-ENSURE_SECONDS = 25 * 60
+# The event comes on the 1st and the 16th, at most 16 days apart. Each time it adds half a month, and half a month is left when it comes.
+AHEAD = 31
+# Lower than what is left on the day of an event, so that the look at the figures comes first.
+LOW = 8
+ENSURE_SECONDS = 60 * 60
 ONE_CALL_SECONDS = 180
 MORE_TO_DO = 2
 DAY = re.compile(r"daily/\d{4}/(\d{4}-\d\d-\d\d)\.json")
@@ -63,7 +65,7 @@ def days_in(names: list[str]) -> list[str]:
 
 
 def waiting() -> int | None:
-    """A pull request of an earlier night that has not merged yet. A second one beside it would make the same days again."""
+    """A pull request of an earlier event that has not merged yet. A second one beside it would make the same days again."""
     return next((pull["number"] for pull in issues.open_pulls() if issues.is_daily(pull)), None)
 
 
@@ -71,7 +73,7 @@ def calibrate() -> str:
     """The factors of the par times, from what players really needed. The boards do not depend on it, so trouble here stops nothing."""
     try:
         base.run([base.find_exe("npm.cmd" if sys.platform == "win32" else "npm"), "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=issues.clone(), timeout=600)
-        (issues.clone() / MEASURED).parent.mkdir(parents=True, exist_ok=True)  # Git does not have it, and the clone is new every night.
+        (issues.clone() / MEASURED).parent.mkdir(parents=True, exist_ok=True)  # Git does not have it, and the clone is new every time.
         measured = said(node("tools/daily.ts", "measure", MEASURED))
         return measured + "\n" + said(node("tools/daily.ts", "calibrate", MEASURED))
     except (RuntimeError, OSError) as exc:
@@ -82,7 +84,7 @@ def calibrate() -> str:
 def begin() -> str:
     number = waiting()
     if number:
-        return "Pull request #%d of an earlier night is still open. Nothing to do: the stock bridges the time, and the fixing agent looks after it." % number
+        return "Pull request #%d of an earlier event is still open. Nothing to do: the stock bridges the time, and the fixing agent looks after it." % number
     issues.prepare(issues.DAILY_BRANCH + datetime.now(timezone.utc).strftime("%Y-%m-%d"), "origin/main")
     lines = ["Before: " + said(node("tools/daily.ts", "status"))]
     until_done("ensure", "--ahead", str(AHEAD))
@@ -111,7 +113,7 @@ def finish(note: str = "") -> str:
         return "Nothing has changed, so there is no pull request."
     others = [name for name in names if not name.startswith("daily/") and name != FACTORS]
     if others:
-        raise SystemExit("Not sent. The daily event changes only daily/ and %s, but here is also: %s" % (FACTORS, ", ".join(others[:5])))
+        raise SystemExit("Not sent. The event changes only daily/ and %s, but here is also: %s" % (FACTORS, ", ".join(others[:5])))
     if note and base.text_reasons(note):
         raise SystemExit("Not sent. The note holds something private; leave it out.")
     proof = said(node("tools/daily.ts", "check"))
@@ -139,7 +141,7 @@ def cover() -> str:
     said = begin()
     if waiting():
         return said
-    return finish("The nightly event had not run for some days, so nobody has looked at these figures.")
+    return finish("The event had not run when it was due, so nobody has looked at these figures.")
 
 
 def main(argv: list[str] | None = None) -> int:

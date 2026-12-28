@@ -191,7 +191,7 @@ Replaced from report 03: "Tough" (nobody can tell it from Hard), "Elite" (unclea
  {"level":6,"en":"Joseon Korea, about 1700. Choi Seok-jeong, a chief minister, overlays two nine by nine squares. No digit repeats in a row or column, and no pair repeats at all. Euler is more than sixty years away.",
   "zh":"约 1700 年，朝鲜王朝。领议政崔锡鼎叠合两个九阶方阵：每行每列数字不重复，数对也无一重复。比欧拉早六十多年。",
   "ko":"1700년 무렵, 조선. 영의정 최석정이 9×9 방진 둘을 겹쳤다. 어느 행, 어느 열에도 같은 숫자가 없고, 같은 짝도 없다. 오일러보다 60여 년 앞선다."},
- {"level":7,"en":"St Petersburg, 8 March 1779. Euler asks for 36 officers, six ranks from six regiments, in a square with no repeats. He believes it impossible. In 1901 Gaston Tarry proves it.",
+ {"level":7,"en":"St Petersburg, 8 March 1779. Euler asks for a square of 36 officers, six ranks from six regiments. No row or column may repeat either. He believes it impossible. In 1901 Gaston Tarry proves it.",
   "zh":"1779 年 3 月 8 日，圣彼得堡。六个团、六种军衔，三十六名军官能否排成行列都不重复的方阵？欧拉认为不能。1901 年，加斯顿·塔里证明了这一点。",
   "ko":"1779년 3월 8일, 상트페테르부르크. 여섯 연대, 여섯 계급의 장교 36인을 겹치지 않게 세울 수 있을까. 오일러는 불가능하다고 보았고, 1901년 가스통 타리가 증명했다."},
  {"level":8,"en":"Paris, 6 July 1895. La France prints a \"diabolical magic square\" by B. Meyniel. Its answer holds 1 to 9 once in every row, column and box, though the paper drew no boxes.",
@@ -211,6 +211,8 @@ Replaced from report 03: "Tough" (nobody can tell it from Hard), "Elite" (unclea
   "ko":"지금. 첫 방진은 어느 줄을 더해도 15였다. 마지막 방진은 너비가 15칸이고, 마지막 기호 F가 곧 15다. 이런 판이 모두 몇 개인지는 아직 알려지지 않았다."}
 ]
 ```
+
+Level 7, English, 27 December: the first sentence is two now, because a narrow head of a level has room for one of four short lines. No fact has changed.
 
 ### 5.4 Good names left over (stages, achievements, daily puzzles)
 

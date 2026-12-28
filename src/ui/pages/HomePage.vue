@@ -1,7 +1,7 @@
 <template>
   <main class="screen home" :data-zone="zoneOf(board.level)">
     <h1 class="sr-only">{{ t('game') }}</h1>
-    <Instrument :marks="marks" :at="at" :name="pick(text.name)" :big="board.id" :shares="[levelShare(board.level), workOn(board.id).share]" :left="[pick(text.rank), `${size} × ${size}`]" :right="[pick(text.year), pick(text.place)]"
+    <Instrument :marks="marks" :at="at" :name="pick(text.name)" :big="board.id" :shares="[levelShare(board.level), workOn(board.id).share]" :left="[pick(text.rank), `${size} × ${size}`]" :right="[pick(text.year), pick(text.place)]" :brief="[pick(text.brief?.year ?? text.year), pick(text.brief?.place ?? text.place)]"
       :hub="hubFor(shown.id)" :words="words" :score="{ value: String(session.totals.done), over: t('home.of', { n: STAGES.length }), href: '/record', label: listed(session.totals.done, t('home.of', { n: STAGES.length }), t('record')) }"
       :label="t('home.ring')" :spoken="spoken" opens :open-label="`${board.id}. ${listed(t('level.name', { n: board.level }), pick(text.name))}`" @turn="turned = $event" @settle="seen = $event" @press="press" @name="go(`/level/${board.level}`)">
       <template #figure><BoardFigure :shape="shown.shape" :givens="shown.givens" :written="work.written" :full="work.share === 1" :shut="stateOf(shown.id) === 'locked'" ticks /></template>
@@ -18,16 +18,18 @@ import { STAGES } from '../../data/boards.ts'
 import { LEVEL_TEXTS, levelText } from '../../data/levels.ts'
 import { SHAPES } from '../../engine/shape.ts'
 import { listed, pick, t } from '../../i18n/index.ts'
-import { go } from '../app/router.ts'
+import { go, type Route } from '../app/router.ts'
 import { session, stateOf } from '../app/session.ts'
 import BoardFigure from '../instrument/BoardFigure.vue'
 import Instrument from '../instrument/Instrument.vue'
 import type { RingMark } from '../instrument/ring.ts'
-import { onDial } from '../level/passage.ts'
+import { dialShows, onDial } from '../level/passage.ts'
 import { hubFor, levelShare, timeOf, wayTo, workOn } from '../level/stage.ts'
 import { zoneOf } from '../level/zone.ts'
+import type { Part } from '../motion/transition.ts'
 
-defineOptions({ parts: ['number', 'name', 'figure'] })
+/** A board that has just been finished does not turn into the figure of the next one. */
+defineOptions({ parts: (other: Route): Part[] => (other.page === 'play' && other.stage !== dialShows() ? ['number', 'name'] : ['number', 'name', 'figure']) })
 
 /** Each mark is as long as its board is hard, on a logarithmic scale from the lightest of the 144 to the heaviest. */
 const work144 = STAGES.map(stage => Math.log(stage.effort)), least = Math.min(...work144), most = Math.max(...work144)

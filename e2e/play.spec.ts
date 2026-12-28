@@ -4,6 +4,21 @@ import { LOCALES } from '../src/i18n/index.ts'
 import { faultsOf, resizeTo } from './look.ts'
 import { boardOf, expect, needle, open, readBoard, solve, speak, test } from './stand.ts'
 
+test.use({ who: 'player' })
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`what the player writes is blue, and what was given is ink, on ${colorScheme} paper`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await open(page, '/play/1-1')
+    const { givens, solution } = boardOf('1-1'), cell = givens.indexOf('.')
+    await page.locator(`[role=gridcell][data-cell="${cell}"]`).focus()
+    await page.keyboard.press(solution[cell]!)
+    const colourOf = (sign: string) => page.locator(`svg > .board-sign${sign}`).first().evaluate(one => getComputedStyle(one).fill.match(/\d+/g)!.slice(0, 3).map(Number) as [number, number, number])
+    const [red, green, blue] = await colourOf(`[data-cell="${cell}"]`)
+    expect(blue).toBeGreaterThan(Math.max(red, green) + 50)
+    expect(await colourOf('[data-given]:not([data-tone])')).toEqual(colorScheme === 'dark' ? [255, 255, 255] : [0, 0, 0])
+  })
+
 test('a board is solved with the keyboard, and the next one is offered', async ({ page }) => {
   await open(page, '/play/1-1')
   await expect.poll(() => readBoard(page)).toBe(boardOf('1-1').givens)

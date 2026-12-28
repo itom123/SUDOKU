@@ -66,9 +66,9 @@ function burst(index: number) {
 }
 
 /** A random sign for a glyph on this frame; stable within a frame so a re-render shows the same sign. */
-export function glitchSign(tick: number, seat: number): string {
+export function glitchSign(tick: number, seat: number, signs = GLITCH_SIGNS): string {
   const n = Math.abs(Math.sin((tick + 1) * 12.9898 + seat * 78.233) * 43758.5453)
-  return GLITCH_SIGNS[Math.floor((n - Math.floor(n)) * GLITCH_SIGNS.length)]!
+  return signs[Math.floor((n - Math.floor(n)) * signs.length)]!
 }
 
 export function useGlitchClock(): Ref<GlitchFrame> {

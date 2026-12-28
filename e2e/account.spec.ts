@@ -26,11 +26,50 @@ test('a board that was left on one device goes on on another', async ({ page, de
   await expect.poll(() => readBoard(other)).toBe(board)
 })
 
-test('what a guest has played goes into the account', async ({ page, device }) => {
+test.describe('whoever comes without an account', () => {
+  test.use({ who: 'stranger' })
+  test('is asked to sign in at once, and plays no board before', async ({ page }) => {
+    const sheet = page.getByRole('dialog'), name = sheet.locator('input[name=username]')
+    await open(page, '/')
+    await expect(name).toBeVisible()
+    // He may look round, and is not asked on every page.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('main.home')).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    // A board asks again. Without an account the way leads home.
+    await open(page, '/play/1-1')
+    await expect(name).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('main.home')).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    // Who signs in there plays there.
+    await open(page, '/play/1-1')
+    await expect(name).toBeVisible()
+    await signIn(page, newPlayer())
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/play\/1-1$/)
+    await solve(page, '1-1', 1)
+    expect((await readBoard(page)).slice(0, 9)).toBe(boardOf('1-1').solution.slice(0, 9))
+  })
+  test('is asked by a board that is opened by hand as well', async ({ page }) => {
+    await open(page, '/')
+    await page.keyboard.press('Escape')
+    await open(page, `/open#${boardOf('3-6').givens}`)
+    await page.getByRole('button', { name: /^Play/ }).click()
+    await expect(page.getByRole('dialog').locator('input[name=username]')).toBeVisible()
+  })
+})
+
+test('what was played here before there was an account goes into it', async ({ page, device }) => {
   const player = newPlayer()
-  await open(page, '/play/1-1')
-  await solve(page, '1-1')
-  await expect(page.getByRole('button', { name: /1-2/ })).toBeVisible()
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ag-sudoku:v1:who')) return
+    const records = [{ stage: '1-1', first: Date.now() - 60_000, best: 400_000, clean: true, plays: 1, hints: 0 }]
+    localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records, games: [], settings: null }))
+  })
   await open(page, '/')
   const stored = synced(page, '1-1')
   await signIn(page, player)
@@ -97,4 +136,44 @@ test('a wrong password says so, and the player stays a guest', async ({ page, al
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(await account(page)).not.toContainText('Test Player')
+})
+
+test.describe('what cannot be undone', () => {
+  test.use({ who: 'guest' })
+  test('two quick presses on the line that deletes everything only ask', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // a sheet stands at once
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('kept')) return
+      sessionStorage.setItem('kept', '1')
+      localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records: [1, 2, 3].map(n => ({ stage: `1-${n}`, first: 1, best: 300_000, clean: true, plays: 1 })), games: [], settings: null }))
+    })
+    await open(page, '/')
+    const records = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ag-sudoku:v1:guest') ?? '{}') as { records?: object[] }).records?.length ?? 0)
+    const last = page.locator('dialog button.sheet-line').last(), red = page.locator('dialog .sheet-foot > [data-crit]')
+    const ask = async () => { await page.locator('.top-marks button').click(); await page.locator('[data-level=data]').click(); await expect(last).toHaveText('Delete my data') }
+    // The question comes up over the line. Where the two cover each other, a finger meets first the one and then the other.
+    await ask()
+    const line = (await last.boundingBox())!
+    await last.click({ position: { x: 20, y: 20 } })
+    const button = (await red.boundingBox())!, x = Math.max(line.x, button.x) + 30, y = (Math.max(line.y, button.y) + Math.min(line.y + line.height, button.y + button.height)) / 2
+    test.skip(y <= button.y || x >= line.x + line.width, 'the button does not come up over the line here')
+    await page.keyboard.press('Escape')
+    for (const wait of [0, 120, 300]) {
+      await ask()
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(wait)
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(100)
+      await expect(red, `after ${wait} ms`).toBeVisible()
+      expect(await records(), `after ${wait} ms`).toBe(3)
+      await page.keyboard.press('Escape')
+    }
+    // Whoever has read the question deletes with one press.
+    await ask()
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(600)
+    await page.mouse.click(x, y)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await records()).toBe(0)
+  })
 })
