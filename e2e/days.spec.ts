@@ -12,7 +12,7 @@ import { zoneOf } from '../src/ui/level/zone.ts'
 import { startDev } from '../worker/test/dev.ts'
 import { faultsOf, resizeTo } from './look.ts'
 import { freePort } from './port.ts'
-import { expect, kept, needle, NO_NETWORK, open, readBoard, signIn, speak, test as base } from './stand.ts'
+import { expect, kept, needle, NO_NETWORK, open, PLAYER, readBoard, signIn, speak, test as base } from './stand.ts'
 
 const DIST = process.env.E2E_DIST ?? 'dist'
 /** What a browser says about a day that it cannot get. */
@@ -40,6 +40,7 @@ const test = base.extend<{ site: { origin: string; write(date: string, effort: n
     await server.close()
   },
 })
+test.use({ who: 'player' })
 /** What the game gets for a day: the effort of its first board, or null when nothing comes. */
 const ask = (page: Page, date: string): Promise<number | null> =>
   page.evaluate(date => fetch(`/daily/${date}.json`).then(answer => answer.json()).then(day => day.boards[0].effort as number, () => null), date)
@@ -102,10 +103,10 @@ test('the index is never kept, and nobody gets a solution', async ({ page, site,
 // The pages. Their calendar is that of the test, whenever this runs: the first days that there are, or a year later.
 
 const START = '2026-12-27', LATER = '2027-12-27'
-/** The page lives on this day from ten in the morning on, for a guest who has finished these boards, and has begun those. The days after the last file have the boards of earlier ones. */
+/** The page lives on this day from ten in the morning on, for a player who has finished these boards, and has begun those. The days after the last file have the boards of earlier ones. */
 async function live(page: Page, today: string, records: object[] = [], games: object[] = []): Promise<void> {
   await page.clock.install({ time: new Date(`${today}T10:00:00Z`) })
-  await page.addInitScript(([records, games]) => { if (!localStorage.getItem('ag-sudoku:v1:guest')) localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records, games, settings: null })) }, [records, games] as const)
+  await page.addInitScript(([name, records, games]) => { if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify({ records, games, settings: null })) }, [`ag-sudoku:v1:p${PLAYER.id}`, records, games] as const)
 }
 const record = (stage: string, date: string, best = 400_000) => ({ stage, first: Date.parse(`${date}T12:00:00Z`), best, clean: true, plays: 1, hints: 0 })
 const played = (dates: readonly string[], rung = 3) => dates.map(date => record(`d-${date}-${rung}`, date))
@@ -470,6 +471,8 @@ test.describe('on a slow line', () => {
   })
 })
 
+test.describe('with the server', () => {
+test.use({ who: 'guest' })
 test('the ranking of a day takes the first board of it, and none when the day is over', async ({ page, site, browserName }) => {
   test.skip(browserName === 'webkit', 'one browser that plays three whole boards is enough')
   test.slow()
@@ -482,9 +485,12 @@ test('the ranking of a day takes the first board of it, and none when the day is
     await fill(page, dayBoard('2026-12-21', rung))
     await expect(page.locator('.play-done')).toBeVisible()
   }, rank = page.locator('.play-done-rank'), line = page.locator('.play-done-line')
-  // What a guest does stands in no ranking. So after the sign-in his next board is the first one that counts, and nothing says the contrary.
-  await finish(today, 1)
-  await expect(rank).toHaveCount(0)
+  // What was played here before there was an account stands in no ranking. So after the sign-in his next board is the first one that counts, and nothing says the contrary.
+  await page.addInitScript(stage => {
+    if (localStorage.getItem('ag-sudoku:v1:who')) return
+    const records = [{ stage, first: Date.now() - 60_000, best: 400_000, clean: true, plays: 1, hints: 0 }]
+    localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records, games: [], settings: null }))
+  }, `d-${today}-1`)
   await open(page, `${site.origin}/daily`)
   await signIn(page, 'ada', 'analytical-engine-1843')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -501,6 +507,7 @@ test('the ranking of a day takes the first board of it, and none when the day is
   await finish(over, 1)
   await expect(line).toHaveText('This day is over. The board counts for you, but in no ranking.')
   await expect(rank).toHaveCount(0)
+})
 })
 
 test('the way on to a day of another year is whole on a phone, in every language', async ({ page, isMobile, browserName }) => {

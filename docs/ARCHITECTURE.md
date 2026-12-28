@@ -52,7 +52,7 @@ Players sign in with the account they already have at `library.a-v-a-n-t-g-a-r-d
 
 After sign-in the game needs the library no more: play and saves go on when that server is off. New accounts are made at the library (it works by invitation), so the sign-in sheet links to `https://library.a-v-a-n-t-g-a-r-d-e.com/waitlist` and `/forgot-password`.
 
-**Without an account** the whole game can be played; progress then stays in this browser. At the first sign-in the guest progress is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
+**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
 
 ## Server contract
 
@@ -126,7 +126,7 @@ One ranking for all players. It shows who leads and how they play. The score fol
 - `src/game/score.ts` (the formula) and `src/game/run.ts` (the record of a run) decide the score. **Browser and server use the same two files.** The number of the server counts.
 - **Modes.** `strict` x 1.25: the game says nothing (policy `off`, no hint, no check, no filled-in notes). `classic` x 1: broken rules are shown. `guided` x 0.6: hints, check, filled-in notes, wrong digits marked at once if the player wants. The mode is chosen before the first digit and remembered. During a run it can only step down; an act that needs more help asks once with its consequence: `A hint makes this run guided (x 0.6).`
 - **The record.** The game page keeps a `Run` beside the `Game`: after every act `run = follow(run, before, after, by)`, also for undo and redo; a hint goes through `withHint`. Both are saved together with `joinRun(packGame, run)` and read with `splitRun`. So a run goes on from another device. `state` in the sync contract may now hold a tilde; the limit stays 16 kB (drop undo steps first, then the run, never the position).
-- **At the end** the browser computes the score for the finished screen at once and hands the run to an outbox in the store (at most 50 runs, kept until the server has answered). Guests keep their score on the device; their runs are not sent and do not count later.
+- **At the end** the browser computes the score for the finished screen at once and hands the run to an outbox in the store (at most 50 runs, kept until the server has answered). Scores of a guest from before accounts were needed stay on the device; those runs are not sent and do not count later.
 
 | Route | Body | Answer |
 |---|---|---|

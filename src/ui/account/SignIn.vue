@@ -24,7 +24,8 @@ import Icon from '../parts/Icon.vue'
 import SecurityCheck from './SecurityCheck.vue'
 import Sheet from './Sheet.vue'
 
-const emit = defineEmits<{ close: [] }>()
+/** `close`: the player leaves it. `done`: he is signed in. */
+const emit = defineEmits<{ close: []; done: [] }>()
 const LIBRARY = 'https://library.a-v-a-n-t-g-a-r-d-e.com'
 /** On a touch screen the keyboard would cover the sheet before anyone has read it. */
 const fine = matchMedia('(pointer: fine)').matches
@@ -46,7 +47,7 @@ async function submit() {
   const turnstileToken = await tokenOf()
   const refused = turnstileToken ? await signIn({ identifier: identifier.value.trim(), password: password.value, turnstileToken }) : null
   busy.value = false
-  if (turnstileToken && !refused) { emit('close'); toast(t(brought ? 'signedInMerged' : 'signedIn', { name: session.player?.displayName ?? '' }), { ms: brought ? 6000 : 4000 }); return }
+  if (turnstileToken && !refused) { emit('done'); toast(t(brought ? 'signedInMerged' : 'signedIn', { name: session.player?.displayName ?? '' }), { ms: brought ? 6000 : 4000 }); return }
   if (refused) { message.value = `refused.${refused}`; check.value?.renew() }
   else if (check.value?.state === 'blocked') check.value.point()
   else message.value = 'needCheck'

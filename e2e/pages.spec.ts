@@ -19,7 +19,9 @@ async function faultsIn(page: Page, sizes: readonly (readonly [number, number])[
   return [...where].map(([fault, at]) => `${fault}  [${at.length === sizes.length ? 'every size' : at.join(', ')}]`)
 }
 
-for (const [path, oneScreen] of Object.entries(PAGES)) for (const { value: locale } of LOCALES)
+for (const [path, oneScreen] of Object.entries(PAGES)) for (const { value: locale } of LOCALES) test.describe(() => {
+  // A board opens only for somebody who is signed in.
+  test.use({ who: path.startsWith('/play') ? 'player' : 'guest' })
   test(`${path} in ${locale}`, async ({ page, browserName, isMobile }) => {
     await speak(page.context(), locale)
     if (browserName === 'chromium') await watchShifts(page)
@@ -37,6 +39,7 @@ for (const [path, oneScreen] of Object.entries(PAGES)) for (const { value: local
     faults.push(...(await faultsOf(page, { oneScreen })).filter(fault => fault.includes('pale')).map(fault => `dark: ${fault}`))
     expect(faults).toEqual([])
   })
+})
 
 for (const { value: locale } of LOCALES)
   test(`the longest names on the ring in ${locale}`, async ({ page, isMobile }) => {
