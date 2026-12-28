@@ -1,4 +1,4 @@
-import type { BrowserContextOptions, Page } from '@playwright/test'
+import type { BrowserContext, BrowserContextOptions, Page } from '@playwright/test'
 import { LOCALES } from '../src/i18n/index.ts'
 import { handOn } from './hand.ts'
 import { faultsOf, resizeTo } from './look.ts'
@@ -30,9 +30,12 @@ const progress = (page: Page, whose = `p${PLAYER.id}`): Promise<unknown> => page
   const records = [1, 2, 3, 4, 5].map(stage => ({ stage: `3-${stage}`, first: stage * 86_400_000, best: 600_000 + stage, clean: true, plays: 1 }))
   localStorage.setItem(name, JSON.stringify({ records, games: [], settings: null }))
 }, `ag-sudoku:v1:${whose}`)
-type Device = (options?: BrowserContextOptions) => ReturnType<Page['context']> | Promise<ReturnType<Page['context']>>
 /** A page on another phone, where the player has signed in as well, or where nobody has. */
-async function phoneOf(device: Device, options: BrowserContextOptions, who: 'player' | 'guest' = 'player'): Promise<Page> { const context = await device(options); await letIn(context, who); return context.newPage() }
+async function phoneOf(device: (options: BrowserContextOptions) => Promise<BrowserContext>, options: BrowserContextOptions, who: 'player' | 'guest' = 'player'): Promise<Page> {
+  const context = await device(options)
+  await letIn(context, who)
+  return context.newPage()
+}
 /** Two fingers enlarge what lies on top, and one finger moves it. */
 async function enlarges(page: Page, hand: Awaited<ReturnType<typeof handOn>>, what: string): Promise<void> {
   await rest(page)
