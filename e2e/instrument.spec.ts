@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
 import { boardOf, expect, needle, open, solve, test } from './stand.ts'
 
+test.use({ who: 'player' })
+
 /** Everything takes ten times as long, so that a movement can be looked at while it runs. */
 const slowly = (page: Page) => page.addInitScript(() => {
   const add = () => { const style = document.createElement('style'); style.textContent = ':root { --ag-fast-02: 1100ms !important; --ag-moderate-01: 1500ms !important; --ag-moderate-02: 2400ms !important; --ag-slow-01: 4000ms !important }'; document.documentElement.append(style) }

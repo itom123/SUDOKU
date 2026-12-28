@@ -2,7 +2,7 @@
 
 [![The game's ring of 144 boards](public/share.png)](https://sudoku.a-v-a-n-t-g-a-r-d-e.com)
 
-**Play it at [sudoku.a-v-a-n-t-g-a-r-d-e.com](https://sudoku.a-v-a-n-t-g-a-r-d-e.com).** The whole game can be played without an account.
+**Play it at [sudoku.a-v-a-n-t-g-a-r-d-e.com](https://sudoku.a-v-a-n-t-g-a-r-d-e.com).** You need an account to play.
 
 - **A campaign** of twelve levels with twelve boards each, from medium to grandmaster, and from 9 x 9 to 15 x 15.
 - **Boards for every day**, in twelve strengths. The game offers the one that fits the player.
@@ -18,7 +18,7 @@ You need Node 24 or newer. The game itself is Vue 3 and TypeScript; the server i
 | Command | What it does |
 |---|---|
 | `npm install` | Fetches the packages |
-| `npm run dev` | The game on http://localhost:5177, without a server: play as a guest |
+| `npm run dev` | The game on http://localhost:5177, without a server: every page, but nobody can sign in, so no board can be played |
 | `npm run typecheck`, `npm test` | Types, and the tests of the logic, the rules, the server and the parts |
 | `npm run build` | Writes the game to `dist/` |
 | `node worker/test/dev.ts` | The built game with the real server code, made-up accounts and an empty database |
@@ -100,7 +100,7 @@ The other tools say at their top how they are used.
 
 ## Accounts
 
-Players sign in with their account of the library at library.a-v-a-n-t-g-a-r-d-e.com, a separate service. The game only uses its public sign-in, keeps no password and no e-mail address, and changes nothing there. Without an account the progress stays in the browser.
+Players sign in with their account of the library at library.a-v-a-n-t-g-a-r-d-e.com, a separate service. The game only uses its public sign-in, keeps no password and no e-mail address, and changes nothing there. Without an account one can look round, but not play.
 
 ## Notices
 

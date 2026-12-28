@@ -11,7 +11,27 @@ export const newPlayer = (): string => `player-${randomUUID()}`
 
 /** Errors that the test expects. */
 type Allow = (error: RegExp) => void
-export const test = base.extend<{ allow: Allow; device: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
+/**
+ * Who opens the game. `guest`: nobody is signed in, and the tab has asked for it already. `stranger`: the same, and it has not.
+ * `player`: he has signed in before, and the server does not answer, so that he plays with what lies in this browser alone.
+ */
+type Who = 'guest' | 'stranger' | 'player'
+/** The one that `player` stands for. */
+export const PLAYER = { id: 'e2e', username: 'e2e', displayName: 'Test Player' }
+export const test = base.extend<{ allow: Allow; who: Who; enter: void; device: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
+  who: ['guest', { option: true }],
+  enter: [async ({ context, who }, use) => {
+    if (who !== 'stranger') await context.addInitScript(([who, player]) => {
+      try {
+        sessionStorage.setItem('ag-sudoku:asked', '1')
+        if (who !== 'player') return
+        if (!localStorage.getItem('ag-sudoku:v1:who')) localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(player))
+        const real = window.fetch
+        window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).startsWith('/api/') ? Promise.reject(new TypeError('No answer')) : real.call(window, input, init))
+      } catch { /* an empty page has no storage */ }
+    }, [who, PLAYER] as const)
+    await use()
+  }, { auto: true }],
   /** No page may write an error to the console or throw one. This holds for every test, asked for or not. */
   allow: [async ({ context }, use) => {
     const errors = watch(context), allowed: RegExp[] = []
@@ -51,11 +71,13 @@ export async function stands(page: Page): Promise<void> {
   await expect(page.locator('main.halt')).toHaveCount(0)
 }
 
-/** Signs in through the settings, as a player does. On localhost the sheet asks for no Turnstile. */
+/** Signs in as a player does: in the sheet that has opened by itself, or through the settings. On localhost the sheet asks for no Turnstile. */
 export async function signIn(page: Page, player: string, password = `password of ${player}`): Promise<void> {
-  await page.locator('.top-marks button').click()
-  await page.locator('button.settings-account').click()
   const sheet = page.getByRole('dialog')
+  if (!await sheet.locator('input[name=username]').isVisible()) {
+    await page.locator('.top-marks button').click()
+    await page.locator('button.settings-account').click()
+  }
   await sheet.locator('input[name=username]').fill(player)
   await sheet.locator('input[name=password]').fill(password)
   await sheet.locator('button[type=submit]').click()
