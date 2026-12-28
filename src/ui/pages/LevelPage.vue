@@ -153,6 +153,8 @@ const way = computed(() => wayTo(asked.value!))
 /* There the count stands on the line of the number, over the right end of the wall. The wall goes to both edges of the window, and the margin
    of the other pages would be taken from the figures of all its boards: so it is 24 here. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (min-height: 560px) { .level { --edge: 24px; } .level-title strong { position: absolute; right: var(--edge); bottom: 24px; font-size: 28px; line-height: 0.73; } }
+/* Beside so wide a square there is room for the line more that this can need in Safari, and no word stands alone in the last one. */
+@media (min-width: 900px) and (min-height: 560px) { .level-words > span { text-wrap: pretty; } }
 /* The head is never narrower than the longest name, of fourteen signs. The boards beside it do not hang under anything: they keep 16. */
 @media (max-height: 559px) and (min-width: 560px) {
   .level { --digit: 112px; --head: auto; --lines: 6; display: grid; grid-template: 44px minmax(0, 1fr) auto / minmax(calc(168px + var(--edge) + var(--ag-margin)), 30%) minmax(0, 1fr); }

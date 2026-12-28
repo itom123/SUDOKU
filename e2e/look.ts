@@ -172,16 +172,19 @@ export async function strangeFontsOf(page: Page): Promise<string[]> {
 
 /**
  * Gives the window another size and waits until the page has followed. How long that takes is not known: WebKit on Linux tells the
- * page some hundred milliseconds later. So the place of every part has to be the same in six frames, one after the other.
+ * page some hundred milliseconds later. So the place of every part has to be the same in six frames, one after the other. Only a frame
+ * that was drawn counts: after it a new observer reports, and by then the page has measured itself. In a test with a clock of its own
+ * requestAnimationFrame belongs to that clock, and on a slow computer six of its frames pass before one is drawn.
  */
 export async function resizeTo(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })
   await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
   await page.evaluate(async () => {
+    const drawn = () => new Promise<void>(done => { const eye = new IntersectionObserver(() => { eye.disconnect(); done() }); eye.observe(document.documentElement) })
     const places = () => [...document.querySelectorAll('body *')].map(e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round).join() }).join(';')
     const end = performance.now() + 3000
     for (let before = '', same = 0; same < 6 && performance.now() < end;) {
-      await new Promise(requestAnimationFrame)
+      await drawn()
       const now = places()
       same = now === before ? same + 1 : 0
       before = now

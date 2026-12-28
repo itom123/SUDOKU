@@ -102,6 +102,20 @@ test('the head and the foot of a level hold their words in every window', async 
   }
 })
 
+test('in a wide window the chapter of a level does not end in a line of one word', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a wide window')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const level of [12, 7, 9]) {
+    await open(page, `/level/${level}`)
+    const alone = await page.locator('.level-words > span').evaluate(chapter => {
+      const node = chapter.firstChild as Text, range = document.createRange(), last = node.data.trimEnd().lastIndexOf(' ') + 1
+      const top = (from: number, to: number) => { range.setStart(node, from); range.setEnd(node, to); return range.getBoundingClientRect().top }
+      return top(last, last + 1) > top(last - 2, last - 1) + 4
+    })
+    expect(alone, `level ${level}`).toBe(false)
+  }
+})
+
 test('the line under a name of two lines is as wide as its words', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a pointer that hovers')
   await page.setViewportSize({ width: 390, height: 844 })
