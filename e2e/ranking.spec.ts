@@ -230,15 +230,20 @@ test('however fast the views are chosen, the list changes less than three times 
   const { first, gaps, last } = await page.evaluate(async order => {
     const fields = document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]'), scores = () => Array.from(document.querySelectorAll('.ranking-list .rank-words > strong'), one => one.textContent).slice(0, 3).join(), begin = performance.now(), changes: number[] = []
     let says = scores(), presses = 0
+    // The moment at which the list has become another one, and not the frame that shows it: on a busy computer a frame comes late, and the one after it does not.
+    const eye = new MutationObserver(() => { if (scores() !== says) { says = scores(); changes.push(performance.now() - begin) } })
+    eye.observe(document.querySelector('.ranking-list')!, { childList: true, characterData: true, subtree: true })
     for (let now = begin; now - begin < 2400; now = performance.now()) {
       if (now - begin < 1600 && now - begin >= presses * 70) fields[order[presses++ % order.length]!]!.click()
       await new Promise(done => requestAnimationFrame(done))
-      if (scores() !== says) { says = scores(); changes.push(performance.now() - begin) }
     }
+    eye.disconnect()
     return { first: changes[0]!, gaps: changes.slice(1).map((at, i) => Math.round(at - changes[i]!)), last: order[(presses - 1) % order.length]! }
   }, [VIEWS.indexOf('day'), VIEWS.indexOf('week'), VIEWS.indexOf('all')])
   expect(first).toBeLessThan(150) // the first choice waits for nothing
-  expect(gaps.length).toBeGreaterThan(2); expect(Math.min(...gaps), String(gaps)).toBeGreaterThan(300) // 350, and a frame may be late
+  // They are 350 ms apart, less the time that the list before took to be made.
+  expect(gaps.length).toBeGreaterThan(2); expect(Math.min(...gaps), String(gaps)).toBeGreaterThan(250)
+  expect(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length, String(gaps)).toBeGreaterThan(1000 / 3)
   await expect(page.getByRole('radio').nth(last)).toBeChecked(); await expect(page.locator('.ranking-list')).toHaveAttribute('aria-busy', 'false')
 })
 
