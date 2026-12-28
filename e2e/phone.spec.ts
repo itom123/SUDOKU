@@ -1171,9 +1171,9 @@ test.describe('one hand', () => {
           await on.waitForTimeout(150)
           // The question stands under the picture, and on a phone on its side it has no more room than that.
           const cut = await on.locator('.play-done-hear > *').evaluateAll(parts => parts.flatMap(part => { const { left, right } = part.getBoundingClientRect(), room = part.closest('.play-done-field')!.getBoundingClientRect(); return left < room.left || right > room.right || part.scrollWidth > part.clientWidth + 1 ? [`"${part.textContent}" is cut`] : [] }))
-          // Every line of a sheet begins at the same edge, and where two share a row there is one edge more.
+          // Every line of a sheet begins at the same edge, and where two share a row there is one edge more. On its side a phone has two columns of such lines.
           const edges = await on.locator('dialog .sheet-line').evaluateAll(lines => [...new Set(lines.map(line => Math.round(line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft))))])
-          if (edges.length > 2) cut.push(`its lines begin at ${edges.join(', ')}`)
+          if (edges.length > (width > height ? 4 : 2)) cut.push(`its lines begin at ${edges.join(', ')}`)
           faults.push(...[...await covered(on, bars), ...cut].map(fault => `${name}, ${width} x ${height}: ${fault}`))
         }
       }

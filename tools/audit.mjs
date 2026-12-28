@@ -33,11 +33,12 @@ const settings = page => page.click('.top-marks button'), deeper = level => asyn
 const leave = async page => { await settings(page); await page.click('.settings-act') }
 /** Writes the last digit of a board that is nearly done. */
 const finish = async page => { await page.locator(`[role=gridcell][data-cell="${last}"]`).click({ force: true }); await page.keyboard.press(String(solution[last])); await page.locator('.play-done').waitFor() }
-const FINGER = { hasTouch: true, isMobile: true }, UPRIGHT = [[320, 568], [390, 844]]
+const toIcon = async page => { await settings(page); await page.click('dialog button.sheet-line:not([data-level], .settings-account)'); await page.locator('.icon-step').first().waitFor() }
+const FINGER = { hasTouch: true, isMobile: true }, IPHONE = { userAgent: devices['iPhone 15'].userAgent }, UPRIGHT = [[320, 568], [390, 844]]
 /**
  * The ways to the sheets that are opened from one page. `player`: somebody is signed in. `other`: his account has another copy of a
- * board that he has here. `cut`: nothing that he has done reaches his account. `guest`: somebody who is not signed in has done a board;
- * `nearly`: and another one but for its last digit. `phone`: the browser, where it is not the one of a computer. `bare`: no sheet opens, the
+ * board that he has here. `cut`: nothing that he has done reaches his account. `nearly`: he has done a board, and another one but for its
+ * last digit. `guest`: a board was done here before anybody had signed in. `phone`: the browser, where it is not the one of a computer. `bare`: no sheet opens, the
  * page itself has something else to show. `sizes`: where this can be seen, if that is not everywhere. On its side such a page has two
  * columns, and the lines and the axis of these gates belong to one; e2e/phone.spec.ts looks at it there.
  */
@@ -57,13 +58,14 @@ const WAYS = {
   closed: { path: '/level/3', go: page => page.locator('button.tile').first().click() },
   licence: { path: '/about', go: page => page.locator('.about-text li button').first().click() },
   // A finger has lines of its own in the settings, and an iPhone is shown how the game gets an icon.
-  finger: { phone: FINGER, go: settings },
-  'finger-board': { phone: FINGER, go: deeper('board') },
-  icon: { phone: { userAgent: devices['iPhone 15'].userAgent }, guest: true, go: async page => { await settings(page); await page.click('dialog button.sheet-line:not([data-level], .settings-account)'); await page.locator('.icon-step').first().waitFor() } },
+  finger: { phone: FINGER, player: true, go: settings },
+  'finger-board': { phone: FINGER, player: true, go: deeper('board') },
+  icon: { phone: IPHONE, player: true, go: toIcon },
+  'icon-behind': { phone: IPHONE, guest: true, go: toIcon },
   // On a phone the pause has the whole screen among its acts, and the finished board offers it, or asks before it begins the board anew.
-  pause: { phone: FINGER, bare: true, sizes: UPRIGHT, path: '/play/1-1', go: async page => { await page.locator('.play-head-time').click(); await page.locator('.play-pause').waitFor() } },
-  offer: { phone: FINGER, bare: true, sizes: UPRIGHT, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-hear').waitFor() } },
-  again: { phone: FINGER, bare: true, sizes: UPRIGHT, nearly: true, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-top > button').nth(1).click(); await page.locator('.play-done-hear > button').nth(1).waitFor() } },
+  pause: { phone: FINGER, player: true, bare: true, sizes: UPRIGHT, path: '/play/1-1', go: async page => { await page.locator('.play-head-time').click(); await page.locator('.play-pause').waitFor() } },
+  offer: { phone: FINGER, player: true, nearly: true, bare: true, sizes: UPRIGHT, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-hear').waitFor() } },
+  again: { phone: FINGER, player: true, nearly: true, bare: true, sizes: UPRIGHT, path: '/play/1-1', go: async page => { await finish(page); await page.locator('.play-done-top > button').nth(1).click(); await page.locator('.play-done-hear > button').nth(1).waitFor() } },
 }
 const wanted = option('sheets', args.includes('--pages') ? 'none' : 'all'), ALL = ['settings', 'sign-in', ...Object.keys(WAYS)]
 const SHEETS = new Set(wanted === 'all' ? ALL : wanted === 'none' ? [] : wanted.split(','))
@@ -77,11 +79,13 @@ async function serve(context, { player, other, cut, guest, nearly }) {
     if (path === 'sync') return route.fulfill(json({ cursor: 1, records: [], games: [], conflicts: other ? [{ ...copyOf(11, 754_000, now - 86_400_000), rev: 3 }] : [] }))
     return route.fulfill(json(path === 'ranking' ? { span: url.searchParams.get('span'), of: 0, rows: [], until: null, mine: { shown: true, name: null } } : { ok: true }))
   })
-  if (player) await context.addInitScript(([who, games]) => {
+  const done = stage => [{ stage, first: now, best: 321_000, clean: true, plays: 1 }]
+  if (player) await context.addInitScript(([who, records, games]) => {
     localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(who))
-    localStorage.setItem(`ag-sudoku:v1:p${who.id}`, JSON.stringify({ records: [], games, settings: null }))
-  }, [PLAYER, other || cut ? [copyOf(6, 321_000, now - 3_600_000)] : []])
-  if (guest || nearly) await context.addInitScript(kept => { localStorage.setItem('ag-sudoku:v1:guest', kept); localStorage.removeItem('ag-sudoku:offered') }, JSON.stringify({ records: [{ stage: nearly ? '1-2' : '1-1', first: now, best: 321_000, clean: true, plays: 1 }], games: nearly ? [copyOf(free.length - 1, 321_000, now - 3_600_000, true)] : [], settings: null }))
+    localStorage.setItem(`ag-sudoku:v1:p${who.id}`, JSON.stringify({ records, games, settings: null }))
+    localStorage.removeItem('ag-sudoku:offered')
+  }, [PLAYER, nearly ? done('1-2') : [], nearly ? [copyOf(free.length - 1, 321_000, now - 3_600_000, true)] : other || cut ? [copyOf(6, 321_000, now - 3_600_000)] : []])
+  if (guest) await context.addInitScript(kept => { localStorage.setItem('ag-sudoku:v1:guest', kept) }, JSON.stringify({ records: done('1-1'), games: [], settings: null }))
 }
 const GATES = new Set(option('gates', 'centre,twins,space,edges,type,target').split(','))
 const RULES = {

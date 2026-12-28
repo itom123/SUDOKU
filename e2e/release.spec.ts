@@ -65,6 +65,8 @@ test('a new release comes with the next start and leaves an open page alone', as
   expect(await releaseOf(page)).toBe('2')
 })
 
+test.describe('for whoever plays', () => {
+test.use({ who: 'player' })
 test('a game with an icon of its own is not closed for days: it gets the new release between two boards, and never on one', async ({ page, site }) => {
   test.slow()
   await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }) })
@@ -85,6 +87,7 @@ test('a game with an icon of its own is not closed for days: it gets the new rel
   await page.locator('.play-head-back').click()
   await expect(page.locator('.level-title strong')).toHaveText('1 / 12')
   await expect(page.locator('html#same')).toHaveCount(1)
+})
 })
 
 test('after a step of the calibration only the factors and the list of the files are loaded again', async ({ page, site, browserName }) => {

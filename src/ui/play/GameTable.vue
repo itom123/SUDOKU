@@ -300,6 +300,7 @@ onMounted(() => {
   // Before anyone else hears that the page is left: the sync sends what stands in the store, and the clock has to be in it
   addEventListener('visibilitychange', visible, true)
   addEventListener('pagehide', hide)
+  document.documentElement.classList.add('playing') // a notice goes by it (App.vue), also over a board of one's own
   if (turning.value) turned = setTimeout(arrive, timeOf('grow')); else void nextTick(ready)
   if (!session.lasts) toast(t('play.lost'), { ms: 8000 })
 })
@@ -308,6 +309,7 @@ onBeforeUnmount(() => {
   clearTimeout(turned)
   removeEventListener('visibilitychange', visible, true)
   removeEventListener('pagehide', hide)
+  document.documentElement.classList.remove('playing')
 })
 </script>
 <style>
