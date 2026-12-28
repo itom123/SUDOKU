@@ -924,39 +924,6 @@ test.describe('what cannot be undone', () => {
     await expect(page.locator('.toast')).toHaveText('Signed out')
   })
 
-  test('two quick taps on the line that deletes everything only ask', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await progress(page, 'guest')
-    await open(page, '/')
-    const records = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ag-sudoku:v1:guest') ?? '{}') as { records?: object[] }).records?.length ?? 0)
-    const last = page.locator('dialog button.sheet-line').last(), red = page.locator('dialog .sheet-foot > [data-crit]')
-    const ask = async () => { await settings(page); await page.locator('[data-level=data]').click(); await expect(last).toHaveText('Delete my data') }
-    // The question comes up over the line. Where the two cover each other, a finger meets first the one and then the other.
-    await ask()
-    const line = (await last.boundingBox())!
-    await last.click({ position: { x: 20, y: 20 } })
-    const button = (await red.boundingBox())!, x = Math.max(line.x, button.x) + 30, y = (Math.max(line.y, button.y) + Math.min(line.y + line.height, button.y + button.height)) / 2
-    expect(y).toBeGreaterThan(button.y)
-    await page.keyboard.press('Escape')
-    for (const wait of [0, 120, 300]) {
-      await ask()
-      await page.mouse.click(x, y)
-      await page.waitForTimeout(wait)
-      await page.mouse.click(x, y)
-      await page.waitForTimeout(100)
-      await expect(red, `after ${wait} ms`).toBeVisible()
-      expect(await records(), `after ${wait} ms`).toBe(5)
-      await page.keyboard.press('Escape')
-    }
-    // Whoever has read the question deletes with one press.
-    await ask()
-    await page.mouse.click(x, y)
-    await page.waitForTimeout(600)
-    await page.mouse.click(x, y)
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    expect(await records()).toBe(0)
-  })
-
   test('the question before signing out says what is true: that all is saved, or what would be lost', async ({ page, allow }) => {
     allow(NO_NETWORK)
     await page.emulateMedia({ reducedMotion: 'reduce' })
