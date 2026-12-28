@@ -20,7 +20,7 @@ export const play = area({
     'ask.hint': 'With a hint the score counts × 0.6.', 'ask.check': 'With a check the score counts × 0.6.', 'ask.fill': 'With filled-in notes the score counts × 0.6.', 'ask.help': 'With this help the score counts × 0.6.',
     'ask.no': 'Not now', 'ask.showHint': 'Show a hint', 'ask.accept': 'Go on',
     'fill.ask': 'There are notes on the board already.', 'fill.keep': 'Keep mine', 'fill.replace': 'Replace all', 'fill.done': 'All possible notes are filled in.',
-    'again.ask': 'The board is emptied. Time and mis-attempts go on.',
+    'again.ask': 'The board is emptied. Time and slips go on.',
     'check.right': 'Correct so far', 'check.wrong': 'One digit is wrong.|{n} digits are wrong.', 'check.full': 'The board is full, but some digits repeat.', 'check.back': 'Go back to where it was right', 'check.show': 'Show me where', 'check.self': 'I will look myself',
     'hint.thinking': 'Thinking', 'hint.failed': 'No hint could be found for this position.', 'hint.mistake': 'One digit on the board is already wrong.|{n} digits on the board are already wrong.',
     'hint.what': 'Why', 'hint.follows': 'So', 'hint.do': 'Do it', 'hint.goOn': 'Go on', 'hint.lesson': 'Lesson', 'hint.step': 'Step {n} of 3',

@@ -71,7 +71,10 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 .play-panel-sentence[data-thinking] { animation: fade-in var(--ink-grow) steps(1, end) both; }
 /* In a narrow column the way out takes a second line. */
 .play-panel-words > .text-button { white-space: normal; text-align: inherit; }
+.play-panel-foot { container: panel-foot / inline-size; }
 .play-panel-foot > .ink-button { padding-inline: 8px; }
 .play-panel-foot[data-even] > .ink-button { font-size: 14px; line-height: 20px; white-space: normal; text-wrap: balance; }
+/* Beside the board of a small phone on its side the foot is so narrow that the larger words would touch the edges of their button, or be cut by them. */
+@container panel-foot (max-width: 279px) { .play-panel-foot > .ink-button { padding-inline: 4px; font-size: 14px; line-height: 20px; white-space: normal; text-wrap: balance; } }
 @media (forced-colors: active) { .play-panel-steps i, .play-panel-steps b { forced-color-adjust: none; background: GrayText; } .play-panel-steps b { background: CanvasText; } }
 </style>

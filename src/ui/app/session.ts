@@ -322,8 +322,9 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
     /**
      * Sends what is left, ends the session and takes the account's data out of this browser. `unsaved`: something could not be
      * sent, and nothing has happened yet; `anyway` gives it up. Any other code: the server was not reached and the player is still signed in.
+     * `wanted` is asked once more when everything is sent: `called-off` when the answer is no.
      */
-    signOut: async (anyway = false): Promise<Refusal | 'unsaved' | null> => (await running()).signOut(anyway),
+    signOut: async (anyway = false, wanted?: () => boolean): Promise<Refusal | 'unsaved' | 'called-off' | null> => (await running()).signOut(anyway, wanted),
     /** Whether something here has not reached the account yet. */
     isBehind: (): boolean => engine?.isBehind() ?? false,
     /** Deletes everything stored for the player here, on the server and in this browser. Null when it worked. The library account stays. */

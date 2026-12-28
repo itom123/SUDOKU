@@ -157,6 +157,31 @@ test('in every wide window the way back stands over the words of the card, and b
   }
 })
 
+test('what somebody plays now lies on no other word of his card, however low the window is', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  await expect(row(page, 0)).toBeVisible()
+  await page.evaluate(() => { location.hash = 'p6' })
+  await expect(page.locator('.player-card-now')).toBeVisible()
+  const faults: string[] = []
+  for (const [width, height] of [...LOW, [740, 360], [800, 360], [844, 390], [915, 412], [932, 430]] as const) {
+    await resizeTo(page, width, height)
+    faults.push(...(await page.evaluate(() => {
+      const range = document.createRange(), now = document.querySelector('.player-card-now')!, own = now.getBoundingClientRect(), out: string[] = []
+      for (const one of document.querySelectorAll('.player-card :is(.instrument-over, .instrument-name, .instrument-twin, .ink-big, .player-card-side > p > *), .player-card-back svg, .ranking-spans [role=radio]')) {
+        if (!one.getClientRects().length) continue
+        // A large number is as high as its ink, its box is not.
+        range.selectNodeContents(one)
+        const { left, right, top, bottom } = one.matches('.ink-big, svg') ? one.getBoundingClientRect() : range.getBoundingClientRect()
+        if (Math.min(right, own.right) - Math.max(left, own.left) > 0.5 && Math.min(bottom, own.bottom) - Math.max(top, own.top) > 0.5) out.push(`"${now.textContent}" lies on "${one.textContent!.trim()}"`)
+      }
+      return out
+    })).map(fault => `${width} x ${height}: ${fault}`))
+  }
+  expect(faults).toEqual([])
+})
+
 test('on an upright tablet the small words of a card stand beside its figure, as on every other page', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a tablet')
   await page.emulateMedia({ reducedMotion: 'reduce' })

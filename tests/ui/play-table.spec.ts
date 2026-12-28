@@ -70,6 +70,15 @@ describe('entry, after the acceptance tests of docs/research/06-apps.md, 7.12', 
     table.command({ do: 'undo' })
     expect(three.map(cell => table.game.value.corner[cell])).toEqual([0, 0, 0])
   })
+  it('keeps the digit in the hand when a second thumb comes down on the board before the first has lifted', async () => {
+    const { table, empty } = await sit(), [one, other] = empty as [number, number]
+    table.lock(3)
+    table.touch([one], 'one', false)
+    table.touch([], 'one', false) // so the board gives up the first finger (src/ui/board/pointer.ts)
+    table.touch([other], 'one', false)
+    expect([one, other].map(cell => table.game.value.digits[cell])).toEqual([3, 3])
+    expect(table.hand.value).toMatchObject({ armed: 3, cells: [] })
+  })
   it('never writes with the arrow keys, not even with a held digit', async () => {
     const { table, empty } = await sit()
     table.lock(3)

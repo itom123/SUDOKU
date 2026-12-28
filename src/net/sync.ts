@@ -98,8 +98,9 @@ export interface Sync {
   /**
    * Sends what is left, ends the session and empties the store. `unsaved`: something here is not in the account yet, and
    * nothing was done; ask the player, then call it with `anyway`. Any other code: the server could not be told, so the player is still signed in.
+   * `wanted` is asked right before the server is told, because the last saves can take their time: `called-off` when the player has changed his mind.
    */
-  signOut(anyway?: boolean): Promise<Refusal | 'unsaved' | null>
+  signOut(anyway?: boolean, wanted?: () => boolean): Promise<Refusal | 'unsaved' | 'called-off' | null>
   /** Deletes the player's progress on the server and here. */
   erase(): Promise<Refusal | null>
   /** `here` keeps the copy in this browser, `other` takes the one from the server. */
@@ -454,9 +455,10 @@ export function createSync({ store, onState = () => {}, onConflicts = () => {}, 
       void admit(answer.value)
       return null
     },
-    async signOut(anyway = false) {
+    async signOut(anyway = false, wanted = () => true) {
       if (!store.player()) return null
       if (!(await flush()) && !anyway) return 'unsaved'
+      if (!wanted()) return 'called-off'
       const answer = await api.logout()
       if (!answer.ok) return answer.code
       dismiss()

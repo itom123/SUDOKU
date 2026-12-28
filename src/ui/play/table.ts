@@ -278,7 +278,9 @@ export function openTable(sheet: Sheet, world: World) {
   function touch(cells: readonly number[], how: 'one' | 'add' | 'drag', keyed: boolean): void {
     if (still.value) return
     if (!keyed) dismiss()
-    if (!hand.value.armed || keyed || !cells.length) { hold(choose(hand.value, cells)); return }
+    // While a digit is held no cell is chosen, so there is nothing to let go. The board hands over an empty choice when a second thumb comes down on it before the first has lifted.
+    if (!cells.length && hand.value.armed) return
+    if (!hand.value.armed || keyed) { hold(choose(hand.value, cells)); return }
     if (how !== 'drag' || !start) start = present()
     const from = start, all = settings().notes ? cells : cells.slice(0, 1)
     look()

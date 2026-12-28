@@ -122,6 +122,19 @@ test('a page that is two releases old starts again by itself', async ({ page, si
 
 test.describe('without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
+  test('a page that was kept from a release with fewer tags, and whose first script is gone, loads itself once more', async ({ page, site, allow }) => {
+    allow(GONE)
+    let asked = 0
+    await page.route(`${site.origin}/`, async route => {
+      const answer = await route.fetch()
+      if (asked++) return route.fulfill({ response: answer })
+      const body = (await answer.text()).replace(/<meta name="(?:color-scheme|theme-color)"[^>]*>/g, '').replace(/(<script type="module"[^>]* src=")[^"]+/, '$1/assets/gone.js')
+      return route.fulfill({ response: answer, body })
+    })
+    await page.goto(`${site.origin}/`)
+    await stands(page)
+    expect(asked).toBe(2)
+  })
   test('a page that is older than the server starts again by itself', async ({ page, site, allow }) => {
     allow(GONE)
     await open(page, site.origin)

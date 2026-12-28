@@ -223,6 +223,8 @@ onBeforeUnmount(() => stop())
   .player-card-side, .player-card-sums { gap: 8px; margin-top: 8px; }
   .player-card-side .modes-words { display: none; }
 }
+/* There the words over the second number stand as high as what he plays now. So this goes to the way back, over the first number, which has no words there. */
+@container (min-aspect-ratio: 6 / 5) and (min-width: 560px) and (max-height: 523px) { .player-card-now { inset: 12px auto auto calc(var(--edge) + 32px); } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 379px) { .player-card-side { gap: 4px; } .player-card-side > p > :nth-child(n + 4) { display: none; } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 331px) { .player-card[data-compare] .player-card-side > p > :nth-child(n + 3) { display: none; } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 295px) { .player-card-side > p > :nth-child(n + 3) { display: none; } }

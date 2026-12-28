@@ -371,6 +371,25 @@ test.describe('a press counts', () => {
     }
   })
 
+  test('two thumbs that take turns on the board put a digit from the hand into every cell that they meet, and into no other', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
+    const { touch, tap } = await handOn(page), { givens, solution } = boardOf('1-1')
+    await open(page, '/play/1-1')
+    await rest(page)
+    const cells = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), first = await readBoard(page), met: number[] = []
+    for (const digit of ['1', '2', '3', '4']) {
+      const [one, other] = [...givens].flatMap((given, cell) => (given === '.' && solution[cell] === digit ? [cell] : [])) as [number, number], left = [...cells[one]!, 1] as const, right = [...cells[other]!, 2] as const
+      met.push(one, other)
+      await tap(...keys[Number(digit) - 1]!)
+      // The second one comes before the first has gone.
+      await touch('touchStart', left)
+      await touch('touchStart', left, right)
+      await touch('touchEnd', left)
+      await touch('touchEnd', right)
+    }
+    await expect.poll(() => readBoard(page)).toBe([...first].map((sign, cell) => (met.includes(cell) ? solution[cell] : sign)).join(''))
+  })
+
   test('two thumbs lose no digit in Safari either', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'Chromium moves real fingers for this')
     // The time stands still but for what these thumbs take. On a slow computer two frames can last longer than a long press, and a key that is held keeps its digit in the hand.
@@ -1319,6 +1338,49 @@ test.describe('what cannot be undone', () => {
     await expect(page.locator('.toast')).toHaveText('Signed out')
   })
 
+  test.describe('on a slow line', () => {
+    // In WebKit a page asks through the service worker, and that would go past a test that holds an answer back.
+    test.use({ serviceWorkers: 'block' })
+    test('whoever cancels while his last digits are on their way stays signed in and loses nothing; once the server knows, the sheet waits for its answer', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await open(page, '/')
+      await signIn(page, newPlayer())
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await open(page, '/play/1-1')
+      /** The line is slow: this call is answered only when the test lets it go. */
+      const hold = async (path: string) => {
+        let go = () => {}
+        const free = new Promise<void>(done => { go = done }), asked: string[] = []
+        await page.route(path, async route => { asked.push(route.request().url()); await free; await route.continue().catch(() => { /* the page has gone on */ }) })
+        return { go, asked }
+      }
+      const saves = await hold('**/api/sync'), out = await hold('**/api/logout'), dialog = page.getByRole('dialog'), [stay, leave] = [page.locator('.sheet-foot > button').first(), page.locator('.sheet-foot > button').last()]
+      const ask = async () => { await page.locator('.play-head-time').click(); await page.locator('.play-pause-acts button').nth(2).click(); await page.locator('.settings-act').click(); await expect(stay).toBeVisible() }
+      await solve(page, '1-1', 1)
+      await ask()
+      await leave.click()
+      await expect.poll(() => saves.asked.length).toBeGreaterThan(0)
+      await stay.click()
+      await expect(dialog).toHaveCount(0)
+      await page.locator('.play-pause > .ink-button').click()
+      saves.go()
+      await solve(page, '1-1', 2)
+      await synced(page, '1-1')
+      await expect(dialog).toHaveCount(0)
+      expect(out.asked).toEqual([])
+      // Now he means it. When the server has been told, a digit that he writes would be lost, so there is no way back to the board.
+      await ask()
+      await leave.click()
+      await expect.poll(() => out.asked.length).toBe(1)
+      await expect(stay).toHaveAttribute('aria-disabled', 'true')
+      await stay.click({ force: true })
+      await page.keyboard.press('Escape')
+      await expect(stay).toBeVisible()
+      out.go()
+      await expect(page.locator('.toast')).toHaveText('Signed out')
+    })
+  })
+
   test('the question before signing out says what is true: that all is saved, or what would be lost', async ({ page, allow }) => {
     allow(NO_NETWORK)
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -1497,6 +1559,40 @@ test.describe('one hand', () => {
     await expect(clock).not.toHaveText(before)
     await page.mouse.up()
     await expect(page.locator('.play-pause')).toBeVisible()
+  })
+
+  test('beside a board the buttons of a lesson and of a question are as wide as their words, also in the narrowest column', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone')
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const faults: string[] = []
+    /** From the first letter to the last, with 3px of air on both sides. */
+    const cut = (what: string) => page.locator(what).evaluateAll(all => all.flatMap(button => {
+      const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT), range = document.createRange(), room = button.getBoundingClientRect(), text = button.textContent!.trim()
+      let node = words.nextNode()
+      while (node && !node.nodeValue!.trim()) node = words.nextNode()
+      if (!node) return []
+      range.selectNodeContents(node)
+      const { left, right } = range.getBoundingClientRect()
+      return left < room.left + 3 || right > room.right - 3 ? [`"${text}" has ${Math.round(right - left)} of ${Math.round(room.width)} px`] : []
+    }))
+    // Only a board on which something stands asks before it begins again.
+    await open(page, '/play/1-1')
+    await solve(page, '1-1', 1)
+    for (const { value: locale } of LOCALES) {
+      await page.evaluate(value => localStorage.setItem('ag-sudoku:locale', value), locale)
+      for (const [path, what] of [['/lessons/x-wing', '.lesson-acts > button'], ['/play/1-1', '.play-panel-foot > button']] as const) {
+        await resizeTo(page, 844, 390)
+        await open(page, path)
+        if (path !== '/lessons/x-wing') { await page.locator('.play-head-time').click(); await page.locator('.play-pause-acts button').nth(3).click() }
+        await expect(page.locator(what)).toHaveCount(2)
+        for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360], [568, 320], [800, 600]] as const) {
+          await resizeTo(page, width, height)
+          faults.push(...(await cut(what)).map(fault => `${path} at ${width} x ${height} in ${locale}: ${fault}`))
+        }
+      }
+    }
+    expect(faults).toEqual([])
   })
 
   test('the pause of a phone on its side has room for every sign and every word, also on the lowest one', async ({ page, browserName, isMobile }) => {

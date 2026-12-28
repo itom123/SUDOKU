@@ -1,6 +1,6 @@
 <template>
   <SignIn v-if="sheet === 'sign-in'" @close="turnAway" @done="sheet = null" />
-  <SignOut v-else-if="sheet === 'sign-out'" @close="sheet = null" />
+  <SignOut v-else-if="sheet === 'sign-out'" @close="stay" />
   <Erase v-else-if="sheet === 'erase'" @close="sheet = null" />
   <SettingsSheet v-else-if="sheet === 'settings'" @close="sheet = null" />
   <IconSheet v-else-if="sheet === 'icon'" @close="sheet = null" />
@@ -13,6 +13,7 @@ import Copies from './Copies.vue'
 import Erase from './Erase.vue'
 import { startGate, turnAway } from './gate.ts'
 import IconSheet from './IconSheet.vue'
+import { stay } from './leave.ts'
 import SettingsSheet from './SettingsSheet.vue'
 import SignIn from './SignIn.vue'
 import SignOut from './SignOut.vue'

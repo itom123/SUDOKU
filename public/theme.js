@@ -1,13 +1,14 @@
 // What has to be known before the first picture. It is a file of its own because the page allows no script in itself.
 (function () {
   var root = document.documentElement, kept = null, left = null
-  var named = function (name) { return document.querySelector('meta[name="' + name + '"]') }
+  // A page of an older release that somebody still holds asks for this file too, and has not all of these tags. What stops here would take the last lines of this file along.
+  var say = function (name, content) { var tag = document.querySelector('meta[name="' + name + '"]'); if (tag) tag.content = content }
   try { kept = localStorage.getItem('theme'); left = JSON.parse(localStorage.getItem('ag-sudoku:left')) } catch (e) {}
   var dark = kept ? kept === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
   root.classList.toggle('dark', dark)
-  named('theme-color').content = dark ? '#000000' : '#ffffff'
+  say('theme-color', dark ? '#000000' : '#ffffff')
   // The paper of a window whose styles are still on the way.
-  named('color-scheme').content = dark ? 'dark' : 'light'
+  say('color-scheme', dark ? 'dark' : 'light')
   // Whoever has asked his phone for larger words gets the whole game larger, as far as it has been drawn for smaller phones: 320 x 568.
   if (matchMedia('(pointer: coarse)').matches) {
     // In a window inside another app Android would enlarge our words, and nothing round them. This tells it that we see to that ourselves (Chrome 146).
@@ -21,7 +22,7 @@
     root.removeChild(probe)
     if (larger > 1.02) {
       root.setAttribute('data-larger', larger.toFixed(3))
-      named('viewport').content = 'initial-scale=' + larger.toFixed(3) + ', viewport-fit=cover'
+      say('viewport', 'initial-scale=' + larger.toFixed(3) + ', viewport-fit=cover')
     }
     // What the page has no room for goes to the small words alone, which follow this size up to 16 px (src/styles/tokens.css). An iPhone leaves it as it
     // is, and Android gives it the whole wish: then these words would be enlarged twice.

@@ -179,7 +179,12 @@ function tap(cell: number) {
 .lesson-sentence { display: grid; font-size: 16px; line-height: 24px; text-wrap: balance; }
 .lesson-sentence > span { grid-area: 1 / 1; }
 .lesson-room-for { visibility: hidden; }
+.lesson-acts { container: lesson-acts / inline-size; }
 .lesson-acts > .ink-button { --high: var(--act); }
+/* Beside the board of a small phone on its side the column is so narrow that a third of it would cut the longest word for the step before. */
+.lesson-room > .lesson-acts { grid-template-columns: max(round(33.3%, 1px), min(88px, 45%)) minmax(0, 1fr); }
+@container lesson-acts (max-width: 303px) { .lesson-acts > .ink-button { padding-inline: 4px; font-size: 16px; line-height: 23px; } }
+@container lesson-acts (max-width: 199px) { .lesson-acts > .ink-button { font-size: 14px; line-height: 20px; } }
 .lesson-acts > [aria-disabled] { cursor: default; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 @container (max-height: 599px) {
   .lesson-room { --words: 148px; --act: 56px; }

@@ -467,6 +467,22 @@ describe('answers that come late', () => {
     expect(desk.kept).toEqual({ player: null, records: [], games: [], settings: null, notes: null })
     expect(desk.state).toBe('guest')
   })
+  it('are waited for, and whoever has changed his mind by then stays signed in and goes on', async () => {
+    const device = await signedIn()
+    device.play('1-1', 'aOne')
+    device.line = 'held'
+    let wanted = true
+    const out = device.sync.signOut(false, () => wanted)
+    await settled()
+    wanted = false
+    device.line = 'good'
+    device.release()
+    expect(await out).toBe('called-off')
+    device.play('1-1', 'aTwo')
+    await pass(3 * SECOND)
+    expect(device.kept).toMatchObject({ player: { username: 'ada' }, games: [{ stage: '1-1', state: 'aTwo' }] })
+    expect(onServer('1-1')).toMatchObject({ state: 'aTwo' })
+  })
   it('do not count in the next session of the same player: nothing that is older would ever come', async () => {
     const ada = { id: 'p1', username: 'ada', displayName: 'Ada' }, { store } = open(), asked: SyncRequest[] = [], answers: ((answer: Answer<SyncAnswer>) => void)[] = []
     let tell: Parameters<Page>[0] = () => {}
