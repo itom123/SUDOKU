@@ -1,5 +1,8 @@
 import { glitchSign } from './glitchClock.ts'
 
+/** The signs that stand in for a character. None is higher or deeper than a digit: $ and @ would run into the words over and under a large number. */
+export const VALUE_SIGNS = '~!#%^'
+
 /** One drawn character of a glitch frame: the character, and whether it is ASCII noise standing in for a changed one. */
 export interface GlitchCell {
   char: string
@@ -9,7 +12,7 @@ export interface GlitchCell {
 /**
  * One frame of a value changing. `slice` draws the old value slipped right, `slice-back` the new value slipped left
  * (the logo's band slip, flattened to a sideways nudge: nothing ever moves vertically); `scramble` swaps the changed
- * characters for ~!@#$%^ signs, fewer of them each frame, until the value resolves.
+ * characters for VALUE_SIGNS, fewer of them each frame, until the value resolves.
  */
 export interface GlitchFrame {
   kind: 'slice' | 'scramble' | 'slice-back'
@@ -43,7 +46,7 @@ export function glitchFrames(previous: string, next: string, seed = 0): GlitchFr
   const scramble = (frame: number, keep: number): GlitchCell[] => {
     const resolved = new Set(changed.slice(0, keep))
     return chars.map((char, index) => (changed.includes(index) && !resolved.has(index)
-      ? { char: glitchSign(seed + frame * 7 + index, index), noise: true }
+      ? { char: glitchSign(seed + frame * 7 + index, index, VALUE_SIGNS), noise: true }
       : { char, noise: false }))
   }
   return [

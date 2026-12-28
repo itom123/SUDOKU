@@ -60,8 +60,8 @@ const parts = computed<Part[]>(() => [
 /* A link begins at the edge, however short it is. */
 .about-text .text-button { justify-content: flex-start; font-size: 16px; line-height: 24px; }
 .about-text li { display: flex; align-items: center; justify-content: space-between; }
-.sheet-body > .about-licence { font-size: 12px; line-height: 16px; text-align: left; text-wrap: wrap; white-space: pre-wrap; }
-.about-notice { padding-top: 24px; font-size: 12px; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); text-wrap: pretty; }
+.sheet-body > .about-licence { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: left; text-wrap: wrap; white-space: pre-wrap; }
+.about-notice { padding-top: 24px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); text-wrap: pretty; }
 @media (max-width: 767px) { .about > section { grid-template-columns: minmax(0, 1fr); padding-block: 48px; } .about-text { margin-top: 0; } }
 @media print { .about > section { break-inside: avoid; padding-block: 24px; } }
 </style>

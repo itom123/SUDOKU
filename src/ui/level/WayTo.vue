@@ -10,8 +10,8 @@ import { dayNamed } from './days.ts'
 defineProps<{ date: string; word: Key; side: 'left' | 'right' }>()
 </script>
 <style>
-.way-to { display: flex; align-items: center; gap: 4px; min-width: 44px; height: 44px; padding-inline: 16px; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: auto; }
+.way-to { display: flex; align-items: center; gap: 4px; min-width: 44px; height: 44px; padding-inline: 16px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: auto; }
 .way-to:focus-visible { outline-offset: -4px; }
 /* In the columns of a wide window its ink stands on their edge. */
-:is(.instrument-reading, .instrument-score) > .way-to { margin-inline: -16px; font-size: 14px; line-height: 20px; }
+:is(.instrument-reading, .instrument-score) > .way-to { margin-inline: -16px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 </style>

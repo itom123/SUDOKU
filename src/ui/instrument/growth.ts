@@ -27,14 +27,6 @@ export function easeOf(name: Curve): (share: number) => number {
   return share => { const at = share * POINTS, i = Math.min(POINTS - 1, Math.floor(at)); return curve[i]! + (curve[i + 1]! - curve[i]!) * (at - i) }
 }
 
-/** When something that goes by this curve has come so far: the share of its time, for a share of its way. */
-export function whenOf(name: Curve, way: number): number {
-  const curve = easeOf(name)
-  let from = 0, to = 1
-  for (let i = 0; i < 12; i++) { const half = (from + to) / 2; if (curve(half) < way) from = half; else to = half }
-  return to
-}
-
 /**
  * Draws for `ms`, once in every frame. The time is that of an animation without keyframes: whoever holds, slows or looks at the
  * animations of the page has this one among them. What it gives back ends it early.

@@ -175,7 +175,8 @@ onBeforeUnmount(() => stop())
 .player-card-back:focus-visible { outline-offset: -4px; }
 .player-card-now { position: absolute; right: var(--edge); top: 14px; font-size: 12px; line-height: 16px; text-align: right; }
 .player-card-now::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--ag-zone); }
-/* The bar and the line under the figure need the whole width, however low the window is. */
+/* The bar and the line under the figure need the whole width, however low the window is. --figure: so wide it is, for the small words beside it. */
+.player-card .instrument-reading { --figure: min(100cqw - 32px, 420px); }
 .player-card .instrument-figure { width: calc(100cqw - 32px); max-width: 420px; aspect-ratio: auto; }
 .player-card-figure { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-width: 0; min-height: 0; justify-items: center; font-size: 12px; line-height: 16px; }
 .player-card :is(.player-card-figure, .player-card-side) > p { white-space: pre-wrap; text-wrap: balance; }

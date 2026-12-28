@@ -23,11 +23,8 @@ export function workOn(id: string): { written: Uint8Array | null; share: number 
 }
 export const levelShare = (level: number): number => finishedIn(session.records, level) / STAGE_COUNT
 
-/** The level in which the last board was finished; null before the first one. */
-export function lastLevel(): number | null {
-  const last = [...session.records.values()].filter(({ stage }) => placeOf(stage)).sort((a, b) => b.first - a.first)[0]
-  return last ? placeOf(last.stage)!.level : null
-}
+/** The board of the campaign that was finished last, for the first time; null before the first one. */
+export const lastDone = (): string | null => [...session.records.values()].filter(({ stage }) => placeOf(stage)).sort((a, b) => b.first - a.first)[0]?.stage ?? null
 
 /** The board to go on with in one level: the last one left under way, else the first open one. Null when all twelve are done. */
 export function nextIn(level: number): string | null {

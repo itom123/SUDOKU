@@ -31,9 +31,9 @@ function ended({ propertyName }: TransitionEvent): void { if (propertyName === '
 .vessel[data-unseen] > .vessel-room { transition: none; }
 /* The line of the focus lies in it: it covers that of its control. */
 :focus-visible > .vessel > .vessel-room { outline: var(--ag-focus) solid; outline-offset: -8px; }
-/* In a field from wall to wall a line shows on paper where the ink would begin, and at the foot of the window the words stay above the bar of the phone. */
-.ink-button > .vessel > [data-on='paper'] { background: linear-gradient(var(--ag-ink), var(--ag-ink)) 0 0 / 100% 1px no-repeat var(--ground); }
-.ink-button[data-foot] > .vessel > .vessel-room { padding-bottom: env(safe-area-inset-bottom); }
+/* In a field from wall to wall a line shows on paper where the ink would begin; a foot has that line already. At the foot of the window the words stay above the bar of the phone. */
+.ink-button:not(.ink-foot > *) > .vessel > [data-on='paper'] { background: linear-gradient(var(--ag-ink), var(--ag-ink)) 0 0 / 100% 1px no-repeat var(--ground); }
+.ink-button[data-foot] > .vessel > .vessel-room { padding-bottom: var(--bar, env(safe-area-inset-bottom)); }
 /* What cannot act yet has a grey word. */
 :is(:disabled, [aria-disabled='true']) > .vessel > [data-on='paper'] { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 @media (hover: hover) { button:hover:enabled:not([aria-disabled]) > .vessel > [data-on='ink'] { --ground: var(--ag-ink-hover); } button:hover:enabled:not([aria-disabled]) > .vessel > [data-on='paper'] { --ground: var(--ag-hover); } }

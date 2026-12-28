@@ -14,15 +14,17 @@ import { FAMILIES, ORDER, levelOf, patternOf, positionsOf } from '../../data/les
 import { RUNG } from '../../engine/logic/ladder.ts'
 import type { TechniqueId } from '../../engine/logic/types.ts'
 import { listed, t } from '../../i18n/index.ts'
-import { go } from '../app/router.ts'
+import { go, type Route } from '../app/router.ts'
 import { session } from '../app/session.ts'
 import BoardFigure from '../instrument/BoardFigure.vue'
 import Instrument, { type HubWords } from '../instrument/Instrument.vue'
 import type { RingMark } from '../instrument/ring.ts'
 import { keepLesson, lastLesson } from '../learn/place.ts'
 import { zoneOf } from '../level/zone.ts'
+import type { Part } from '../motion/transition.ts'
 
-defineOptions({ parts: ['figure'] })
+/** After a lesson that was done to its end the dial stands on the next one, and that has another figure. */
+defineOptions({ parts: (other: Route): Part[] => (other.page === 'lesson' && other.id !== ORDER[lastLesson() ?? 0] ? [] : ['figure']) })
 
 const done = (id: TechniqueId) => session.settings.lessons.includes(id), finished = computed(() => ORDER.filter(done).length)
 /** The first lesson that is not done yet, unless the player comes back from one. */
@@ -46,5 +48,5 @@ watch(shown, async now => {
 </script>
 <style>
 /* On a wide window the large number says how many there are. */
-.lessons .instrument-reading[data-wide] > .instrument-twin > span { display: none; }
+.lessons .instrument-reading[data-wide] > .instrument-twin[data-side='left'] > span { display: none; }
 </style>

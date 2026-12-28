@@ -52,7 +52,7 @@ const WAYS = {
   'sign-out-loses': { player: true, cut: true, go: async page => { await leave(page); await page.locator('.sheet-foot > [data-crit]').waitFor() } },
   copies: { player: true, other: true, go: page => page.waitForSelector('dialog .copies') },
   wrong: { go: async page => { await settings(page); await page.click('button.settings-account'); await page.click('dialog button[type=submit]') } },
-  keys: { path: '/play/1-1', go: async page => { await page.locator('[role=gridcell]').first().waitFor(); await page.keyboard.press('?') } },
+  keys: { path: '/play/1-1', player: true, go: async page => { await page.locator('[role=gridcell]').first().waitFor(); await page.keyboard.press('?') } },
   'day-keys': { path: '/daily', go: async page => { await page.locator('[role=slider]').first().waitFor(); await page.keyboard.press('?') } },
   closed: { path: '/level/3', go: page => page.locator('button.tile').first().click() },
   licence: { path: '/about', go: page => page.locator('.about-text li button').first().click() },
@@ -276,7 +276,9 @@ async function work() {
     // The development server loads a page anew when somebody saves a file. Not one that is being measured.
     await context.routeWebSocket(/.*/, () => {})
     if (day) await context.clock.setFixedTime(new Date(`${day}T12:00:00`))
-    if (world) await serve(context, world)
+    // The sign-in that opens by itself has its turn as a sheet. A board opens only for somebody who is signed in.
+    await context.addInitScript(() => { try { sessionStorage.setItem('ag-sudoku:asked', '1') } catch { /* no storage */ } })
+    if (world || path.startsWith('/play')) await serve(context, world ?? { player: true })
     const page = await context.newPage(), lab = await context.newPage()
     for (const [width, height] of world?.sizes ?? SIZES) {
       await page.setViewportSize({ width, height })

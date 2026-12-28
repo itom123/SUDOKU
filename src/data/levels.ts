@@ -9,6 +9,8 @@ export interface LevelText {
   /** Year and place of the chapter, and its name in its own script where it has one. */
   year: Three
   place: Three
+  /** The same in short, for a phone: beside its large number a line has room for eleven narrow or seven wide signs. */
+  brief?: { year?: Three; place?: Three }
   own?: { text: string; lang: string }
   chapter: Three
   sources: readonly { label: string; url: string }[]
@@ -41,7 +43,7 @@ export const LEVEL_TEXTS: readonly LevelText[] = [
   },
   {
     level: 3, name: { en: 'Harmony', zh: '数之和', ko: '숫자의 조화' }, rank: { en: 'Hard', zh: '困难', ko: '어려움' },
-    year: { en: '10th century', zh: '10 世纪', ko: '10세기' }, place: { en: 'Baghdad', zh: '巴格达', ko: '바그다드' },
+    year: { en: '10th century', zh: '10 世纪', ko: '10세기' }, place: { en: 'Baghdad', zh: '巴格达', ko: '바그다드' }, brief: { year: { en: '10th c.', zh: '10 世纪', ko: '10세기' } },
     chapter: {
       en: 'Baghdad, 10th century. Abu\'l-Wafa writes a treatise on building number squares. Their Arabic name means harmony of the numbers.',
       zh: '10 世纪，巴格达。阿布·瓦法写下一部构造幻方的专著。幻方的阿拉伯语名字，意思是诸数相和。',
@@ -71,7 +73,7 @@ export const LEVEL_TEXTS: readonly LevelText[] = [
   },
   {
     level: 6, name: { en: 'Gusuryak', zh: '九数略', ko: '구수략' }, rank: { en: 'Specialist', zh: '行家', ko: '숙련자' },
-    year: { en: 'c. 1700', zh: '约 1700 年', ko: '1700년 무렵' }, place: { en: 'Joseon Korea', zh: '朝鲜王朝', ko: '조선' }, own: { text: '九數略', lang: 'zh-Hant' },
+    year: { en: 'c. 1700', zh: '约 1700 年', ko: '1700년 무렵' }, place: { en: 'Joseon Korea', zh: '朝鲜王朝', ko: '조선' }, brief: { place: { en: 'Korea', zh: '朝鲜王朝', ko: '조선' } }, own: { text: '九數略', lang: 'zh-Hant' },
     chapter: {
       en: 'Joseon Korea, about 1700. Choi Seok-jeong, a chief minister, overlays two nine by nine squares. No digit repeats in a row or column, and no pair repeats at all. Euler is more than sixty years away.',
       zh: '约 1700 年，朝鲜王朝。领议政崔锡鼎叠合两个九阶方阵：每行每列数字不重复，数对也无一重复。比欧拉早六十多年。',
@@ -81,9 +83,9 @@ export const LEVEL_TEXTS: readonly LevelText[] = [
   },
   {
     level: 7, name: { en: '36 Officers', zh: '三十六军官', ko: '36인의 장교' }, rank: { en: 'Expert', zh: '专家', ko: '전문가' },
-    year: { en: '1779', zh: '1779', ko: '1779' }, place: { en: 'St Petersburg', zh: '圣彼得堡', ko: '상트페테르부르크' }, own: { text: 'Quarrés magiques', lang: 'fr' },
+    year: { en: '1779', zh: '1779', ko: '1779' }, place: { en: 'St Petersburg', zh: '圣彼得堡', ko: '상트페테르부르크' }, brief: { place: { en: 'Petersburg', zh: '圣彼得堡', ko: '페테르부르크' } }, own: { text: 'Quarrés magiques', lang: 'fr' },
     chapter: {
-      en: 'St Petersburg, 8 March 1779. Euler asks for 36 officers, six ranks from six regiments, in a square with no repeats. He believes it impossible. In 1901 Gaston Tarry proves it.',
+      en: 'St Petersburg, 8 March 1779. Euler asks for a square of 36 officers, six ranks from six regiments. No row or column may repeat either. He believes it impossible. In 1901 Gaston Tarry proves it.',
       zh: '1779 年 3 月 8 日，圣彼得堡。六个团、六种军衔，三十六名军官能否排成行列都不重复的方阵？欧拉认为不能。1901 年，加斯顿·塔里证明了这一点。',
       ko: '1779년 3월 8일, 상트페테르부르크. 여섯 연대, 여섯 계급의 장교 36인을 겹치지 않게 세울 수 있을까요? 오일러는 불가능하다고 보았고, 1901년 가스통 타리가 증명했습니다.',
     },

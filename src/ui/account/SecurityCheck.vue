@@ -54,9 +54,9 @@ defineExpose({
 <style>
 /* 65px is the height of the widget, and it is there from the start. */
 .check { position: relative; min-height: 65px; }
-.check > p { position: absolute; inset: 0; display: grid; place-content: center; font-size: 12px; line-height: 16px; text-align: center; text-wrap: balance; }
+.check > p { position: absolute; inset: 0; display: grid; place-content: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 .check[data-state='loading'] > p { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-.check > p > .text-button { justify-self: center; font-size: 12px; line-height: 16px; }
+.check > p > .text-button { justify-self: center; font-size: inherit; line-height: inherit; }
 .check-seat { height: 65px; line-height: 0; }
 .check[data-state='blocked'] > .check-seat { visibility: hidden; }
 </style>

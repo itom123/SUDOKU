@@ -7,6 +7,10 @@ import type { Part } from '../motion/transition.ts'
 
 /** The board whose figure the dial shows. Its page writes it down; until then it is the one that is next. */
 export const onDial = ref<string | null>(null)
+let next: string | null = null
+watch(onDial, () => { next = session.next }, { flush: 'sync' })
+/** The board that the dial will show when the player comes back to it: where he left the ring, unless another board is next by now. */
+export const dialShows = (): string | null => (onDial.value !== null && next === session.next ? onDial.value : session.next)
 
 export interface Passage {
   /** The board on this wall that is also seen on the other page: the one that is played there, or that stands there under the needle. Its figure goes from place to place. */
@@ -15,7 +19,7 @@ export interface Passage {
   beside: boolean
 }
 export function passageWith(other: Route | null, level: number): Passage {
-  const id = other?.page === 'play' ? other.stage : other?.page === 'home' ? onDial.value ?? session.next : null
+  const id = other?.page === 'play' ? other.stage : other?.page === 'home' ? dialShows() : null
   return { figure: id !== null && placeOf(id)?.level === level ? id : null, beside: other?.page === 'level' }
 }
 

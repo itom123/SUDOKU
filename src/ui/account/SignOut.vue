@@ -1,6 +1,6 @@
 <template>
-  <Sheet :title="t('signOut')" @close="$emit('close')">
-    <p class="sheet-text" aria-live="polite">{{ t(stayed === 'unsaved' ? 'signOutLoses' : stayed ? 'signOutFailed' : sending ? 'syncSaving' : 'signOutAsk') }}</p>
+  <Sheet :title="t('signOut')" says @close="$emit('close')">
+    <p class="sheet-text" aria-live="polite"><Sentence :text="t(stayed === 'unsaved' ? 'signOutLoses' : stayed ? 'signOutFailed' : sending ? 'syncSaving' : 'signOutAsk')" /></p>
     <template #foot>
       <div class="sheet-foot">
         <button type="button" @click="$emit('close')">{{ t('cancel') }}</button>
@@ -13,6 +13,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/index.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
 import { leave, leaving, sending, stayed } from './leave.ts'
 import Sheet from './Sheet.vue'
 

@@ -36,10 +36,11 @@ async function save(): Promise<void> {
 }
 </script>
 <style>
-/* The line of the sheet is the line of the field, until it is written in. */
+/* Name and value stand on one line of writing, and the row is as high as the others. The line of the sheet is the line of the field, until it is written in. */
+.sheet-line.ranking-name { align-items: baseline; padding-block: 0; }
 .ranking-name > .ink-field { flex: 0 1 242px; }
-.ranking-name input { height: 48px; padding: 0; border-bottom: 0; font-weight: 600; text-align: right; }
+.ranking-name input { height: 48px; padding: 0; border-bottom: 0; line-height: 24px; font-weight: 600; text-align: right; }
 .ranking-name input::placeholder { font-weight: 400; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); opacity: 1; }
 .ranking-name input:disabled { color: color-mix(in srgb, currentColor var(--ag-ink-off-share), transparent); }
-.ranking-state { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding-inline: 16px; font-size: 14px; line-height: 20px; color: var(--ag-warn-ink); }
+.ranking-state { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding-inline: 16px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: var(--ag-warn-ink); }
 </style>

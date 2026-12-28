@@ -161,16 +161,17 @@ const ring = useTemplateRef('ring')
 onMounted(async () => { if (!held) return; held = false; await nextTick(); ring.value?.focus() })
 </script>
 <style>
-/* The hub reaches under the lower edge. The box must not scroll there when the hub gets the focus. */
-.daily > .instrument { overflow: clip; }
-/* On an upright window the level is a line under the figure, 16 high with 8 over and under it, and the figure gives it the room. Its arrows lie over the corners of the ways beside the needle. */
-.daily .instrument-figure { height: calc(var(--top) * 0.765 - 76px); bottom: calc(100% - var(--top) + 32px); }
+/* The hub reaches under the lower edge. The box must not scroll there when the hub gets the focus.
+   On an upright window the level is a line under the figure, 16 high with 8 over and under it, and the figure gives it the room. Its arrows lie over the corners of the ways beside the needle. */
+.daily > .instrument { --figure: calc(var(--top) * 0.765 - 76px); overflow: clip; }
+.daily .instrument-figure { bottom: calc(100% - var(--top) + 32px); }
 .daily-rung { position: absolute; z-index: 1; top: calc(var(--top) - 38px); left: 50%; transform: translateX(-50%); }
 .instrument-reading[data-wide] ~ :is(.daily-rung, .daily-way, .daily-played) { display: none; }
 /* The name of the month leads to today, and the days that were played to the months. Both words stand in the reading, so these two hold none. */
 .daily-month { position: absolute; top: 0; left: 50%; width: min(200px, 60vw); height: 44px; transform: translateX(-50%); }
 .instrument-reading[data-wide] ~ .daily-month { top: calc(var(--foot) + 10px); left: var(--edge); width: min(var(--side), 260px); transform: none; }
-.daily-played { position: absolute; top: calc(30px + var(--top) * 0.075); right: 8px; width: 104px; height: 44px; }
+.daily-played { position: absolute; top: calc(14px + var(--high) / 2); right: 8px; width: 104px; height: 44px; }
+@media (min-width: 600px) { .daily-played { right: auto; left: calc(50% + var(--figure) / 2 - 8px); } }
 .daily :is(.instrument-twin[data-side='right'] > span, .instrument-score > .instrument-name) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); text-underline-offset: 3px; }
 .daily a.instrument-count::before { content: ''; position: absolute; inset: 100% 0 calc(-16px - 1.25 * var(--name)); }
 /* The ways to what the scale does not show stand at its ends, beside the needle: under the line of the level, over the arc of the marks. */

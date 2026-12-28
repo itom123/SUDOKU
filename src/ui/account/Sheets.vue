@@ -1,5 +1,5 @@
 <template>
-  <SignIn v-if="sheet === 'sign-in'" @close="sheet = null" />
+  <SignIn v-if="sheet === 'sign-in'" @close="turnAway" @done="sheet = null" />
   <SignOut v-else-if="sheet === 'sign-out'" @close="sheet = null" />
   <Erase v-else-if="sheet === 'erase'" @close="sheet = null" />
   <SettingsSheet v-else-if="sheet === 'settings'" @close="sheet = null" />
@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import { session, sheet } from '../app/session.ts'
 import Copies from './Copies.vue'
 import Erase from './Erase.vue'
+import { startGate, turnAway } from './gate.ts'
 import IconSheet from './IconSheet.vue'
 import SettingsSheet from './SettingsSheet.vue'
 import SignIn from './SignIn.vue'
@@ -18,5 +19,6 @@ import SignOut from './SignOut.vue'
 
 /** The board on the game page, if there is one. A question about another board waits until the game is left. */
 const props = defineProps<{ playing: string | null }>()
+startGate()
 const conflict = computed(() => session.conflicts.find(c => !props.playing || c.stage === props.playing) ?? null)
 </script>

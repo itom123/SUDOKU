@@ -27,6 +27,6 @@ const tell = computed(() => (plate.value.tell ?? []).map(i => `M${i % across.val
 .plate text { font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--ag-ink); }
 .plate-tell { fill: var(--ag-ink); }
 .plate text[data-tell] { fill: var(--ag-paper); }
-.plate-lines { fill: none; stroke: color-mix(in srgb, var(--ag-ink) 40%, var(--ag-paper)); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plate-lines { fill: none; stroke: var(--ag-off); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .plate-walls { fill: none; stroke: var(--ag-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
 </style>

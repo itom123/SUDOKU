@@ -1,6 +1,7 @@
 <template>
-  <!-- Open while the password is seen. The upper lid comes down over the pupil until it lies on the lower one; then the lashes hang from it. -->
-  <svg class="eye" width="20" height="20" viewBox="2 2 20 20" :data-open="open || undefined" aria-hidden="true" focusable="false">
+  <!-- Open while the password is seen. The upper lid comes down over the pupil until it lies on the lower one; then the lashes hang from it.
+       It stands at the end of its field, and its corner touches that edge, as the ink of an Icon with flush does. -->
+  <svg class="eye" width="20" height="20" viewBox="0.6 2 20 20" :data-open="open || undefined" aria-hidden="true" focusable="false">
     <path class="eye-lid" d="M4 12L7 8L10 6.5H14L17 8L20 12" /><path d="M4 12L7 16L10 17.5H14L17 16L20 12" /><circle class="eye-pupil" cx="12" cy="12" r="2.5" /><path class="eye-lashes" d="M7 16L5.5 18.5M12 17.5V20.5M17 16L18.5 18.5" />
   </svg>
 </template>

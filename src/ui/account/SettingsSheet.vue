@@ -1,7 +1,7 @@
 <template>
   <Sheet ref="frame" :title="t(level === 'daily' ? 'daily' : level ? `set.${level}` : 'settings')" :back="level !== null" :page="level ?? 'top'" @back="level = null" @close="$emit('close')">
     <template v-if="!level">
-      <button v-if="!session.player" type="button" class="sheet-line settings-account" data-two @click="askSignIn"><span><strong>{{ t('signIn') }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (INSTALLED && APPLE ? 'syncGuestApp' : 'syncGuest')) }}</small></span><Icon class="ink-go" name="chevronRight" flush="right" /></button>
+      <button v-if="!session.player" type="button" class="sheet-line settings-account" data-two @click="askSignIn"><span><strong>{{ t('signIn') }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? 'syncGuest') }}</small></span><Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <div v-else class="sheet-line settings-account" data-two><span><strong>{{ session.player.displayName }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (session.sync === 'saving' ? 'syncSaving' : 'syncSaved')) }}</small></span>
         <button v-if="session.sync === 'signed-out'" type="button" class="text-button settings-act" @click="askSignIn">{{ t('signInAgain') }}</button><button v-else type="button" class="text-button settings-act" @click="askLeave">{{ t('signOut') }}</button></div>
       <!-- A sign-in that has ended leaves the data of the account here. There is a way to take them out without signing in again. -->
@@ -23,7 +23,7 @@
     </template>
     <template v-else-if="level === 'board'">
       <div class="sheet-line"><span>{{ t('set.mode') }}</span><Segments small :model-value="session.settings.mode" :label="t('set.mode')" :options="MODES.map(value => ({ value, label: t(`mode.${value}`) }))" @update:model-value="setSetting('mode', $event)" /></div>
-      <label v-for="key in PLAY" :key="key" class="sheet-line" data-two><span>{{ t(`set.${key}`) }}<small>{{ t(`set.${key}Says`) }}</small></span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
+      <label v-for="key in PLAY" :key="key" class="sheet-line" data-two><span><span :id="`set-${key}`">{{ t(`set.${key}`) }}</span><small :id="`set-${key}-says`">{{ t(`set.${key}Says`) }}</small></span><Switch :aria-labelledby="`set-${key}`" :aria-describedby="`set-${key}-says`" :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
       <label v-for="key in BOARD" :key="key" class="sheet-line"><span>{{ t(`set.${key}`) }}</span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
     </template>
     <!-- One under the other, because thirteen fields have no room beside each other on a phone. -->
@@ -46,7 +46,6 @@ import { levelText } from '../../data/levels.ts'
 import { SHAPES } from '../../engine/shape.ts'
 import { MODES } from '../../game/score.ts'
 import { LOCALES, locale, pick, setLocale, t } from '../../i18n/index.ts'
-import { APPLE, INSTALLED } from '../app/device.ts'
 import { canInstall, install, isFull, turnFull, wayToFull } from '../app/screen.ts'
 import { askErase, askIcon, askSignIn, session, setSetting } from '../app/session.ts'
 import { setDark } from '../app/theme.ts'

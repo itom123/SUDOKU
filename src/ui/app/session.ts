@@ -352,9 +352,12 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
 const own = createSession()
 export const { session, stateOf, rungFor, changeRung, fitFor, loadGame, saveGame, finishGame, clearGame, onReplaced, setSetting, signIn, signOut, isBehind, erase, chooseCopy, exportFile, importFile } = own
 
+let hear = (): void => {}
+/** The server has said who is here, or could not. */
+export const answered = new Promise<void>(done => { hear = done })
 /** main.ts calls it once: asks the server who is here, and follows the other tabs. */
 export function startSession(): void {
-  void own.start()
+  void own.start().finally(hear)
   onSkill(own.hearSkill)
   window.addEventListener('storage', event => { if (isOurs(event.key)) own.elsewhere() })
   window.addEventListener('focus', own.back)

@@ -26,11 +26,50 @@ test('a board that was left on one device goes on on another', async ({ page, de
   await expect.poll(() => readBoard(other)).toBe(board)
 })
 
-test('what a guest has played goes into the account', async ({ page, device }) => {
+test.describe('whoever comes without an account', () => {
+  test.use({ who: 'stranger' })
+  test('is asked to sign in at once, and plays no board before', async ({ page }) => {
+    const sheet = page.getByRole('dialog'), name = sheet.locator('input[name=username]')
+    await open(page, '/')
+    await expect(name).toBeVisible()
+    // He may look round, and is not asked on every page.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('main.home')).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    // A board asks again. Without an account the way leads home.
+    await open(page, '/play/1-1')
+    await expect(name).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('main.home')).toBeVisible()
+    await expect(sheet).toHaveCount(0)
+    // Who signs in there plays there.
+    await open(page, '/play/1-1')
+    await expect(name).toBeVisible()
+    await signIn(page, newPlayer())
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/play\/1-1$/)
+    await solve(page, '1-1', 1)
+    expect((await readBoard(page)).slice(0, 9)).toBe(boardOf('1-1').solution.slice(0, 9))
+  })
+  test('is asked by a board that is opened by hand as well', async ({ page }) => {
+    await open(page, '/')
+    await page.keyboard.press('Escape')
+    await open(page, `/open#${boardOf('3-6').givens}`)
+    await page.getByRole('button', { name: /^Play/ }).click()
+    await expect(page.getByRole('dialog').locator('input[name=username]')).toBeVisible()
+  })
+})
+
+test('what was played here before there was an account goes into it', async ({ page, device }) => {
   const player = newPlayer()
-  await open(page, '/play/1-1')
-  await solve(page, '1-1')
-  await expect(page.getByRole('button', { name: /1-2/ })).toBeVisible()
+  await page.addInitScript(() => {
+    if (localStorage.getItem('ag-sudoku:v1:who')) return
+    const records = [{ stage: '1-1', first: Date.now() - 60_000, best: 400_000, clean: true, plays: 1, hints: 0 }]
+    localStorage.setItem('ag-sudoku:v1:guest', JSON.stringify({ records, games: [], settings: null }))
+  })
   await open(page, '/')
   const stored = synced(page, '1-1')
   await signIn(page, player)

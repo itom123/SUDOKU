@@ -1,7 +1,7 @@
 <template>
   <!-- Two copies of one board that grew apart, side by side. A tap keeps one. What only that one has carries the colour of the level. -->
-  <Sheet :title="t('copiesTitle', { board: boardName(conflict.stage) })" fixed :data-zone="level ? zoneOf(level) : undefined">
-    <p class="sheet-text">{{ t('copiesAsk') }}</p>
+  <Sheet :title="t('copiesTitle', { board: boardName(conflict.stage) })" says fixed :data-zone="level ? zoneOf(level) : undefined">
+    <p class="sheet-text"><Sentence :text="t('copiesAsk')" /></p>
     <div class="copies">
       <button v-for="copy in copies" :key="copy.which" class="ink-press" type="button" @click="keep(copy.which)">
         <svg v-if="copy.board" viewBox="0 0 360 360" aria-hidden="true"><path :d="copy.ink" /><path class="copies-dots" :d="copy.dots" /><path class="copies-only" :d="copy.only" /></svg>
@@ -22,6 +22,7 @@ import { localeTag, t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
 import { chooseCopy, type Conflict } from '../app/session.ts'
 import { zoneOf } from '../level/zone.ts'
+import Sentence from '../parts/Sentence.vue'
 import { boardName } from './names.ts'
 import Sheet from './Sheet.vue'
 
@@ -51,7 +52,7 @@ const moment = (at: number) => new Intl.DateTimeFormat(localeTag.value, { day: '
 </script>
 <style>
 .copies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 16px; }
-.copies > button { display: grid; justify-items: center; align-content: start; padding: 16px; font-size: 12px; line-height: 16px; }
+.copies > button { display: grid; justify-items: center; align-content: start; padding: 16px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 @media (hover: hover) { .copies > button:hover { background: var(--ag-hover); } }
 .copies > button:focus-visible { outline-offset: -4px; }
 .copies svg { width: 100%; max-width: 200px; margin-bottom: 12px; fill: currentColor; }
@@ -59,11 +60,10 @@ const moment = (at: number) => new Intl.DateTimeFormat(localeTag.value, { day: '
 .copies-only { fill: var(--ag-zone); }
 .copies strong { font-size: 16px; line-height: 24px; font-weight: 600; }
 .copies-when { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-/* On a phone that lies on its side the words stand beside the figure. */
-@media (max-height: 480px) and (min-width: 640px) {
-  .copies > button { grid-template: 1fr repeat(4, auto) 1fr / minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; justify-items: start; }
-  .copies > button > * { grid-column: 2; }
-  .copies svg { grid-area: 1 / 1 / 7 / 2; justify-self: end; max-width: 160px; margin: 0; }
-  .copies > button > strong { grid-row: 2; } .copies > button > span { grid-row: 3; } .copies > button > span + span { grid-row: 4; } .copies > button > span + span + span { grid-row: 5; }
+/* In a low window the figures take what the words leave, so that nobody has to scroll between two copies. */
+@media (max-height: 480px) {
+  .sheet-text:has(+ .copies) { padding-block: 0 8px; }
+  .copies { padding-bottom: 0; }
+  .copies svg { max-width: min(200px, 100dvh - 224px - env(safe-area-inset-bottom)); margin-bottom: 8px; }
 }
 </style>
