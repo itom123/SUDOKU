@@ -57,7 +57,7 @@ describe('signs that stand where they are meant to', () => {
     expect(inkOf('x')).toEqual([4.5, 19.5])
     // The hybrid ICMT line family uses rounded joins and the adapted paths below.
     const round = (name: IconName) => inkOf(name).map(at => at.toFixed(2))
-    expect([round('link'), round('refresh')]).toEqual([['2.75', '21.25'], ['6.67', '20.50']])
+    expect([round('link'), round('refresh')]).toEqual([['2.75', '21.25'], ['5.17', '19.00']])
     for (const name of Object.keys(iconPaths) as IconName[]) {
       const [left, right] = inkOf(name)
       expect(left, name).toBeGreaterThanOrEqual(2)

@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { iconPaths, inkOf, type IconName } from './iconPaths.ts'
 
-/** `flush`: the icon stands at the edge of a page, and it is its ink that touches the edge of its box on this side, not the air round it. */
+/** `flush`: the icon stands at the edge of a page, or begins a line that is centred, and it is its ink that touches the edge of its box on this side, not the air round it. */
 const props = withDefaults(defineProps<{ name: IconName; size?: number; flush?: 'left' | 'right' }>(), { size: 16 })
 const from = computed(() => (props.flush === 'left' ? inkOf(props.name)[0] : props.flush === 'right' ? inkOf(props.name)[1] - 20 : 2))
 </script>

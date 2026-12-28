@@ -937,6 +937,8 @@ test.describe('the whole screen', () => {
     await finish('1-1')
     if (!isMobile) { await expect(offer).toHaveCount(0); return } // a computer has a key for that
     await expect(offer).toHaveText('Full screen')
+    // Sign and word stand in the middle together, so the ink of the sign begins where its box begins
+    expect(await offer.locator('svg').evaluate((sign: SVGSVGElement) => sign.querySelector('path')!.getBBox().x - 0.75 - sign.viewBox.baseVal.x)).toBeLessThan(0.5)
     await offer.locator('button').click()
     await expect(offer).toHaveCount(0)
     if (browserName === 'chromium') await expect.poll(() => isFull(page)).toBe(true); else { await expect(page.getByRole('dialog')).toContainText('Add to Home Screen'); await page.keyboard.press('Escape') }
