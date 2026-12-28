@@ -1538,19 +1538,30 @@ test.describe('one hand', () => {
   test('the settings show every line at once, also with the bars of the browser, on its side, and while it asks for an icon', async ({ page, browserName, isMobile }) => {
     test.skip(!isMobile, 'a phone')
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    test.slow()
     const hand = browserName === 'chromium' ? await handOn(page) : null
-    for (const [width, height, asks] of [[390, 664, true], [412, 732, true], [360, 640, true], [320, 568, false], [844, 390, true], [800, 360, true], [667, 375, true]] as const) {
+    const sizes = [[390, 664, true], [412, 732, true], [360, 640, true], [320, 568, false], [844, 390, true], [800, 360, true], [667, 375, true]] as const
+    // The lowest windows have no pixel to spare, so there each language is looked at.
+    const lowest = LOCALES.flatMap(({ value }) => [[360, 560, true, value], [375, 548, false, value]] as const)
+    await open(page, '/')
+    for (const [width, height, asks, locale] of [...sizes.map(size => [...size, 'en'] as const), ...lowest]) {
       await page.setViewportSize({ width, height })
       await hand?.bars(width === 844 ? { left: 59, right: 59, bottom: 21 } : {})
+      await page.evaluate(value => localStorage.setItem('ag-sudoku:locale', value), locale)
       await open(page, '/')
       if (asks) await page.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { /* it asks */ } })))
       await settings(page)
-      const at = `${width} x ${height}`, lines = page.locator('dialog .sheet-line')
-      for (const name of ['Ranking', 'Language', 'Open a board', 'About', ...asks ? ['Add to Home Screen'] : []]) await expect(line(page, name), `${name} at ${at}`).toBeInViewport({ ratio: 1 })
+      const at = `${width} x ${height} in ${locale}`, lines = page.locator('dialog .sheet-line'), last = lines.last()
+      if (locale === 'en') for (const name of ['Ranking', 'Language', 'Open a board', 'About', ...asks ? ['Add to Home Screen'] : []]) await expect(line(page, name), `${name} at ${at}`).toBeInViewport({ ratio: 1 })
+      await expect(last, at).toHaveAttribute('href', '/about')
+      await expect(last, at).toBeInViewport({ ratio: 1 })
       // And above the bar of the phone.
-      expect(height - (await line(page, 'About').boundingBox())!.y - (await line(page, 'About').boundingBox())!.height, at).toBeGreaterThanOrEqual(hand && width === 844 ? 21 : 0)
+      expect(height - (await last.boundingBox())!.y - (await last.boundingBox())!.height, at).toBeGreaterThanOrEqual(hand && width === 844 ? 21 : 0)
+      expect(await page.locator('dialog .sheet-body').evaluate(body => body.scrollHeight - body.clientHeight), `what is out of sight at ${at}`).toBe(0)
+      expect(await lines.evaluateAll(all => all.filter(one => one.getBoundingClientRect().height < 43.9).map(one => one.textContent)), `lower than a finger at ${at}`).toEqual([])
       // Two that share a line are parted by a hair, and no word of them is cut or broken.
       expect(await faultsOf(page), at).toEqual([])
+      expect(await page.locator('dialog .sheet-line[data-half]').evaluateAll(all => all.filter(one => one.getBoundingClientRect().height > 50).map(one => one.textContent)), `in two lines at ${at}`).toEqual([])
       expect(await lines.evaluateAll(all => all.filter(one => one.getBoundingClientRect().height > 70).map(one => one.textContent)), at).toEqual([])
     }
   })
