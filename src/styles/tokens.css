@@ -15,8 +15,10 @@
   /* ink ladder: shares of the local ink, so it also reads on inverted surfaces */
   --ag-ink-2-share: 72%;                    /* second words  = #474747 on paper, 9.3:1 */
   --ag-ink-3-share: 58%;                    /* captions      = #6b6b6b on paper, 5.3:1 */
-  --ag-ink-off-share: 29%;                  /* cannot act    = #b5b5b5 on paper */
+  --ag-ink-off-share: 42%;                  /* closed, empty, still to come, cannot act = #949494 on paper, 3:1 */
   --ag-rule-soft-share: 18%;                /* walls         = #d1d1d1 on paper */
+  /* Two greys for signs and lines. --ag-off says something: a closed mark, an empty box, a step to come, where a cell of a board ends. --ag-wall only divides. */
+  --ag-off: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper));
   --ag-wall: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper));
 
   /* surfaces */
@@ -26,9 +28,10 @@
   --ag-active:   #c6c6c6;                   /* pressed */
   --ag-ink-hover: #474747;                  /* an ink button under the pointer */
 
-  /* four zone inks: squares, bars, rails, chart lines, faint tints. Never words, never buttons */
+  /* four zone inks: squares, bars, rails, chart lines, faint tints. Never words, never buttons. A sign needs 3:1 on its ground, so on paper
+     the orange of the studio, #f9a03f with 2:1, has the same hue and is deeper */
   --ag-zone-connect: #2a9d8f;  --ag-tint-connect: #e5f3f2;   /* teal   */
-  --ag-zone-apps:    #f9a03f;  --ag-tint-apps:    #fef4e8;   /* orange */
+  --ag-zone-apps:    #d67c1a;  --ag-tint-apps:    #fef4e8;   /* orange */
   --ag-zone-observe: #6a4c93;  --ag-tint-observe: #edeaf2;   /* purple */
   --ag-zone-money:   #e84a5f;  --ag-tint-money:   #fce9ec;   /* coral  */
   --ag-zone: var(--ag-ink);    --ag-zone-tint: var(--ag-paper-2);
@@ -53,7 +56,7 @@
   --ag-gap-section: var(--ag-space-07);     /* 32 one section and the next (24 on phones) */
   --ag-gap-part: var(--ag-space-09);        /* 48 a new part with its own title (40 on phones) */
   --ag-pad-room: var(--ag-space-06);        /* 24 inside a room (16 on phones) */
-  --ag-margin: var(--ag-space-07);          /* 32 page margin (16 below 1024px) */
+  --ag-margin: var(--ag-space-07);          /* 32 page margin of an upright window (16 below 1024px, 8 below 320px); that of a wide one is below */
 
   /* sizes */
   --ag-size-xs: 24px; --ag-size-sm: 32px; --ag-size-md: 40px; --ag-size-lg: 48px; --ag-size-xl: 64px; --ag-size-2xl: 80px;
@@ -68,10 +71,11 @@
   --ag-dialog-narrow: 400px; --ag-dialog-normal: 600px; --ag-dialog-wide: 800px; --ag-dialog-extra: 968px;
   --ag-measure: 70ch;
 
-  /* type: eight roles, two weights */
+  /* type: nine roles, two weights. The small ones follow the size of text that is set in the browser, up to 16px: more has no room in one screen */
   --ag-weight: 400;  --ag-weight-strong: 600;
-  --ag-type-caption: 12px;  --ag-lead-caption: 16px;
-  --ag-type-body: 14px;     --ag-lead-body: 20px;
+  --ag-type-note: clamp(11px, 0.6875rem, 16px);  --ag-lead-note: clamp(14px, 0.875rem, 20px);
+  --ag-type-caption: clamp(12px, 0.75rem, 16px); --ag-lead-caption: clamp(16px, 1rem, 20px);
+  --ag-type-body: clamp(14px, 0.875rem, 16px);   --ag-lead-body: clamp(20px, 1.25rem, 24px);
   --ag-type-subtitle: 16px; --ag-lead-subtitle: 24px;
   --ag-type-title: 20px;    --ag-lead-title: 28px;
   --ag-type-heading: 28px;  --ag-lead-heading: 36px;
@@ -95,6 +99,15 @@
   --ag-ease-out: cubic-bezier(0.2, 0, 1, 0.9);
 }
 @media (max-width: 1023px) { :root { --ag-margin: var(--ag-space-05); } }
+/* Narrower than any phone, as when it shows everything larger or is folded: there it is that of the board in play. */
+@media (max-width: 319px) { :root { --ag-margin: var(--ag-space-03); } }
+/* The one margin of all pages in a wide window, 24 to 96: it grows with the window, but by the steps of the scale. instrument/place.ts has the same sum. */
+@media (min-width: 560px) and (min-aspect-ratio: 11 / 10) { :root { --ag-margin: clamp(var(--ag-space-06), round(down, 4.5vw, 16px), var(--ag-space-12)); } }
+/* What a camera takes at the sides of a phone that lies on its side: the larger of both, so that the axis stays in the middle. Registered, so that a script reads the result and not the sum. */
+@property --ag-notch { syntax: '<length>'; inherits: true; initial-value: 0px; }
+:root { --ag-notch: max(env(safe-area-inset-left), env(safe-area-inset-right)); }
+/* The margin of a page that is measured by itself (container-type), for the parts in it: as wide as the camera where that is more. What the page keeps free beside itself counts. */
+:root { --ag-edge: max(var(--ag-margin), var(--ag-notch) - (100vw - 100cqw) / 2); }
 @media (max-width: 767px)  { :root { --ag-pad-room: var(--ag-space-05); --ag-gap-section: var(--ag-space-06); --ag-gap-part: var(--ag-space-08);
                                      --ag-type-reading: var(--ag-type-subtitle); --ag-lead-reading: var(--ag-lead-subtitle); } }
 
@@ -124,6 +137,13 @@
 [data-zone='apps']    { --ag-zone: var(--ag-zone-apps);    --ag-zone-tint: var(--ag-tint-apps); }
 [data-zone='observe'] { --ag-zone: var(--ag-zone-observe); --ag-zone-tint: var(--ag-tint-observe); }
 [data-zone='money']   { --ag-zone: var(--ag-zone-money);   --ag-zone-tint: var(--ag-tint-money); }
+/* In forced colours the system has the say, whatever theme the player has chosen. Words and their grounds follow it by themselves, drawings
+   by these. They are mixed, because the system leaves a ground alone that is named by one of its own colours, and lays another one under the words. */
+@media (forced-colors: active) {
+  :root, html.dark { --ag-paper: color-mix(in srgb, Canvas, Canvas);  --ag-ink: color-mix(in srgb, CanvasText, CanvasText);
+    --ag-hover: color-mix(in srgb, CanvasText 12%, Canvas);  --ag-ink-hover: color-mix(in srgb, CanvasText 80%, Canvas); }
+  [data-zone] { --ag-zone: color-mix(in srgb, Highlight, Highlight);  --ag-zone-tint: var(--ag-paper); }
+}
 
 *, *::before, *::after { box-sizing: border-box; border-radius: 0; }
 body { margin: 0; background: var(--ag-paper); color: var(--ag-ink); font: var(--ag-weight) var(--ag-type-body)/var(--ag-lead-body) var(--ag-font);

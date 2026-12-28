@@ -7,6 +7,8 @@ export const campaign = area({
     'hub.play': 'Play', 'hub.continue': 'Continue', 'hub.again': 'Play again', 'hub.closed': 'Closed', 'hub.new': 'new', 'hub.best': 'best {time}',
     'hub.level': 'Finish one more board of level {before}, or solve {first}|Finish {n} more boards of level {before}, or solve {first}', 'hub.stage': 'Finish one more board of this level|Finish {n} more boards of this level',
     'state.locked': 'closed', 'state.open': 'not started', 'state.started': 'in progress', 'state.done': 'done with help', 'state.clean': 'done without help',
+    // Before the title of a closed board, for ears. It ends as a sentence does before the next one.
+    'halt.closed': '{id}, closed. ',
     // A level
     'level.name': 'Level {n}', 'level.beside': 'Levels beside this one', 'level.asks': 'Techniques of this level', 'level.start': 'Play {id}', 'level.goOn': 'Continue {id}',
     // The daily boards
@@ -21,6 +23,7 @@ export const campaign = area({
     'hub.play': '开始', 'hub.continue': '继续', 'hub.again': '再玩一次', 'hub.closed': '未解锁', 'hub.new': '新题', 'hub.best': '最快 {time}',
     'hub.level': '第 {before} 关再完成 {n} 题，或解出 {first}', 'hub.stage': '本关再完成 {n} 题',
     'state.locked': '未解锁', 'state.open': '未开始', 'state.started': '进行中', 'state.done': '已完成', 'state.clean': '独立完成',
+    'halt.closed': '{id}，未解锁。',
     'level.name': '第 {n} 关', 'level.beside': '相邻关卡', 'level.asks': '本关用到的技巧', 'level.start': '开始 {id}', 'level.goOn': '继续 {id}',
     'days.played': '游玩天数', 'days.opens': '{day}开放', 'days.none': '没有题目', 'days.today': '回到今天',
     'own.title': '导入题目', 'own.signs': '题目内容', 'own.format': '输入或粘贴 81、100、144 或 225 个字符，空白格用点或 0 表示。', 'own.given': '已知数', 'own.of': '共 {n} 格',
@@ -32,6 +35,7 @@ export const campaign = area({
     'hub.play': '시작', 'hub.continue': '이어하기', 'hub.again': '다시 하기', 'hub.closed': '잠김', 'hub.new': '새 판', 'hub.best': '최고 기록 {time}',
     'hub.level': '{first}을 풀거나 레벨\u00a0{before}에서 {n}판을 더 풀면 열립니다', 'hub.stage': '이 레벨에서 {n}판을 더 풀면 열립니다',
     'state.locked': '잠김', 'state.open': '시작 전', 'state.started': '진행 중', 'state.done': '도움 받아 완료', 'state.clean': '도움 없이 완료',
+    'halt.closed': '{id}, 잠김. ',
     'level.name': '레벨 {n}', 'level.beside': '이웃 레벨', 'level.asks': '이 레벨에 필요한 기법', 'level.start': '{id} 시작', 'level.goOn': '{id} 이어하기',
     'days.played': '플레이한 날', 'days.opens': '{day}에 열립니다', 'days.none': '판 없음', 'days.today': '오늘로 돌아가기',
     'own.title': '판 불러오기', 'own.signs': '판 입력', 'own.format': '81, 100, 144 또는 225자를 입력하거나 붙여 넣으세요. 빈칸은 점이나 0입니다.', 'own.given': '주어진 숫자', 'own.of': '전체 {n}칸',

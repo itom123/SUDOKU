@@ -1,13 +1,12 @@
 <template>
   <!-- Five marks, the AG mark on the axis. Each shows its own reading instead of a word. The line under the chosen one slides to the next, and
-       a mark that has just been chosen draws itself once: the leaf of the day falls, the corners join up, the bars rise. The knobs of the
-       settings stand elsewhere as long as a sheet is open. -->
+       a mark that has just been chosen draws itself once: the leaf of the day falls, the corners join up, the bars rise. In no frame is it empty. -->
   <nav class="top-marks" :aria-label="t('marks')">
     <a class="ink-press" href="/daily" :aria-current="here === 'daily' ? 'page' : undefined" :aria-label="t('daily')" :title="t('daily')" :data-arrive="answers === 'daily' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1.75 1.75h20.5v20.5h-20.5z" fill="none" stroke="currentColor" stroke-width="1.5" /><g class="top-marks-leaf ink-rise" data-from="above" :data-full="played || undefined"><path d="M1.75 1.75h20.5v20.5h-20.5z" /><text x="12" y="12.5">{{ date }}</text></g></svg><small>{{ t('markDaily') }}</small></a>
     <a class="ink-press" href="/lessons" :aria-current="here === 'lessons' ? 'page' : undefined" :aria-label="t('lessons')" :title="t('lessons')" :data-arrive="answers === 'lessons' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1 1h7v7h-7zM16 16h7v7h-7z" fill="currentColor" /><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.75 1.75h5.5v5.5h-5.5zM1.75 16.75h5.5v5.5h-5.5z" /><path v-for="(way, i) in JOINS" :key="way" class="ink-stroke" pathLength="1" :d="way" :style="{ '--wait': i / 3 }" /></g></svg><small>{{ t('lessons') }}</small></a>
     <a class="ink-press" href="/" :aria-current="here === 'home' ? 'page' : undefined" :aria-label="`AG_> ${t('game')}`" @click="glitchNow()"><AgMark :size="46" decorative /></a>
     <a class="ink-press" href="/ranking" :aria-current="here === 'ranking' ? 'page' : undefined" :aria-label="listed(t('rank.title'), ownRank ? t('rank.card', { n: ownRank }) : '')" :title="t('rank.title')" :data-arrive="answers === 'ranking' || undefined"><svg width="24" height="24" viewBox="0 0 24 24"><path v-for="(bar, i) in BARS" :key="bar" class="ink-rise" :d="bar" fill="currentColor" :style="{ '--wait': i / 2 }" /></svg><small>{{ t('rank.title') }}</small><b v-if="ownRank">{{ ownRank }}</b></a>
-    <button class="ink-press" type="button" aria-haspopup="dialog" :aria-label="listed(t('settings'), attention ? t(attention) : '')" :title="listed(t('settings'), attention ? t(attention) : '')" @click="askSettings()"><svg class="top-marks-sliders" width="24" height="24" viewBox="0 0 24 24" :data-open="sheet !== null || undefined"><path d="M1 5h22M1 12h22M1 19h22" stroke="currentColor" stroke-width="1.5" /><path v-for="knob in KNOBS" :key="knob.at" :d="knob.at" fill="currentColor" :style="{ '--to': `${knob.to}px` }" /></svg><small>{{ t('settings') }}</small><i v-if="attention" class="top-marks-attention" /></button>
+    <button class="ink-press" type="button" aria-haspopup="dialog" :aria-label="listed(t('settings'), attention ? t(attention) : '')" :title="listed(t('settings'), attention ? t(attention) : '')" @click="askSettings()"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M1 5h22M1 12h22M1 19h22" stroke="currentColor" stroke-width="1.5" /><path :d="KNOBS" fill="currentColor" /></svg><small>{{ t('settings') }}</small><i v-if="attention" class="top-marks-attention" /></button>
     <span v-if="here" class="top-marks-line" :data-new="appears || undefined" :style="{ '--at': PLACES.indexOf(here) }" aria-hidden="true" />
   </nav>
 </template>
@@ -21,14 +20,14 @@ import { today } from '../level/days.ts'
 import { timeOf } from '../motion/still.ts'
 import { ownRank } from '../ranking/standing.ts'
 import { howCome, route } from './router.ts'
-import { askSettings, session, sheet, stateOf } from './session.ts'
+import { askSettings, session, stateOf } from './session.ts'
 
 const PLACES = ['daily', 'lessons', 'home', 'ranking'] as const
 type Place = typeof PLACES[number]
 const placeOf = (page: string): Place | null => PLACES.find(place => place === page) ?? null
-/** The lines between the corners in the order in which they are drawn, round the clock; the bars; the knobs and how far they go. */
+/** The lines between the corners in the order in which they are drawn, round the clock; the bars; the knobs of the settings. */
 const JOINS = ['M9.5 4.5h6', 'M19.5 9.5v6', 'M15.5 19.5h-6', 'M4.5 15.5v-6'], BARS = ['M2 12h5v10h-5z', 'M9.5 2h5v20h-5z', 'M17 7h5v15h-5z']
-const KNOBS = [{ at: 'M6 1.5h4v7h-4z', to: 8 }, { at: 'M15 8.5h4v7h-4z', to: -10 }, { at: 'M4 15.5h4v7h-4z', to: 11 }]
+const KNOBS = 'M6 1.5h4v7h-4zM15 8.5h4v7h-4zM4 15.5h4v7h-4z'
 
 /**
  * The place under whose mark the player is: a page that has a mark, and no other. A level, a lesson and the game have a line of their
@@ -54,23 +53,24 @@ const played = computed(() => ['done', 'clean'].includes(stateOf(`d-${today.valu
 const attention = computed(() => attentionOf(session))
 </script>
 <style>
-.top-marks { --ink-spread: calc(var(--ink-shut) - var(--ink-slide)); position: relative; flex: none; display: grid; grid-template-columns: repeat(5, minmax(44px, 78px)); justify-content: center; height: 60px; padding-top: 4px; }
+/* 78 apart, and further where the words are set larger in the browser. */
+.top-marks { --ink-spread: calc(var(--ink-shut) - var(--ink-slide)); position: relative; flex: none; display: grid; grid-template-columns: repeat(5, minmax(44px, clamp(78px, 4.875rem, 96px))); justify-content: center; height: 60px; padding-top: 4px; }
 .top-marks > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.top-marks small { font-size: 11px; line-height: 14px; white-space: nowrap; }
+.top-marks small { font-size: var(--ag-type-note); line-height: var(--ag-lead-note); white-space: nowrap; }
 @media (hover: hover) { .top-marks > :is(a, button):hover { background: var(--ag-hover); } }
 .top-marks > :focus-visible { outline-offset: -2px; }
 /* As wide as one mark, and so many marks further. */
 .top-marks-line { position: absolute; grid-column: 1 / 2; inset: auto 0 2px; transform: translateX(calc(var(--at) * 100%)); pointer-events: none; transition: transform var(--ink-shut) var(--ag-ease); }
 .top-marks-line::before { content: ''; display: block; width: 24px; margin-inline: auto; border-top: 2px solid; }
 .top-marks-line[data-new]::before { animation: ink-from-axis var(--ink-slide) var(--ag-ease); }
+/* Leaf and bars begin with a third of their height. */
+.top-marks .ink-rise { --from: 0.34; }
 /* The date alone: the signs of the mark on the axis are text too. */
 .top-marks-leaf > path { fill: none; }
 .top-marks-leaf > text { font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: currentColor; }
 .top-marks-leaf[data-full] > path { fill: currentColor; }
 .top-marks-leaf[data-full] > text { fill: var(--ag-paper); }
-.top-marks-sliders > path + path { transition: transform var(--ink-shut) var(--ag-ease); }
-.top-marks-sliders[data-open] > path + path { transform: translateX(var(--to)); }
-.top-marks b { position: absolute; top: 6px; left: calc(50% + 14px); font-size: 11px; line-height: 12px; }
+.top-marks b { position: absolute; top: 6px; left: calc(50% + 14px); font-size: var(--ag-type-note); line-height: 12px; }
 .top-marks-attention { position: absolute; top: 8px; right: calc(50% - 18px); width: 6px; height: 6px; background: var(--ag-warn); }
 @media (max-height: 520px) { .top-marks { height: 48px; } .top-marks small { display: none; } }
 </style>

@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { ORDER, patternOf, positionsOf, type Position } from '../../src/data/lessons.ts'
 import { bit, digitsOf } from '../../src/engine/shape.ts'
 import { stateOf } from '../../src/engine/logic/state.ts'
+import { LOCALES, locale, setLocale, t } from '../../src/i18n/index.ts'
 import { keepLesson, lastLesson } from '../../src/ui/learn/place.ts'
 import { chainOf, strokesOf } from '../../src/ui/learn/trace.ts'
+import { linesIn } from '../../src/ui/level/lines.ts'
+import { byWords } from '../../src/ui/parts/words.ts'
+import { explain } from '../../src/ui/play/explain.ts'
 
 const SINGLES = ['hidden-single-box', 'hidden-single-line', 'naked-single'] as const
 
@@ -53,6 +57,20 @@ describe('the lessons', () => {
     expect(chainOf(links, ['a', 'e'], ['b', 'd'])).toEqual(['a', 'e', 'b', 'd'])
     // Every chain in the lessons begins with a strong link and goes on in turns.
     for (const id of ['xy-chain', 'x-chain', 'aic'] as const) for (const { step } of await positionsOf(id)) step.links!.forEach(({ strong }, i) => expect(strong, id).toBe(i % 2 === 0))
+  })
+  it('have room for the longest sentence under the board, in every window of LessonPage.vue', async () => {
+    const before = locale.value
+    // The size of the words, their least width and the lines for which the page keeps room: on upright tablets, on the highest phones, and on 390, 360 and 320.
+    const ROOMS = [[16, 480, 4], [20, 576, 4], [20, 342, 7], [16, 312, 6], [14, 272, 6]] as const
+    for (const { value } of LOCALES) {
+      setLocale(value)
+      for (const id of ORDER) for (const { step, shape } of await positionsOf(id)) {
+        const { where, see, follow } = explain(step, shape)
+        for (const text of [t(`rule.${id}`), where, see, follow, t('lessonNo', { see: where })]) for (const [size, width, most] of ROOMS)
+          expect(linesIn(byWords(text), size, width), `${value} ${id} at ${width}: ${text}`).toBeLessThanOrEqual(most)
+      }
+    }
+    setLocale(before)
   })
   it('remember which one was looked at last, also where the browser keeps nothing', () => {
     vi.stubGlobal('sessionStorage', { getItem() { throw new Error('forbidden') }, setItem() { throw new Error('forbidden') } })

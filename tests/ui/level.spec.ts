@@ -1,10 +1,15 @@
-/** What the page of a level shows of the player's progress, and what goes along from it to another page. */
+/** What the page of a level shows of the player's progress, what it says at its foot, and what goes along from it to another page. */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STAGES, stageOf } from '../../src/data/boards.ts'
+import { LEVEL_TEXTS } from '../../src/data/levels.ts'
 import { decode } from '../../src/engine/codec.ts'
 import { newGame, write } from '../../src/game/game.ts'
 import { joinRun, newRun } from '../../src/game/run.ts'
 import { pack } from '../../src/game/save.ts'
+import { LOCALES, locale, t } from '../../src/i18n/index.ts'
+import { asksFor } from '../../src/ui/level/asks.ts'
+import { halvesOf, rowOf, widthOf } from '../../src/ui/level/lines.ts'
+import { byWords, PLACE } from '../../src/ui/parts/words.ts'
 
 const drawer = new Map<string, string>()
 /** A copy of a board with its first empty cells filled. */
@@ -49,15 +54,39 @@ describe('a board on the wall', () => {
     expect(nextIn(1)).toBe('1-3')
     expect((await start({ games: [game('1-2', 'aDamagedCopy', 1, 1)] })).nextIn(1)).toBe('1-1')
   })
-  it('leads the record to the level that was played last, whatever its number, and not to a day', async () => {
+  it('is the new one on the record when it was finished last, whatever its number, and not a day', async () => {
     const at = (stage: string, first: number) => ({ stage, first, best: 1000, clean: true, plays: 1 })
-    expect((await start()).lastLevel()).toBeNull()
-    expect((await start({ records: [at('1-1', 5), at('4-1', 9), at('2-3', 7)] })).lastLevel()).toBe(4)
-    expect((await start({ records: [at('1-1', 5), at('d-2026-12-27-5', 99)] })).lastLevel()).toBe(1)
+    expect((await start()).lastDone()).toBeNull()
+    expect((await start({ records: [at('1-1', 5), at('4-1', 9), at('2-3', 7)] })).lastDone()).toBe('4-1')
+    expect((await start({ records: [at('1-1', 5), at('d-2026-12-27-5', 99)] })).lastDone()).toBe('1-1')
   })
   it('is one of twelve in every level, and none of them is a copy of another', () => {
     for (let level = 1; level <= 12; level++) expect(STAGES.filter(stage => stage.level === level)).toHaveLength(12)
     expect(new Set(STAGES.map(stage => stage.givens)).size).toBe(144)
+  })
+})
+
+describe('the foot of a level', () => {
+  it.each(LOCALES)('names its lessons in two lines at most, side by side in every window: $label', ({ value }) => {
+    locale.value = value
+    const words = (name: string) => name.replaceAll(PLACE, '').trim()
+    for (const { level } of LEVEL_TEXTS) for (const [size, width, most] of [[11, 260, 4], [11, 280, 4], [11, 320, 4], [11, 390, 4], [16, 390, 4], [11, 667, 4], [11, 844, 9], [12, 768, 9], [12, 1024, 9], [12, 1440, 9]] as const) {
+      const all = asksFor(level).map(id => byWords(t(`technique.${id}`))), { names, two, beside } = rowOf(all, size, width, most)
+      // The last and hardest ones, each with all of its words. A colon at the end of a line is not needed.
+      expect(names.map(halves => halves.join(''))).toEqual(all.slice(-names.length).map(name => (two ? words(name).replace(/:(?= )/, '') : words(name))))
+      expect(names.length).toBeGreaterThanOrEqual(Math.min(all.length, width < 320 || size > 12 ? 2 : 3)); expect(names.length).toBeLessThanOrEqual(most)
+      for (const halves of names) expect(halves.length).toBeLessThanOrEqual(2)
+      const fields = names.map(halves => Math.max(...(two ? halves : [halves.join('')]).map(half => widthOf(half.trimEnd(), size))) + 2 * beside)
+      expect([44, ...fields].reduce((sum, field) => sum + Math.max(44, field)), `level ${level}, ${width} wide`).toBeLessThanOrEqual(width)
+    }
+    locale.value = 'en'
+  })
+  it('parts a name where its two lines are most alike, and leaves a single word whole', () => {
+    expect(['Unique rectangle 4', 'Hidden single in a box', 'Naked pair', 'XYZ-Wing', `全双值格${PLACE}致死解法`].map(halvesOf)).toEqual([['Unique ', 'rectangle 4'], ['Hidden single ', 'in a box'], ['Naked ', 'pair'], ['XYZ-Wing'], ['全双值格', '致死解法']])
+    // On one line where there is room; else in two, all of them; and where even that is too narrow the first one goes.
+    const all = ['Finned Swordfish', 'X-Chain', 'Finned Jellyfish'], kind = (width: number) => { const { names, two, beside } = rowOf(all, 10, width, 4); return [names.length, two, beside] }
+    expect([rowOf(['히든 싱글: 박스'], 10, 200, 4).names, rowOf(['히든 싱글: 박스'], 10, 100, 4).names]).toEqual([[['히든 싱글: ', '박스']], [['히든 싱글 ', '박스']]])
+    expect([382, 381, 298, 297, 242, 241].map(kind)).toEqual([[3, false, 16], [3, true, 16], [3, true, 16], [3, true, 8], [3, true, 8], [2, true, 16]])
   })
 })
 
@@ -72,6 +101,16 @@ describe('what goes along when the page of a level changes', () => {
     expect([passageWith({ page: 'home' }, 1).figure, passageWith({ page: 'home' }, 2).figure]).toEqual(['1-2', null])
     onDial.value = '2-1'
     expect([passageWith({ page: 'home' }, 1).figure, passageWith({ page: 'home' }, 2).figure]).toEqual([null, '2-1'])
+  })
+  it('is no longer the board under the needle when that one has been finished: the dial turns on to the next', async () => {
+    const { dialShows, finishGame, onDial, passageWith } = await start()
+    expect(dialShows()).toBe('1-1')
+    onDial.value = '1-1'
+    finishGame('1-1', { elapsed: 60_000, clean: true })
+    expect([dialShows(), passageWith({ page: 'home' }, 1).figure]).toEqual(['1-2', '1-2'])
+    // He has turned the ring since: there he finds it again.
+    onDial.value = '3-6'
+    expect(dialShows()).toBe('3-6')
   })
   it('is no figure between two levels, where the name keeps its place, and none from the history', async () => {
     const { passageWith } = await start()

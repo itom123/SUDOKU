@@ -38,10 +38,10 @@ const emptySide = (year: string) => ({ ...bearings(year), ...(year[0]! in BEFORE
 .history-text h2 { margin-top: -16px; font-size: 20px; line-height: 28px; font-weight: 600; }
 .history-text h2 > a { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-inline: -8px; padding-inline: 8px; }
 .history-text h2 i { width: 8px; height: 8px; background: var(--ag-zone); }
-.history-own { font-size: 12px; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.history-own { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .history-text .reading { max-width: 52ch; font-size: 16px; line-height: 24px; text-wrap: pretty; }
 .history-sources { display: grid; justify-items: start; }
-.history-sources > a { justify-content: flex-start; font-size: 12px; line-height: 16px; }
+.history-sources > a { justify-content: flex-start; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 /* The drawing has an empty rim of one of its units, 40 to a cell. It hangs outside, so that the square is as wide as the column. Its
    signs are Latin in every language. */
 .history-plate { font-family: 'JetBrains Mono', ui-monospace, monospace; container-type: inline-size; justify-self: end; width: 100%; max-width: 360px; }

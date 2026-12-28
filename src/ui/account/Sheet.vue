@@ -1,7 +1,7 @@
 <template>
   <!-- A sheet from below: paper from wall to wall, its words in a column on the axis, and at the foot what it does. Behind it the page is
        printed in halftone. Its movements are in motion/sheets.ts. -->
-  <dialog ref="room" class="sheet-room" :aria-label="title" @cancel.self.prevent="leave()" @close="shut">
+  <dialog ref="room" class="sheet-room" :aria-label="title" :aria-describedby="says ? id : undefined" @cancel.self.prevent="back ? $emit('back') : leave()" @close="shut">
     <i class="sheet-shade" aria-hidden="true" @click="leave()" />
     <div ref="paper" class="sheet" :data-foot="$slots.foot ? '' : undefined" @touchstart="touch" @touchmove="touch" @touchend="touch" @touchcancel="touch">
       <header class="sheet-head" :data-free="(fixed && !back) || undefined" @pointerdown="grab" @pointermove="pull($event.clientY, $event)" @pointerup="drop()" @pointercancel="drop(true)">
@@ -17,7 +17,7 @@
   </dialog>
 </template>
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
 import { notice } from '../app/toast.ts'
 import { halt, lowered, push, rise, settle, sink } from '../motion/sheets.ts'
@@ -26,16 +26,19 @@ import Icon from '../parts/Icon.vue'
 /**
  * Open while it exists: show it with v-if, and take it away on `close`; it sinks by itself. `fixed` leaves only its own acts as ways
  * out. `page` names what stands in it now: when it changes, the new contents push the old ones aside, to the right when `back` has gone.
+ * Where there is a way back, Escape goes it, one step after the other. `says`: it opens with a sentence (.sheet-text) that belongs to its
+ * title. Whoever listens hears both, and not only the act that has the focus.
  */
-const props = defineProps<{ title: string; back?: boolean; fixed?: boolean; page?: string }>()
+const props = defineProps<{ title: string; says?: boolean; back?: boolean; fixed?: boolean; page?: string }>()
 const emit = defineEmits<{ close: []; back: [] }>()
-const room = ref<HTMLDialogElement | null>(null), paper = ref<HTMLElement | null>(null), name = ref<HTMLElement | null>(null)
+const room = ref<HTMLDialogElement | null>(null), paper = ref<HTMLElement | null>(null), name = ref<HTMLElement | null>(null), id = useId()
 let before: Element | null = null, gone = false, speed = 0
 /** The title has the focus at first, so that a sheet begins with its name, unless a part of it asks for the focus. */
 const toTitle = (): void => name.value?.focus({ preventScroll: true })
 onMounted(() => {
   before = document.activeElement
   const { documentElement: root } = document, bar = innerWidth > root.clientWidth
+  if (props.says) paper.value!.querySelector('.sheet-text')!.id = id
   room.value!.showModal()
   // The page behind it stands still, and keeps the room of its scroll bar.
   root.dataset.sheet = bar ? 'bar' : ''
@@ -113,14 +116,15 @@ function touch(event: TouchEvent) {
 /* Not in WebKit: there the window must never change whether it can scroll (motion/transition.ts), and touch() holds the page. */
 :root[data-sheet]:not([data-brittle]) { overflow: hidden; }
 :root[data-sheet='bar'] { scrollbar-gutter: stable; }
-.sheet { position: absolute; isolation: isolate; inset: auto 0 0; display: flex; flex-direction: column; max-height: 100%; border-top: 2px solid var(--ag-ink); background: var(--ag-paper); }
+/* It ends under the bar of a phone. --aside: what its notch takes beyond the margin of 16. The words keep free of it, on both sides alike, so that they stay on the axis. */
+.sheet { --aside: max(0px, env(safe-area-inset-left) - 16px, env(safe-area-inset-right) - 16px); position: absolute; isolation: isolate; inset: auto 0 0; display: flex; flex-direction: column; max-height: calc(100% - env(safe-area-inset-top)); border-top: 2px solid var(--ag-ink); background: var(--ag-paper); }
 /* While it stands higher than its place, there is paper under it too. */
 .sheet::after { content: ''; position: absolute; z-index: -1; inset: 100% 0 auto; height: 100vh; background: var(--ag-paper); }
 .sheet:not([data-foot]) { padding-bottom: env(safe-area-inset-bottom); }
 /* What it held a moment ago lies in it at the same place, under its line. */
 .sheet > .sheet[data-picture] { inset: 0 0 auto; max-height: 100vh; border: 0; background: none; }
 .sheet > .sheet[data-picture]::after { content: none; }
-.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: 100%; max-width: 560px; margin-inline: auto; touch-action: none; }
+.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: calc(100% - 2 * var(--aside)); max-width: 560px; margin-inline: auto; touch-action: none; }
 /* Nothing stands beside the title. */
 .sheet-head[data-free] { --side: 16px; }
 /* A name is never cut: a long one takes a second line. */
@@ -131,7 +135,7 @@ function touch(event: TouchEvent) {
 .sheet-head > h2:focus { outline: none; }
 .sheet-head > button:focus-visible { outline-offset: -8px; }
 @media (hover: hover) { .sheet-head > button:hover > .icon { stroke-width: 2.5; } }
-.sheet-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body { flex: 0 1 auto; min-height: 0; padding-inline: var(--aside); overflow-y: auto; overscroll-behavior: contain; }
 .sheet-body > * { width: 100%; max-width: 560px; margin-inline: auto; }
 /* One line: a name at the left edge, what it is or does at the right one. 48 and its hairline, so that everything in it stands on whole pixels. */
 .sheet-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 49px; padding: 4px 16px; border-top: 1px solid var(--ag-wall); font-size: 16px; line-height: 24px; text-align: left; }
@@ -139,23 +143,21 @@ function touch(event: TouchEvent) {
 /* With a small line under the name. */
 .sheet-line[data-two] { min-height: 65px; }
 .sheet-line[data-two] > :first-child { display: grid; }
-.sheet-line small { font-size: 12px; line-height: 16px; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.sheet-line small { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 @media (hover: hover) { a.sheet-line:hover, button.sheet-line:hover, label.sheet-line:hover { background: var(--ag-hover); } }
 .sheet-line:focus-visible { outline-offset: -4px; }
-/* All choices in the lines of a sheet are equally wide, whatever stands in them. */
-.sheet-line > .segments { flex: 0 1 242px; }
+/* All choices in the lines of a sheet are equally wide, whatever stands in them and before them: 242, or what the longest name, of 77, leaves
+   of the line. Where that is less than 226, only smaller words have 8 free at both sides. */
+.sheet-line > .segments { flex: none; width: min(242px, 100% - 85px); }
 .sheet-line > .segments .segments-field { padding-inline: 4px; }
 .sheet-line > :first-child:has(~ .segments) { flex: none; }
-@media (max-width: 359px) { .sheet-line > .segments { flex-basis: 203px; } }
+.sheet-line:has(> .segments) { container-type: inline-size; }
+@container (max-width: 310px) { .sheet-line > .segments .segments-field { font-size: var(--ag-type-caption); } }
 .sheet-text { padding: 8px 16px 24px; font-size: 16px; line-height: 24px; text-align: center; text-wrap: balance; }
-/* The acts from wall to wall. The one that does it is ink. */
-.sheet-foot { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--ag-wall); }
-/* In an even line the font stands a pixel too high at 16px, by the rounding of its measures; in an odd one it is in the middle. */
-@media (max-width: 359px) { .sheet-foot > button { font-size: 16px; line-height: 23px; } }
 /* A phone on its side has room for two columns of lines. */
 @media (max-height: 480px) and (min-width: 640px) {
   .sheet-head { max-width: 760px; }
-  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; width: 100%; max-width: 760px; margin-inline: auto; }
+  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: calc(100% - 2 * var(--aside)); max-width: 760px; margin-inline: auto; padding: 0; }
   .sheet-foot > button { --high: 52px; }
 }
 @media (forced-colors: active) { .sheet-shade { forced-color-adjust: none; background: Canvas; opacity: 0.72; } }

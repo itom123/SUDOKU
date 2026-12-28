@@ -92,6 +92,9 @@ test('a page of the sheet and the way back, however fast', async ({ page, browse
   await page.locator('[data-level=data]').click()
   await page.locator('dialog input[type=file]').dispatchEvent('cancel', { bubbles: true })
   await expect(page.getByRole('dialog')).toHaveCount(1)
+  // Escape goes one step out, to where the player came from, and the next one leaves.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-level=data]')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('.sheet-room')).toHaveCount(0)
   // Safari gives a button no focus when it is pressed, and so there is none to give back.

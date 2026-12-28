@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { STAGES } from '../../src/data/boards.ts'
 import { LEVEL_TEXTS } from '../../src/data/levels.ts'
@@ -6,7 +7,7 @@ import { SHAPES } from '../../src/engine/shape.ts'
 import type { Locale } from '../../src/i18n/area.ts'
 import { listed, locale, setLocale } from '../../src/i18n/index.ts'
 import { campaign } from '../../src/i18n/words/campaign.ts'
-import { glitchFrames, landingFrames } from '../../src/ui/brand/glitchValue.ts'
+import { VALUE_SIGNS, glitchFrames, landingFrames } from '../../src/ui/brand/glitchValue.ts'
 import { shareOf, turnOf } from '../../src/ui/instrument/growth.ts'
 import { placeIn, styleOf } from '../../src/ui/instrument/place.ts'
 import { BASE, HUB, LONG, drawMarks, drawRing, halfOf, placed, reach, shortWay, stepFor, type RingMark } from '../../src/ui/instrument/ring.ts'
@@ -17,6 +18,7 @@ import { linesIn, opening, widthOf } from '../../src/ui/level/lines.ts'
 import { inLines, inRows, readBoard, sideOf, signsIn, typeInto } from '../../src/ui/level/read.ts'
 import { levelBeside } from '../../src/ui/level/stage.ts'
 import { zoneOf } from '../../src/ui/level/zone.ts'
+import { byWords } from '../../src/ui/parts/words.ts'
 
 const LOCALES: Locale[] = ['en', 'zh', 'ko']
 
@@ -116,6 +118,18 @@ describe('the place of everything', () => {
   it('has a line for the longest name under the number of a common window', () => {
     for (const [w, h] of WIDE.slice(1)) { const place = placeIn(w, h), size = px(styleOf(place)['--name']); expect(size).toBe(28); for (const { name } of LEVEL_TEXTS) expect(widthOf(name.en, size) * 0.97).toBeLessThanOrEqual(place.side) }
   })
+  it('keeps the numbers away from a camera at the side, and the ring on its axis', () => {
+    for (const [w, h] of LOW) {
+      const free = placeIn(w, h), held = placeIn(w, h, 59)
+      expect(held).toEqual({ ...free, edge: 59, side: held.side })
+      expect(held.edge + held.side).toBeCloseTo(free.edge + free.side)
+      // A margin that is wider already stays as it is.
+      expect(placeIn(w, h, 20)).toEqual(free)
+    }
+  })
+  it('gives the large number of an upright window one box, with a middle on a whole pixel', () => {
+    for (const [w, h] of [...PHONES, ...TABLETS]) { const high = px(styleOf(placeIn(w, h))['--high']); expect(high % 2, `${w} x ${h}`).toBe(0); expect(high).toBeGreaterThanOrEqual(44); expect(high).toBeLessThanOrEqual(124) }
+  })
 })
 
 describe('a level', () => {
@@ -123,22 +137,34 @@ describe('a level', () => {
     // In the second and third column of the wall, 16 from their edges.
     for (const { name } of LEVEL_TEXTS) expect(widthOf(name[locale], 20), name[locale]).toBeLessThanOrEqual(320 * 2 / 3 - 32)
   })
-  it.each(LOCALES)('has room in its head for the place and the opening of the chapter (%s)', locale => {
-    // The size of the words, their width and the lines that fit under the name: 390 x 844, 390 x 664, 360 x 640 and, without the square, 320 x 568.
-    for (const [size, width, room] of [[12, 152, 6], [11, 160, 6], [11, 140, 6], [11, 181, 6]] as const) for (const { level, place, year, chapter } of LEVEL_TEXTS) {
-      expect(widthOf(`${place[locale]}, ${year[locale]}`, size), `level ${level}`).toBeLessThanOrEqual(width)
-      expect(1 + linesIn(opening(chapter[locale], size, width - 1, 4), size, width - 1), `level ${level}`).toBeLessThanOrEqual(room)
-    }
+  it.each(LOCALES)('has as many lines at one side of the number of a phone as at the other (%s)', locale => {
+    // 86px of 12px words. The one rank that needs a line more than its place is Senior Master, in English.
+    const uneven = LEVEL_TEXTS.flatMap(({ level, rank, year, place, brief }) => {
+      const right = [(brief?.year ?? year)[locale], (brief?.place ?? place)[locale]]
+      for (const word of [rank[locale], ...right].flatMap(text => text.split(' '))) expect(widthOf(word, 12), word).toBeLessThanOrEqual(86)
+      return linesIn(rank[locale], 12, 86) + 1 === linesIn(right[0]!, 12, 86) + linesIn(right[1]!, 12, 86) ? [] : [level]
+    })
+    expect(uneven).toEqual(locale === 'en' ? [11] : [])
   })
-  it.each(LOCALES)('opens its chapter with whole sentences that fit (%s)', locale => {
-    for (const { chapter } of LEVEL_TEXTS) for (const width of [130, 150, 176, 220, 400]) for (const most of [4, 5, 7]) {
+  it.each(LOCALES)('has room in its head for the place and for a sentence at least (%s)', at => {
+    setLocale(at)
+    // The size of the words, their width and the lines that are left for them: 390 x 844, 390 x 664, 360 x 640, without the square 320 x 568 and 280 x 653, 683 x 768 and 667 x 375.
+    for (const [size, width, most] of [[12, 152, 4], [11, 160, 4], [11, 140, 4], [11, 181, 4], [11, 170, 4], [14, 195, 5], [12, 168, 6]] as const) for (const { level, place, year, chapter } of LEVEL_TEXTS) {
+      expect(widthOf(`${place[at]}, ${year[at]}`, size), `level ${level}`).toBeLessThanOrEqual(width)
+      expect(opening(byWords(chapter[at]), size, width - 1, most).length, `level ${level}, ${width} wide`).toBeGreaterThan(8)
+    }
+    setLocale('en')
+  })
+  it.each(LOCALES)('opens its chapter with whole sentences, and never with more than has room (%s)', locale => {
+    let none = 0
+    for (const { chapter } of LEVEL_TEXTS) for (const width of [100, 130, 150, 176, 220, 400]) for (const most of [2, 4, 5, 7]) {
       const words = opening(chapter[locale], 11, width, most)
-      expect(words.length).toBeGreaterThan(8)
+      if (!words) { none++; continue }
+      expect(linesIn(words, 11, width), words).toBeLessThanOrEqual(most)
       expect(chapter[locale].replace(/\s/g, '')).toContain(words.replace(/\s/g, ''))
       expect(words).toMatch(/[.。?？]$/)
-      // One sentence alone may be longer; more than one never is.
-      if (words.split(/(?<![A-Z])[.。?？]\s*(?=\S)/).length > 1) expect(linesIn(words, 11, width), words).toBeLessThanOrEqual(most)
     }
+    expect(none).toBeGreaterThan(0)
   })
   it('ends a sentence at a question mark too', () => {
     expect(opening('Paris, 1779. Can they stand in a square? He believes not. Later it is proved.', 11, 160, 2)).toBe('Can they stand in a square?')
@@ -193,6 +219,14 @@ describe('a number that changes', () => {
     const landing = landingFrames('3-7')
     expect(landing.map(({ cells }) => cells.map(({ char }) => char).join(''))).toEqual(['3-7', '3-7'])
     expect(landing.flatMap(({ cells }) => cells).some(({ noise }) => noise)).toBe(false)
+  })
+  it('shows signs that are no higher than a digit, and each of them has its own outline', () => {
+    const noise = new Set(Array.from({ length: 400 }, (_, seed) => glitchFrames('9', '10', seed)).flat().flatMap(({ cells }) => cells.filter(cell => cell.noise).map(({ char }) => char)))
+    expect([...noise].sort()).toEqual([...VALUE_SIGNS].sort())
+    // The face that tools/make-fonts.mjs writes for Gauge.vue has all that a vessel can show.
+    const [, range = ''] = /font-family: 'AG Digits';.*?unicode-range: ([^;]+)/s.exec(readFileSync(new URL('../../src/styles/fonts.css', import.meta.url), 'utf8')) ?? []
+    const has = (sign: string) => range.split(',').some(part => { const [from = 0, to = from] = part.replace('U+', '').split('-').map(hex => parseInt(hex, 16)), code = sign.codePointAt(0)!; return code >= from && code <= to })
+    expect([...`0123456789-–:${VALUE_SIGNS}`].filter(sign => !has(sign))).toEqual([])
   })
 })
 

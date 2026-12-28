@@ -1,7 +1,7 @@
 <template>
   <!-- The black middle of the ring, and the one button of its page. It is a vessel: over a closed board the ink sinks, over an open one it rises. -->
   <button type="button" class="instrument-hub ink-press" :disabled="says.off" :data-shut="shut || undefined" :data-cap="cap || undefined">
-    <Vessel v-slot="{ ground }" :dry="shut"><slot :here="(ground === 'paper') === shut" /><span class="instrument-hub-word">{{ said[ground].word }}</span><span class="instrument-hub-line" :class="{ 'sr-only': brief }">{{ said[ground].line }}</span></Vessel>
+    <Vessel v-slot="{ ground }" :dry="shut"><slot :here="(ground === 'paper') === shut" /><span class="instrument-hub-word">{{ said[ground].word }}</span><Sentence class="instrument-hub-line" :class="{ 'sr-only': brief }" :text="said[ground].line" /></Vessel>
   </button>
 </template>
 <script lang="ts">
@@ -10,6 +10,7 @@ export interface HubWords { word: string; line: string; shut?: boolean; off?: bo
 </script>
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
+import Sentence from '../parts/Sentence.vue'
 import Vessel from './Vessel.vue'
 
 /** `cap`: only its upper part is seen. `brief`: there is no room for the line. */
@@ -32,7 +33,7 @@ watch(() => props.says, says => { said[shut.value ? 'paper' : 'ink'] = says })
 .instrument-hub:focus-visible { outline: none; }
 @media (forced-colors: active) { .instrument-hub { border: 2px solid ButtonText; } }
 .instrument-hub-word { font-size: var(--word); line-height: 1.25; font-weight: 600; white-space: nowrap; }
-.instrument-hub-line { max-width: 28ch; font-size: 12px; line-height: 16px; text-wrap: balance; }
+.instrument-hub-line { max-width: 28ch; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
 /* Where all of it is seen, what stands in it ends at the foot of its last line, so that it stands in the middle of the circle. */
-.instrument-hub:not([data-cap]) .instrument-hub-line { font-size: 14px; line-height: 20px; text-box: trim-end cap alphabetic; }
+.instrument-hub:not([data-cap]) .instrument-hub-line { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-box: trim-end cap alphabetic; }
 </style>

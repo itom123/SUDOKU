@@ -12,12 +12,12 @@
       <BoardFigure v-else-if="late" class="ink-coming" shape="9" givens="" ticks />
     </div>
     <div class="lesson-words" aria-live="polite">
-      <p class="lesson-steps"><span>{{ turn ? `${turn} / ${last}` : t('lessonExample') }}</span><i v-for="n in turn ? goal.size : 4" :key="n" :data-on="(turn ? n <= (solved ? goal.size : found.size) : n <= stage + 1) || undefined" /></p>
+      <p class="lesson-steps"><span>{{ turn ? `${turn} / ${last}` : t('lessonExample') }}</span><i v-for="n in turn ? goal.size : 4" :key="`${turn}-${n}`" :data-on="(turn ? n <= (solved ? goal.size : found.size) : n <= stage + 1) || undefined" /></p>
       <!-- All sentences of the lesson have one place: the longest keeps its room free, so that nothing moves from step to step. A new one slips into it. -->
-      <p class="lesson-sentence"><span v-for="one in sentences" :key="one" class="lesson-room-for" aria-hidden="true">{{ one }}</span><span :key="sentence" :class="{ 'ink-slip': acted }">{{ sentence }}</span></p>
+      <p class="lesson-sentence"><span v-for="one in sentences" :key="one" class="lesson-room-for" aria-hidden="true"><Sentence :text="one" /></span><span :key="sentence" :class="{ 'ink-slip': acted }"><Sentence :text="sentence" /></span></p>
     </div>
     <!-- A button that has nothing to do keeps the focus: whoever uses the keyboard does not lose his place. The way on fills with ink when it opens. -->
-    <div class="lesson-acts">
+    <div class="lesson-acts ink-foot">
       <button v-if="turn" type="button" class="ink-button" data-paper data-foot :aria-disabled="solved || undefined" @click="show">{{ t('lessonShow') }}</button>
       <button v-else type="button" class="ink-button" data-paper data-foot :aria-disabled="!stage || undefined" @click="stage = Math.max(0, stage - 1)">{{ t('lessonBack') }}</button>
       <button type="button" class="ink-button" data-foot :data-paper="waits || undefined" :aria-disabled="waits || undefined" @click="onward"><Vessel :dry="waits">{{ onwardWord }}</Vessel></button>
@@ -40,6 +40,7 @@ import { chainOf, strokesOf, trace } from '../learn/trace.ts'
 import { widthOf } from '../level/lines.ts'
 import { zoneOf } from '../level/zone.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
 import { explain } from '../play/explain.ts'
 
 defineOptions({ parts: ['figure'] })
@@ -154,33 +155,31 @@ function tap(cell: number) {
 </script>
 <style>
 /* The parts share the room of the page, whatever the window is: so they are measured by the page. --head, --words and --act are what the
-   longest lesson needs over and under the board; the board takes the rest. */
+   longest lesson needs over and under the board; the board takes the rest. Should a reader spread the words, their row grows and the page
+   scrolls: nothing runs under the acts. --free: what the page itself has to keep away from a camera at its sides. */
 .lesson { container-type: size; }
-.lesson-room { --head: 44px; --words: 180px; --act: 64px; --side: min(100cqw - 16px, max(184px, 100cqh - var(--head) - var(--words) - var(--act))); flex: 1 1 auto; min-height: 0; display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; }
+.lesson-room { --head: 44px; --words: 188px; --act: 64px; --side: min(100cqw - 16px, max(184px, 100cqh - var(--head) - var(--words) - var(--act))); --free: calc(var(--ag-notch) - (100vw - 100cqw) / 2); flex: 1 1 auto; min-height: 0; display: grid; grid-template: auto auto minmax(auto, 1fr) auto / minmax(0, 1fr); justify-items: center; }
 .lesson-room > * { width: 100%; }
 .lesson-top { position: relative; display: grid; place-items: center; min-height: 44px; padding-inline: 48px; }
-.lesson-back { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; min-width: 48px; height: 44px; padding-left: 16px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.lesson-back { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; min-width: 48px; height: 44px; padding-left: 16px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 600; white-space: nowrap; }
 .lesson-back:focus-visible { outline-offset: -4px; }
 .lesson-back > span, .lesson-top > p { display: none; }
 .lesson-top > h1 { font-size: 20px; line-height: 28px; font-weight: 600; text-align: center; white-space: nowrap; }
-@container (max-width: 374px) { .lesson-top > h1 { font-size: 16px; line-height: 24px; } }
+@container (max-width: 374px) { .lesson-top > h1 { font-size: 16px; line-height: 24px; white-space: normal; text-wrap: balance; } }
 .lesson-room > .lesson-board { width: var(--side); aspect-ratio: 1; display: grid; }
 /* The words hang from the board that they speak of. */
-.lesson-words { min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 24px 0; text-align: center; }
+.lesson-words { display: flex; flex-direction: column; gap: 8px; padding: 8px 24px 0; text-align: center; }
 /* Which board this is, and how far it has been explained: the marks fill one after the other, like a scale. */
-.lesson-steps { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; line-height: 16px; }
+.lesson-steps { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .lesson-steps > span { margin-right: 8px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .lesson-steps > i { width: 24px; height: 4px; background: var(--ag-wall); }
 .lesson-steps > i::after { content: ''; display: block; height: 100%; background: var(--ag-zone); clip-path: inset(0 100% 0 0); transition: clip-path var(--ink-small) var(--ag-ease); }
 .lesson-steps > i[data-on]::after { clip-path: inset(0); }
-.lesson-sentence { display: grid; font-size: 16px; line-height: 24px; text-wrap: pretty; }
+/* Balanced and not pretty: this never needs a line more than there is room for. */
+.lesson-sentence { display: grid; font-size: 16px; line-height: 24px; text-wrap: balance; }
 .lesson-sentence > span { grid-area: 1 / 1; }
 .lesson-room-for { visibility: hidden; }
-/* A hairline runs over the whole foot, and the way on is ink under it. */
-.lesson-acts { position: relative; display: grid; grid-template-columns: 1fr 2fr; }
-.lesson-acts::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; border-top: 1px solid; }
 .lesson-acts > .ink-button { --high: var(--act); }
-.lesson-acts > .ink-button:first-child { font-size: 14px; }
 .lesson-acts > [aria-disabled] { cursor: default; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 @container (max-height: 599px) {
   .lesson-room { --words: 148px; --act: 56px; }
@@ -200,42 +199,51 @@ function tap(cell: number) {
   .lesson-words { gap: 16px; }
   .lesson-sentence { font-size: 20px; line-height: 28px; }
 }
-/* An upright tablet: head, board, words and acts have one width. Here and in the wide layouts it is one that leaves the board nothing over: nine
-   whole cells and 14px of lines. So all edges meet. */
+/* An upright tablet, or half a window of a desktop: head, board, words and acts have one width. Here and in the wide layouts it is one that
+   leaves the board nothing over: nine whole cells and 14px of lines. So all edges meet. */
 @container (min-width: 640px) and (max-aspect-ratio: 1 / 1) {
-  .lesson-room { --head: 72px; --words: 192px; --side: calc(round(down, min(100cqw - 64px, 100cqh - var(--head) - var(--words) - var(--act) - 48px, 766px) - 14px, 9px) + 14px); align-content: center; grid-template-rows: auto auto var(--words) auto; }
-  .lesson-room > * { width: var(--side); }
+  .lesson-room { --head: 72px; --words: 176px; --side: calc(round(down, min(100cqw - 64px, 100cqh - var(--head) - var(--words) - var(--act) - 48px, 766px) - 14px, 9px) + 14px); --wide: var(--side); align-content: center; grid-template-rows: auto auto minmax(var(--words), auto) auto; }
+  .lesson-room > * { width: var(--wide); }
   .lesson-top { min-height: 64px; margin-bottom: 8px; }
-  .lesson-top > h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; }
+  .lesson-top > h1 { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; white-space: normal; text-wrap: balance; }
   .lesson-back { top: 10px; padding-left: 0; }
   .lesson-words { gap: 16px; padding: 24px 0 0; }
+}
+/* In a low one the board is so small that a sentence in its width would need up to eight lines. There all but the board is as wide as the window allows, up to 62 signs. */
+@container (min-width: 640px) and (max-aspect-ratio: 1 / 1) and (max-height: 839px) { .lesson-room { --wide: min(100cqw - 64px, 596px); } }
+/* And from 576px on four lines of a larger sentence say everything. */
+@container (min-width: 650px) and (max-aspect-ratio: 1 / 1) and (min-height: 962px) {
+  .lesson-room { --words: 192px; }
   .lesson-sentence { font-size: 20px; line-height: 28px; }
 }
-/* Every window that is wider than high: name and words beside the board, and the acts under them on the line where the board ends. */
+/* Every window that is wider than high: name and words beside the board, and the acts under them on the line where the board ends. That is
+   not the foot of the window, so they leave no room for the bar of a phone. */
 @container (min-width: 560px) and (min-aspect-ratio: 1001 / 1000) {
-  .lesson-room { --act: 56px; --side: calc(round(down, 100cqh - 38px, 9px) + 14px); grid-template: auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr); align-content: center; column-gap: 24px; height: var(--side); margin-block: auto; flex: none; padding-inline: 16px; }
+  .lesson-room { --act: 56px; --bar: 0px; --side: calc(round(down, 100cqh - 38px, 9px) + 14px); grid-template: auto minmax(auto, 1fr) auto / var(--side) minmax(0, 1fr); align-content: center; column-gap: 24px; min-height: var(--side); margin-block: auto; flex: none; padding-inline: max(16px, var(--free)); }
   .lesson-room > * { grid-column: 2; }
   .lesson-room > .lesson-board { grid-area: 1 / 1 / -1 / 2; }
   .lesson-top { display: flex; padding: 0; }
   .lesson-back { position: static; flex: none; min-width: 44px; padding: 0; }
   .lesson-top > h1 { text-align: left; white-space: normal; text-wrap: balance; }
   .lesson-words { padding: 8px 0 0; text-align: left; }
+  .lesson-sentence { text-wrap: wrap; }
   .lesson-steps { justify-content: flex-start; }
 }
+@container (min-width: 560px) and (max-height: 339px) { .lesson-room { --act: 48px; } }
 /* Wide: the board on the axis. The name stands left, large, as on the ring of the lessons, and begins on the margin of the instrument. */
 @container (min-width: 900px) and (min-aspect-ratio: 115 / 100) {
-  .lesson-room { --act: 64px; --margin: min(96px, max(24px, round(down, 4.5cqw, 16px))); --side: calc(round(down, min(100cqh - 48px, 100cqw - 2 * var(--margin) - 432px, 820px) - 14px, 9px) + 14px); grid-template: auto minmax(0, 1fr) auto / minmax(0, 320px) var(--side) minmax(0, 320px); justify-content: center; column-gap: 32px; padding-inline: var(--margin); }
+  .lesson-room { --act: 64px; --margin: max(var(--ag-margin), var(--free)); --side: calc(round(down, min(100cqh - 48px, 100cqw - 2 * var(--margin) - 432px, 820px) - 14px, 9px) + 14px); grid-template: auto minmax(auto, 1fr) auto / minmax(0, 320px) var(--side) minmax(0, 320px); justify-content: center; column-gap: 32px; padding-inline: var(--margin); }
   .lesson-room > .lesson-board { grid-area: 1 / 2 / -1 / 3; }
   .lesson-room > .lesson-top { container: lesson-top / inline-size; grid-area: 1 / 1 / -1 / 2; align-self: start; display: grid; justify-items: start; gap: 8px; margin-top: -12px; }
   .lesson-back > span { display: inline; }
   .lesson-top > h1 { font-size: min(28px, 100cqi / var(--widest)); line-height: 1.08; letter-spacing: -0.02em; }
-  .lesson-top > p { display: grid; font-size: 14px; line-height: 20px; }
+  .lesson-top > p { display: grid; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
   .lesson-top > p > b { font-weight: 600; }
   .lesson-top > p > span { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
   .lesson-room > :is(.lesson-words, .lesson-acts) { grid-column: 3; }
   .lesson-words { grid-row: 2; justify-content: flex-end; gap: 16px; padding: 0 0 24px; }
   .lesson-sentence { font-size: 16px; line-height: 24px; }
-  .lesson-acts { grid-row: 3; grid-template-columns: minmax(0, 1fr); }
+  .lesson-room > .lesson-acts { grid-row: 3; grid-template-columns: minmax(0, 1fr); }
   .lesson-acts > .ink-button:first-child { --high: 48px; }
 }
 @container lesson-top (min-width: 300px) { .lesson-top > h1 { font-size: 42px; } }

@@ -1,6 +1,7 @@
 <template>
   <!-- The game brings its own top line, so it lies over the one of the app. It opens out of the button, and the page stays behind it until it is open. -->
   <div v-if="playing && table" class="own-game" :style="opening ?? undefined"><component :is="table" v-bind="{ givens: code, slot: OWN }" /></div>
+  <i v-if="opening" class="ink-rim" :style="opening" aria-hidden="true" />
   <!-- The instrument once more, without a ring: the number of signs, the board into which they are typed, and the hub, which fills as soon as the board has one solution. -->
   <main v-if="!playing || opening" ref="room" class="screen own" data-zone="connect" :data-wide="place.wide || undefined" :data-low="place.low || undefined" :inert="playing || undefined" :style="styleOf(place, under)">
     <Reading title :name="t('own.title')" :place="place" :big="String(signs.length)" :shares="[signs.length / shape.size]" :runs="runs" :left="[`${shape.n} × ${shape.n}`, t('own.of', { n: shape.size })]" :right="[String(givens), t('own.given', { n: givens })]" :score="{ value: String(givens), name: t('own.given', { n: givens }), small: '' }" />
@@ -12,7 +13,7 @@
       <textarea ref="field" class="own-signs" :value="text" :aria-label="t('own.signs')" :aria-invalid="wrong || undefined" aria-describedby="own-says" :placeholder="SAMPLE" maxlength="4000" spellcheck="false" autocomplete="off" autocapitalize="characters" enterkeyhint="done"
         @beforeinput="typing" @input="taken" @compositionend="taken" @keydown="key" @paste.prevent.stop="paste" @click="point" @focus="held = true" @blur="held = false; settled = true" />
     </label>
-    <p id="own-says" class="own-says" :data-wrong="wrong || undefined" :aria-live="wrong ? 'assertive' : 'polite'"><span><Icon v-if="wrong" name="exclamationTriangle" :size="14" />{{ says }}</span><span v-if="good" :class="{ 'sr-only': !place.wide }">{{ t('own.good') }}</span></p>
+    <p id="own-says" class="own-says" :data-wrong="wrong || undefined" :aria-live="wrong ? 'assertive' : 'polite'"><span><Icon v-if="wrong" name="exclamationTriangle" :size="14" /><Sentence :text="says" /></span><span v-if="good" :class="{ 'sr-only': !place.wide }">{{ t('own.good') }}</span></p>
     <Hub v-if="!place.wide" ref="act" cap :says="{ word: t('hub.play'), line: good ? t('own.good') : '', off: !good }" @click="play" />
     <button v-else ref="act" type="button" class="own-act ink-button" :data-paper="!good || undefined" :disabled="!good" @click="play"><Vessel :dry="!good">{{ t('hub.play') }}</Vessel></button>
   </main>
@@ -29,21 +30,25 @@ import { inLines, inRows, readBoard, sideOf, signsIn, typeInto, type Typed } fro
 import { route } from '../app/router.ts'
 import BoardFigure from '../instrument/BoardFigure.vue'
 import Hub from '../instrument/Hub.vue'
-import { placeIn, styleOf } from '../instrument/place.ts'
+import { notchOf, placeIn, styleOf } from '../instrument/place.ts'
 import Reading from '../instrument/Reading.vue'
 import Vessel from '../instrument/Vessel.vue'
 import { timeOf } from '../motion/still.ts'
+import { circleOf } from '../motion/transition.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
+import { byWords } from '../parts/words.ts'
 
 const props = defineProps<{ board?: string }>()
 
 /* ----- the place of everything is that of the instrument */
 const room = useTemplateRef('room'), place = shallowRef(placeIn(0, 0))
-const watcher = new ResizeObserver(([entry]) => { if (entry) place.value = placeIn(entry.contentRect.width, entry.contentRect.height) })
-watch(room, now => { watcher.disconnect(); if (now) { place.value = placeIn(now.clientWidth, now.clientHeight); watcher.observe(now) } }, { flush: 'post' })
+function measure(): void { if (room.value) place.value = placeIn(room.value.clientWidth, room.value.clientHeight, notchOf(room.value)) }
+const watcher = new ResizeObserver(measure)
+watch(room, now => { watcher.disconnect(); measure(); if (now) watcher.observe(now) }, { flush: 'post' })
 onBeforeUnmount(() => watcher.disconnect())
 /** On a low window the act stands under the second number, and between them there is room for the longest words, whatever they say now. */
-const under = computed(() => (place.value.low ? 20 + 16 * linesIn(t('own.format'), 12, place.value.side) + 64 : 0))
+const under = computed(() => (place.value.low ? 20 + 16 * linesIn(byWords(t('own.format')), 12, place.value.side) + 64 : 0))
 const SAMPLE = inLines(SHAPES['9'], decode(STAGES[0]!.givens)!.grid)
 
 /* ----- the signs, in the order of the cells. The field shows them in lines that are ours, and never breaks one by itself. */
@@ -193,17 +198,13 @@ const table = file ? defineAsyncComponent(file) : null
 watch(good, now => { if (now) file?.().catch(() => { /* asked for again when it is played */ }) }, { immediate: true })
 const playing = ref(false), act = useTemplateRef<HTMLButtonElement | { $el: HTMLButtonElement }>('act')
 const button = (): HTMLButtonElement | undefined => (act.value && '$el' in act.value ? act.value.$el : act.value ?? undefined)
-/** While the game opens: the circle out of which it comes. */
+/** While the game opens: the hub out of which it comes, and whose ink is its rim. */
 const opening = shallowRef<Record<string, string> | null>(null)
 /** Playing is a step forward in the history, so that Back leads to this page again; the address opens the same board anywhere. */
 function play(): void {
   history.pushState({ y: 0 }, '', `/open#${code.value}`)
-  const ms = timeOf('shut'), box = button()?.getBoundingClientRect()
-  if (ms && box) {
-    const x = box.left + box.width / 2, y = box.top + box.height / 2
-    opening.value = { '--open-x': `${x}px`, '--open-y': `${y}px`, '--open-from': `${Math.min(box.width, box.height) / 2 + 1}px`, '--open-to': `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px` }
-    setTimeout(() => { opening.value = null }, ms)
-  }
+  const ms = timeOf('shut'), hub = button()
+  if (ms && hub) { opening.value = circleOf(hub); setTimeout(() => { opening.value = null }, ms) }
   playing.value = true
 }
 async function back(): Promise<void> {
@@ -220,11 +221,11 @@ onBeforeUnmount(() => cover(false))
 </script>
 <style>
 .own-game { position: fixed; z-index: 40; inset: 0; overflow: auto; background: var(--ag-paper); }
-.own-game[style] { overflow: hidden; animation: ink-open var(--ink-shut) var(--ag-ease); }
+.own-game[style] { overflow: hidden; animation: ink-open var(--ink-shut) var(--ag-ease) both; }
 /* The hub reaches under the lower edge, and the page must not scroll there when it gets the focus. */
-.own { position: relative; container-type: size; overflow: clip; }
+.own { --figure: calc(var(--top) * 0.765 - 52px); position: relative; container-type: size; overflow: clip; }
 /* Between the number and the hub stand the board, with its edges, and the words that belong to it. */
-.own > * { --head: calc(36px + var(--top) * 0.228); --words: 64px; --free: calc(100cqh - var(--head) - var(--words) - var(--seen)); --frame: min(100cqw - 32px, var(--free) - 16px); --board: round(down, var(--frame) * 360 / 408, 2px); }
+.own > * { --head: calc(36px + var(--high)); --words: 64px; --free: calc(100cqh - var(--head) - var(--words) - var(--seen)); --frame: min(100cqw - 32px, var(--free) - 16px); --board: round(down, var(--frame) * 360 / 408, 2px); }
 /* One sign is 0.6 of its size wide; the rest of its cell is space, half of it before the first sign. A line is never broken but by us. */
 .own-board { position: absolute; left: 50%; top: calc(var(--head) + var(--free) / 2); translate: -50% -50%; isolation: isolate; width: var(--board); aspect-ratio: 1; container-type: inline-size; cursor: text; background: var(--ag-paper); }
 /* The dots are typed ones here. */
@@ -241,10 +242,10 @@ onBeforeUnmount(() => cover(false))
 /* 4.6 to 1 on paper; the blend turns it over. */
 .own-signs::placeholder { color: #8a8a8a; opacity: 1; }
 .own-signs::selection { background: #fff; color: #000; }
-/* Where the next sign goes: the frame of the chosen cell in the game. */
-.own-next { --cell: calc(100cqw / var(--n)); position: absolute; left: calc(var(--col) * var(--cell)); top: calc(var(--row) * var(--cell)); width: var(--cell); height: var(--cell); box-shadow: inset 0 0 0 max(2px, calc(var(--cell) * 0.08)) var(--ag-zone); pointer-events: none; }
+/* Where the next sign goes: the frame of the chosen cell in the game. It is an outline and no shadow, because forced colours know no shadows. */
+.own-next { --cell: calc(100cqw / var(--n)); --line: max(2px, calc(var(--cell) * 0.08)); position: absolute; left: calc(var(--col) * var(--cell)); top: calc(var(--row) * var(--cell)); width: var(--cell); height: var(--cell); outline: var(--line) solid var(--ag-zone); outline-offset: calc(var(--line) * -1); pointer-events: none; }
 
-.own-says { position: absolute; inset: auto 16px calc(var(--seen) + 24px); display: grid; align-content: center; min-height: 32px; font-size: 12px; line-height: 16px; text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.own-says { position: absolute; inset: auto 16px calc(var(--seen) + 24px); display: grid; align-content: center; min-height: 32px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
 .own-says[data-wrong] { color: var(--ag-crit-ink); font-weight: 600; }
 /* The sign stands at the first word, however many lines there are. */
 .own-says .icon { display: inline-block; margin-right: 8px; vertical-align: -2px; }
@@ -253,11 +254,11 @@ onBeforeUnmount(() => cover(false))
 .own[data-wide] > * { --act: 64px; --free: calc(100cqh - var(--act) - 48px); --frame: min(684px * var(--s), var(--free)); }
 .own[data-wide] > .own-board { top: calc(var(--free) / 2); }
 .own-act { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; width: var(--board); }
-.own[data-wide] > .own-says { --gap: 16px; inset: calc(var(--foot) + var(--gap) + var(--name) * 1.25 + 4px + (20px - 1lh) / 2 + (14px - 1em) * 0.36) var(--edge) auto auto; width: min(var(--side), 28ch); min-height: 0; font-size: 14px; line-height: 20px; text-align: right; }
+.own[data-wide] > .own-says { --gap: 16px; inset: calc(var(--foot) + var(--gap) + var(--name) * 1.25 + 4px + (var(--ag-lead-body) - 1lh) / 2 + (var(--ag-type-body) - 1em) * 0.36) var(--edge) auto auto; width: min(var(--side), 28ch); min-height: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: right; }
 /* Low: the board takes the whole height, and the act stands at its right. */
 .own[data-low] > * { --act: 48px; --free: 100cqh; }
 .own[data-low] > .own-act { --high: 48px; left: auto; right: var(--edge); bottom: 16px; translate: none; width: var(--side); }
-.own[data-low] > .own-says { --gap: 12px; width: var(--side); font-size: 12px; line-height: 16px; }
+.own[data-low] > .own-says { --gap: 12px; width: var(--side); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 /* Forced colours lay a ground under every word, and know no blending. */
-@media (forced-colors: active) { .own-signs { forced-color-adjust: none; mix-blend-mode: normal; color: CanvasText; } .own-signs::placeholder { color: GrayText; } .own-board > .board-figure { display: none; } }
+@media (forced-colors: active) { .own-next { forced-color-adjust: none; } .own-signs { forced-color-adjust: none; mix-blend-mode: normal; color: CanvasText; } .own-signs::placeholder { color: GrayText; } .own-board > .board-figure { display: none; } }
 </style>
