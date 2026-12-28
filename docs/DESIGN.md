@@ -141,5 +141,6 @@ About and certificate: "SUDOKU and 数独 are registered trademarks of Nikoli Co
 - Signing out and erasing also remove the player's own board, hand and view from the browser. Language and theme stay.
 - Reloading the finished screen shows it again, not a fresh board.
 - A window that is too low for the finished screen, as at 400 percent, scrolls it like the game, and the picture keeps 64px.
+- In an upright window the picture of the finished board keeps 64px as well, also while something is offered or asked under it. The time gives way to it, down to a size of 64px. On a phone up to 600px high the barcode of the run goes too, as long as such a line stands there and the sum of the score has two lines.
 - When the player goes on after a board, the ring turns on by one mark (400 ms) before the next board opens; with reduced motion it opens at once.
 - Plain http never shows a page and never takes a password: the Worker answers with 301 for pages and 403 for the interface. `run_worker_first` in `wrangler.jsonc` stays as it is: a rule for all files would let browsers keep a missing script for a year.

@@ -356,7 +356,7 @@ test('the last digit stands whole in the picture that a board leaves, however lo
   for (const height of [55, 58, 64, 70, 80, 95, 110, 200]) {
     const { over, under, beside } = await page.evaluate(async height => {
       const picture = document.querySelector<HTMLElement>('.play-done-picture')!, square = document.querySelector('.rings-last')!
-      Object.assign(picture.style, { flex: 'none', height: `${height}px` })
+      Object.assign(picture.style, { flex: 'none', minHeight: '0', height: `${height}px` })
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
       const room = picture.getBoundingClientRect(), { top, bottom, left, right } = square.getBoundingClientRect()
       return { over: top - room.top, under: room.bottom - bottom, beside: Math.min(left - room.left, room.right - right) }

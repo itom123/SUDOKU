@@ -260,6 +260,11 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 .play-done :is(.play-done-rank, .play-done-sign):focus-visible { outline-color: var(--ag-paper); outline-offset: 4px; }
 .play-done-next:focus-visible { outline-offset: -6px; }
 @media (min-width: 600px) { .play-done { --edge: 24px; } }
+/* Upright the picture keeps so much height that its last digit is whole, also with a line under it. The time gives way to it: it begins at 64px,
+   and before the picture grows it takes what is free, up to the width of the window. Its signs are as large as its own height lets them be. */
+.play[data-layout='stack'] .play-done-picture { min-height: 64px; }
+.play[data-layout='stack'] .play-done-time { container-type: size; box-sizing: content-box; flex: 1000 0 calc(0.73 * min(1em, 64px)); max-height: 0.73em; }
+.play[data-layout='stack'] .play-done-time > .ink-big { font-size: min(1em, 100cqh / 0.73); }
 /* On the shortest phones every part gives a little, so that the picture keeps its room. */
 @media (max-height: 600px) and (max-width: 559px) {
   .play-done { --figure: 48px; }
@@ -267,6 +272,8 @@ onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
   .play-done-sum { row-gap: 4px; padding-bottom: 12px; }
   .play-done-next { height: calc(64px + env(safe-area-inset-bottom)); }
   .play-done-figure { width: 48px; height: 48px; }
+  /* A sum in two lines and a question have no room beside the run, however small the time is. */
+  .play-done:has(.play-done-hear):has(.play-done-sum > :nth-child(5)) > .play-done-code { display: none; }
 }
 /* A window without height, as at 400 percent: there the page scrolls, and the picture keeps so much of it that its last digit is whole. */
 @media (max-height: 547px) { .play:not([data-layout='low']) .play-done-picture { min-height: 64px; } }
