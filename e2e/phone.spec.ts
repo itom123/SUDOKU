@@ -371,23 +371,43 @@ test.describe('a press counts', () => {
     }
   })
 
-  test('two thumbs that take turns on the board put a digit from the hand into every cell that they meet, and into no other', async ({ page, browserName, isMobile }) => {
+  test('two thumbs that take turns on the board put a digit from the hand into every cell that they meet, and into no other', async ({ device, browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
-    const { touch, tap } = await handOn(page), { givens, solution } = boardOf('1-1')
-    await open(page, '/play/1-1')
-    await rest(page)
-    const cells = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), first = await readBoard(page), met: number[] = []
-    for (const digit of ['1', '2', '3', '4']) {
-      const [one, other] = [...givens].flatMap((given, cell) => (given === '.' && solution[cell] === digit ? [cell] : [])) as [number, number], left = [...cells[one]!, 1] as const, right = [...cells[other]!, 2] as const
-      met.push(one, other)
-      await tap(...keys[Number(digit) - 1]!)
-      // The second one comes before the first has gone.
-      await touch('touchStart', left)
-      await touch('touchStart', left, right)
-      await touch('touchEnd', left)
-      await touch('touchEnd', right)
+    test.slow()
+    for (const [stage, height] of [['1-1', 664], ['10-1', 844], ['11-1', 844], ['12-1', 844]] as const) {
+      const page = await phoneOf(device, { viewport: { width: 390, height } }), { touch, tap } = await handOn(page), { side, givens, solution } = boardOf(stage)
+      // The time stands still but for what these thumbs take: on a slow computer a press would last as long as a hand that rests.
+      await page.clock.install()
+      await open(page, `/play/${stage}`)
+      await expect(page.locator('.pad-key')).toHaveCount(side)
+      await page.clock.runFor(1000)
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+      // The largest board opens the close view by itself. Here all of it is played on.
+      const close = page.locator('.board-scroll[data-close]')
+      if (await close.count()) await page.locator('.play-tools > .play-tool').last().click()
+      await expect(close).toHaveCount(0)
+      await rest(page)
+      const cells = await middles(page, '[role=gridcell]'), keys = await middles(page, '.pad-key'), first = await readBoard(page), met: number[] = []
+      /** The digits with the most empty cells come first. */
+      const digits = Array.from({ length: side }, (_, i) => ({ key: keys[i]!, empty: [...givens].flatMap((given, cell) => (given === '.' && parseInt(solution[cell]!, 16) === i + 1 ? [cell] : [])) })).sort((a, b) => b.empty.length - a.empty.length)
+      // Two chains of six, where a thumb comes every 250 ms and stays 325 ms. Then two pairs, where the first one stays 100 ms and the second comes 20 ms before it goes.
+      for (const [i, { key, empty }] of digits.slice(0, 4).entries()) {
+        const [many, both, alone] = i < 2 ? [6, 75, 175] as const : [2, 20, 80] as const, row = empty.slice(0, many), thumb = (nth: number) => [...cells[row[nth]!]!, 1 + nth % 2] as const
+        expect(row, stage).toHaveLength(many)
+        met.push(...row)
+        await tap(...key)
+        for (const nth of row.keys()) {
+          const last = nth ? [thumb(nth - 1)] : []
+          await touch('touchStart', ...last, thumb(nth))
+          await page.clock.runFor(both)
+          for (const finger of last) await touch('touchEnd', finger)
+          await page.clock.runFor(alone)
+        }
+        await touch('touchEnd', thumb(row.length - 1))
+        await page.clock.runFor(100)
+      }
+      await expect.poll(() => readBoard(page), stage).toBe([...first].map((sign, cell) => (met.includes(cell) ? solution[cell] : sign)).join(''))
     }
-    await expect.poll(() => readBoard(page)).toBe([...first].map((sign, cell) => (met.includes(cell) ? solution[cell] : sign)).join(''))
   })
 
   test('two thumbs lose no digit in Safari either', async ({ page, browserName }) => {
