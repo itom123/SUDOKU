@@ -7,7 +7,7 @@
       <component :is="line.href ? 'a' : 'div'" class="ranking-row" :class="{ 'ink-press': line.href }" :data-lone="line.lone || undefined" :href="line.href" :aria-label="line.href && line.spoken" :aria-hidden="!line.row || undefined">
         <Row :row="line.row" :rank="line.rank" :rung="line.rung" :asked="line.asked" :plays="line.plays" :lone="line.lone" :bare="line.bare" :day="day" :grid="grid" :long="long" :height="heightOf(line)" :comes="comes" :stiff="stiff" :near="i < near" />
       </component>
-      <p v-if="line.bare && notes.length" class="ranking-note"><span v-for="note in notes" :key="note">{{ note }}</span></p>
+      <p v-if="line.bare && notes.length" class="ranking-note"><Sentence v-for="note in notes" :key="note" :text="note" /></p>
     </li>
   </TransitionGroup>
 </template>
@@ -45,6 +45,7 @@ import { LEVEL_COUNT, placeOf } from '../../game/campaign.ts'
 import { t } from '../../i18n/index.ts'
 import { still, timeOf } from '../motion/still.ts'
 import { useOnce } from '../motion/useOnce.ts'
+import Sentence from '../parts/Sentence.vue'
 import { marksIn } from './bend.ts'
 import { travel, type Coming } from './moves.ts'
 import Row from './Row.vue'

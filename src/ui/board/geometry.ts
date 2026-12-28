@@ -199,12 +199,12 @@ export function ringOf({ rowOf, colOf }: Shape, { x, y, cell: s }: Plan, cell: n
   return block(left, top, s, band) + block(left, top + s - band, s, band) + block(left, top, band, s) + block(left + s - band, top, band, s)
 }
 
-/** The outline of a row, a column or a box: it covers the lines round the unit and goes `inside` into its cells. */
+/** The outline of a row, a column or a box: it covers the lines round the unit and goes `inside` into its cells. It is never thinner than the line of a box. */
 export function rimOf({ n, units, rowOf, colOf }: Shape, { x, y, cell, thick }: Plan, unit: number, inside: number): string {
   const first = units[unit]![0]!, last = units[unit]!.at(-1)!
   const span = (edges: readonly number[], from: number, to: number) => {
     const start = from ? edges[from - 1]! + cell : -thick, end = to < n - 1 ? edges[to + 1]! : edges[to]! + cell + thick
-    return { start, end, before: edges[from]! - start + inside, after: end - edges[to]! - cell + inside }
+    return { start, end, before: Math.max(thick, edges[from]! - start + inside), after: Math.max(thick, end - edges[to]! - cell + inside) }
   }
   const across = span(x, colOf[first]!, colOf[last]!), down = span(y, rowOf[first]!, rowOf[last]!), wide = across.end - across.start, high = down.end - down.start
   return block(across.start, down.start, wide, down.before) + block(across.start, down.end - down.after, wide, down.after)

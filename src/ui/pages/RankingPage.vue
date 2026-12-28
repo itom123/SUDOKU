@@ -6,7 +6,7 @@
       <!-- One large thing on the axis, and what it is under it: the rank, without a rank the score, and where nothing is known of the player, words. -->
       <section class="ranking-reading" :style="{ '--signs': reading.big.length }">
         <p class="sr-only">{{ reading.spoken }}</p>
-        <p v-if="reading.words" class="ranking-said" aria-hidden="true">{{ reading.words }}</p>
+        <p v-if="reading.words" class="ranking-said" aria-hidden="true"><Sentence :text="reading.words" /></p>
         <div v-else class="ranking-number" :data-solid="reading.share === undefined || undefined" aria-hidden="true"><strong class="ink-big" :style="bearings(reading.big)"><GlitchValue v-if="reading.share === undefined" :value="reading.big" /><Gauge v-else :value="reading.big" :shares="[reading.share]" /></strong></div>
         <p v-if="reading.under" class="ranking-under" aria-hidden="true">{{ reading.under }}</p>
         <p v-for="twin in twins" :key="twin.side" class="ranking-twin" :data-side="twin.side"><b><GlitchValue :value="twin.value" /></b><span>{{ twin.word }}</span></p>
@@ -14,7 +14,7 @@
       <Segments v-model="view" class="ranking-spans" :label="t('rank.spans')" :options="views" bare><template #default="{ option }"><span class="ranking-span">{{ option.label }}<small :data-short="option.exact ? '' : undefined">{{ option.note }}</small><small v-if="option.exact" class="ranking-exact">{{ option.exact }}</small></span></template></Segments>
       <List ref="list" :lines="lines" :view="shown" :coming="shown !== view || !here" :notes="notes" />
       <component :is="foot.href ? 'a' : 'button'" v-if="foot && 'act' in foot" class="ranking-act ink-button" data-foot :type="foot.href ? undefined : 'button'" :href="foot.href" @click="foot.go?.()">{{ foot.act }}</component>
-      <p v-else-if="foot" class="ranking-line" role="status">{{ foot.line }}<button v-if="foot.go" type="button" class="text-button" @click="foot.go">{{ t('retry') }}</button></p>
+      <p v-else-if="foot" class="ranking-line" role="status"><Sentence :text="foot.line" /><button v-if="foot.go" type="button" class="text-button" @click="foot.go">{{ t('retry') }}</button></p>
     </div>
   </main>
 </template>
@@ -35,6 +35,7 @@ import Gauge from '../micro/Gauge.vue'
 import Segments from '../motion/Segments.vue'
 import { changePage } from '../motion/transition.ts'
 import { bearings } from '../parts/bearing.ts'
+import Sentence from '../parts/Sentence.vue'
 import { ask, askCard, cards, heard, trouble } from '../ranking/answers.ts'
 import { askedOn, fetchBoards, knows } from '../ranking/boards.ts'
 import { deviceRow, weekOf } from '../ranking/device.ts'
@@ -231,8 +232,6 @@ function close() { if (came) history.back(); else go('/ranking', { replace: true
 /* Its box is exactly as high as the digits, whatever the browser makes of the height of their font. So all numbers of the reading begin on one line. */
 .ranking-number > .ink-big { text-box: trim-both cap alphabetic; }
 .ranking-twin > b { text-box: trim-start cap alphabetic; }
-/* The digits of a vessel are drawn by their outline. The two colours of the glitch would show through them and fill them. */
-.ranking .gauge-part .glitch-value > span:last-child { text-shadow: none; }
 .ranking-said { grid-row: 1 / 3; align-self: center; max-width: 30ch; font-size: 20px; line-height: 28px; font-weight: 600; text-align: center; text-wrap: balance; }
 .ranking-under, .ranking-twin > span, .ranking-span > small { font-size: 11px; line-height: 14px; font-weight: 400; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .ranking-under { grid-row: 2; white-space: nowrap; }

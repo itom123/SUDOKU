@@ -63,8 +63,6 @@ const props = withDefaults(defineProps<Readings & {
   spoken: string
   /** The last mark is not the neighbour of the first, even where the ring is closed: behind the last day comes another month. */
   ends?: boolean
-  /** It comes out of something that moves itself, as the ring of a player out of his tape. Then all of it stands from the first frame on. */
-  stands?: boolean
 }>(), { opens: undefined })
 /**
  * `turn`: another mark stands under the needle. `settle`: and now the figure and the hub may follow. A page keeps both numbers;
@@ -86,7 +84,7 @@ const aside = computed(() => place.value.low && widthOf(props.hub.line, 12) > 13
  * and then ink runs into the numbers. Behind the edge of a page that changes all of it stands, or has been brought along.
  */
 const { way } = document.documentElement.dataset, old = still() || cameBack() ? null : stood
-const arriving = way || old || props.stands ? ref(false) : useOnce()
+const arriving = way || old ? ref(false) : useOnce()
 /** From month to month the number turns into the new one, if it has as many digits. For the first moment it is still the old one. */
 const before = shallowRef(old && !way && old.big?.length === props.big?.length ? old : null)
 stood = null

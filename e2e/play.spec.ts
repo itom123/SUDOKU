@@ -131,10 +131,13 @@ test('a question asked from the pause leads back to it', async ({ page }) => {
   await page.keyboard.press('p')
   await expect(goOn(page)).toBeFocused()
   await rest(page)
+  const room = await paper(page).boundingBox()
   await page.locator('.play-pause-acts > .play-tool').nth(3).click()
   const acts = page.locator('.play-panel-foot > .ink-button')
   await expect(acts).toHaveCount(2)
   await rest(page)
+  // One paper takes the place of the other, so both are equally high, or one of them would be cut on its way.
+  expect(await paper(page).boundingBox()).toEqual(room)
   await acts.first().click()
   await expect(goOn(page)).toBeVisible()
   await expect(page.locator('[data-picture]')).toHaveCount(0)

@@ -144,6 +144,19 @@ test('the way back is the first stop on the card, as it is for the eye', async (
   await expect(page.locator('.player-card')).toHaveCount(0)
 })
 
+test('in every wide window the way back stands over the words of the card, and beside the camera of a phone', async ({ page, browserName, isMobile }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test set the insets')
+  const cdp = await page.context().newCDPSession(page), side = isMobile ? 59 : 0
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, topMax: 0, left: side, leftMax: side, right: side, rightMax: side, bottom: 0, bottomMax: 0 } })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking#p3')
+  for (const [width, height] of isMobile ? [[844, 390], [667, 375]] as const : [[1440, 900], [1024, 600], [650, 600]] as const) {
+    await resizeTo(page, width, height)
+    const [arrow, name] = await page.evaluate(() => ['.player-card-back path', '.instrument-name'].map(part => document.querySelector(part)!.getBoundingClientRect().left))
+    expect(name, `${width} x ${height}`).toBeGreaterThanOrEqual(side); expect(Math.abs(arrow! - name!), `${width} x ${height}`).toBeLessThan(1.5)
+  }
+})
+
 for (const { value: locale } of LOCALES)
   test(`the card of somebody who is ranked on daily boards alone is whole at every size, and leads back, in ${locale}`, async ({ page, isMobile }) => {
     await speak(page.context(), locale)

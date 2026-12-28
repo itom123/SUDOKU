@@ -34,6 +34,9 @@ watch(() => props.says, says => { said[shut.value ? 'paper' : 'ink'] = says })
 @media (forced-colors: active) { .instrument-hub { border: 2px solid ButtonText; } }
 .instrument-hub-word { font-size: var(--word); line-height: 1.25; font-weight: 600; white-space: nowrap; }
 .instrument-hub-line { max-width: 28ch; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
-/* Where all of it is seen, what stands in it ends at the foot of its last line, so that it stands in the middle of the circle. */
+/* Where all of it is seen, what stands in it ends at the foot of its last line, so that it stands in the middle of the circle. Without a line that is the word, and
+   Chinese and Korean signs hang a little under theirs. */
 .instrument-hub:not([data-cap]) .instrument-hub-line { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-box: trim-end cap alphabetic; }
+.instrument-hub:not([data-cap]) .instrument-hub-word:has(+ .instrument-hub-line:empty) { text-box: trim-end cap alphabetic; }
+.instrument-hub:not([data-cap]) .instrument-hub-word:has(+ .instrument-hub-line:empty):is(:lang(zh), :lang(ko)) { padding-bottom: 0.09em; }
 </style>

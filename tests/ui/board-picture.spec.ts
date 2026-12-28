@@ -25,7 +25,11 @@ describe('a hint on the board', () => {
     const read = await draw({ ...box, alone: true, aside: false })
     expect([read.frame, read.dots, read.unit]).toEqual(['', '', expect.stringMatching(/^M/)])
     // Afterwards the player's own cell shows as always. The lessons, where a press on a cell is the answer, never hide it.
-    expect((await draw({ ...box, alone: false, aside: true }))).toMatchObject({ frame: before.frame, dots: before.dots })
+    const after = await draw({ ...box, alone: false, aside: true })
+    expect(after).toMatchObject({ frame: before.frame, dots: before.dots })
+    // And no second frame meets it: what the hint has marked is a line now, as thick as that of a box, also where a row has thinner ones.
+    const thickest = (path: string) => Math.max(...[...path.matchAll(/h([\d.]+)v([\d.]+)/g)].map(([, wide, high]) => Math.min(Number(wide), Number(high))))
+    expect([thickest(read.unit), thickest(after.unit), thickest((await draw({ units: [4], aside: true })).unit)]).toEqual([2 * plan.thick, plan.thick, plan.thick])
     expect((await draw(box))).toMatchObject({ frame: before.frame, dots: '' })
   })
   it('inverts all its digits, also the one in the cell that was chosen, and gives way to a finger that aims', async () => {

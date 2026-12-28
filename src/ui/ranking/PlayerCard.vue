@@ -8,7 +8,7 @@
     <svg class="player-card-tones" width="0" height="0" aria-hidden="true"><pattern id="rank-half" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1.5v1.5h-1.5zM1.5 1.5h1.5v1.5h-1.5z" /></pattern>
       <g v-if="bends" ref="strip" class="player-card-bend"><path class="player-card-paper" /><path v-for="state in STATES" :key="state" class="instrument-mark" :data-is="state" /></g></svg>
     <Instrument :marks="marks" :at="at" :name="compared ? t('rank.ahead') : name || '\u00a0'" :typed="!compared && Boolean(row?.name)" :heading="said || undefined" :big="compared ? ahead.text : rank" :shares="compared ? ahead.shares : [1]" :left="left" :right="right" :score="score"
-      :hub="hub" :words="words" :label="t('rank.ring', { name })" :spoken="spoken" :stands="Boolean(from)" @turn="turn" @settle="seen = $event" @press="press">
+      :hub="hub" :words="words" :label="t('rank.ring', { name })" :spoken="spoken" @turn="turn" @settle="seen = $event" @press="press">
       <template #figure>
         <div v-if="played" class="player-card-figure">
           <Modes :bars="bars" flat />
@@ -199,7 +199,7 @@ onBeforeUnmount(() => stop())
 .player-card-side { display: none; }
 /* Wide: the hub has room for the figure alone. What is known of the player hangs under the second number, in the width of its column. */
 @container (min-aspect-ratio: 6 / 5) and (min-width: 560px) {
-  .player-card-back { --edge: clamp(24px, round(down, 4.5cqw, 16px), 96px); }
+  .player-card-back { --edge: max(clamp(24px, round(down, 4.5cqw, 16px), 96px), var(--ag-notch) - (100vw - 100cqw) / 2); }
   .player-card .instrument-name, .player-card .instrument-twin { max-width: 100%; }
   /* Both large numbers are as large as the longer one allows. */
   .player-card[data-compare] :is(.instrument-reading, .instrument-score) { --letters: var(--both) !important; }

@@ -193,3 +193,19 @@ export async function resizeTo(page: Page, width: number, height: number): Promi
     }
   })
 }
+
+/** Where the lines of these sentences end, but for their last ones: what stands before the end, a stroke, and what stands after it. */
+export const lineEndsOf = (page: Page, sentences: string): Promise<string[]> => page.locator(sentences).evaluateAll(all => all.flatMap(sentence => {
+  const node = sentence.firstChild as Text, text = node.data, found: string[] = [], range = document.createRange()
+  let last: number | null = null
+  for (let i = 0; i < text.length; i++) {
+    range.setStart(node, i); range.setEnd(node, i + 1)
+    const box = [...range.getClientRects()].find(({ width }) => width > 0)
+    if (!box) continue
+    if (last !== null && box.top > last + 5) found.push(`${text.slice(0, i)}/${text.slice(i)}`)
+    last = box.top
+  }
+  return found
+}))
+/** In Chinese a line ends between two words, and none begins with a comma. The places are those of parts/words.ts. */
+export const BETWEEN_WORDS = /[\u200b ]\/[^，。；：？！、）”》]/

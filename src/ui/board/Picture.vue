@@ -212,9 +212,9 @@ const strikes = computed(() => barred.value.flatMap(({ cell, digit }) => {
 const sway = computed(() => `${cut(Math.max(1.5, props.plan.cell * 0.05))}px`)
 
 // Hints and lessons
-/** The more units a pattern has, the lighter their outlines. */
+/** The more units a pattern has, the lighter their outlines. When its words have gone they are lines like those of the board: the one frame is that of the player's own cell again. */
 const units = computed(() => {
-  const list = marks.value.units ?? [], inside = roundTo(list.length > 2 ? 1 : 2, props.plan.dpr)
+  const { units: list = [], aside } = marks.value, inside = aside ? 0 : roundTo(list.length > 2 ? 1 : 2, props.plan.dpr)
   return list.map(unit => rimOf(shape.value, props.plan, unit, inside)).join('')
 })
 const pattern = computed(() => [...marks.value.cells ?? [], ...marks.value.fins ?? [], ...next.value])

@@ -7,10 +7,10 @@
       <p v-if="steps !== undefined" class="play-panel-steps" role="img" :aria-label="steps ? t('hint.step', { n: steps }) : text"><i v-for="n in 3" :key="n"><b v-if="n <= steps" class="ink-flood" data-from="left" :data-arrive="n > 1 || undefined" /></i><span v-if="!steps && thinking" class="play-panel-coming ink-coming"><i v-for="n in 3" :key="n"><b /></i></span></p>
       <h2 v-if="name" class="play-panel-name"><a v-if="href" class="text-button" :href="href" :title="t('hint.lesson')">{{ name }}</a><template v-else>{{ name }}</template></h2>
       <i v-else-if="steps" class="play-panel-name" />
-      <p class="play-panel-sentence" :data-thinking="thinking || undefined"><span :key="text" :class="{ 'ink-slip': turned }">{{ text }}</span></p>
+      <p class="play-panel-sentence" :data-thinking="thinking || undefined"><span :key="text" :class="{ 'ink-slip': turned }"><Sentence :text="text" /></span></p>
       <button v-if="way" type="button" class="text-button" @click="$emit('way')">{{ way }}</button>
     </div>
-    <div class="play-panel-foot" :data-even="even || undefined" :data-one="only || undefined">
+    <div class="play-panel-foot ink-foot" :data-even="even || undefined">
       <button ref="other" type="button" class="ink-button" data-paper data-foot @click="$emit('quiet')">{{ quiet }}</button>
       <button v-if="!only" ref="main" type="button" class="ink-button" :data-paper="!act || undefined" data-foot :disabled="!act" @click="$emit('act')">{{ act }}</button>
     </div>
@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
+import Sentence from '../parts/Sentence.vue'
 
 const props = defineProps<{
   text: string; quiet: string; act: string
@@ -57,8 +58,6 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 .play-panel-name > .text-button::before { content: ''; position: absolute; inset: min(0px, (100% - 44px) / 2) 0; }
 .play-panel-sentence { font-size: 16px; line-height: 24px; text-wrap: balance; }
 .play-panel-sentence > .ink-slip { display: block; }
-/* Chinese may break a line between any two signs, also in the middle of a word. Here its clauses keep together where they can. */
-.play-panel-sentence:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 [data-steps] > .play-panel-sentence { min-height: 48px; }
 /* A high phone has room for more air. Where it is wide enough as well, and on a tablet, the sentence has the size that it has in a lesson. */
 @container over (min-height: 320px) { .play-panel-words { padding-top: 24px; } }
@@ -70,9 +69,6 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 .play-panel-sentence[data-thinking] { animation: fade-in var(--ink-grow) steps(1, end) both; }
 /* In a narrow column the way out takes a second line. */
 .play-panel-words > .text-button { white-space: normal; text-align: inherit; }
-.play-panel-foot { flex: none; display: grid; grid-template-columns: 1fr 2fr; grid-template-columns: round(33.3%, 1px) 1fr; border-top: 1px solid var(--ag-ink); }
-.play-panel-foot[data-even] { grid-template-columns: 1fr 1fr; }
-.play-panel-foot[data-one] { grid-template-columns: 1fr; }
 .play-panel-foot > .ink-button { padding-inline: 8px; }
 .play-panel-foot[data-even] > .ink-button { font-size: 14px; line-height: 20px; white-space: normal; text-wrap: balance; }
 @media (forced-colors: active) { .play-panel-steps i, .play-panel-steps b { forced-color-adjust: none; background: GrayText; } .play-panel-steps b { background: CanvasText; } }

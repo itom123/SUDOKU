@@ -22,7 +22,7 @@
       <button v-else-if="!session.player && result.finished && !late" type="button" class="play-done-sign text-button" @click="askSignIn()">{{ t('rank.signIn') }}</button>
     </div>
     <ul v-if="score" class="play-done-sum" :style="{ '--parts': columnsOf(sum.length) }"><li v-for="(part, i) in sum" :key="part.word" :data-side="sideOf(i, columnsOf(sum.length))" :data-pale="i > at || undefined"><b>{{ part.value }}</b><span>{{ part.word }}</span></li></ul>
-    <p v-if="lines.length" class="play-done-line"><span v-for="line in lines" :key="line">{{ line }}</span></p>
+    <p v-if="lines.length" class="play-done-line"><Sentence v-for="line in lines" :key="line" :text="line" /></p>
     <button type="button" class="play-done-next ink-press" :data-zone="ahead.zone" :aria-label="ahead.spoken" @click="$emit('next', ahead.path)">
       <span class="play-done-to" :data-day="ahead.day" :data-long="ahead.day && isOfAnotherYear(ahead.day) ? '' : undefined"><strong v-if="ahead.shape && !ahead.day" class="ink-big" data-edge="left" :style="bearings(ahead.big)">{{ ahead.big }}</strong><strong v-else>{{ ahead.big }}</strong><span v-if="ahead.about" class="play-done-about"><b>{{ ahead.about[0] }}</b><span>{{ ahead.about[1] }}</span></span></span>
       <span class="play-done-way"><span v-if="ahead.shape" class="play-done-figure"><BoardFigure :shape="ahead.shape" :givens="ahead.givens" /></span><svg class="ink-go" width="16" height="24" viewBox="0 0 16 24" aria-hidden="true"><path d="M0 0L16 12L0 24z" /></svg></span>
@@ -50,6 +50,7 @@ import Rings from '../micro/Rings.vue'
 import { timeOf } from '../motion/still.ts'
 import { bearings } from '../parts/bearing.ts'
 import Icon from '../parts/Icon.vue'
+import Sentence from '../parts/Sentence.vue'
 import type { RunResult } from '../ranking/outbox.ts'
 import { dayToPlay, offerOf } from './ahead.ts'
 import Barcode from './Barcode.vue'
