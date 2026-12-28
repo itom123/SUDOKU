@@ -26,7 +26,7 @@ import { dayId, dayOf, placeOf } from '../../game/campaign.ts'
 import { listed, t } from '../../i18n/index.ts'
 import { rankingApi, type RankingRefusal, type RankRow } from '../../net/ranking.ts'
 import { clock } from '../app/format.ts'
-import { go, howCome, route } from '../app/router.ts'
+import { go, howCome, route, stepBack } from '../app/router.ts'
 import { askSignIn, rungFor, session, sheet } from '../app/session.ts'
 import { notice } from '../app/toast.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
@@ -213,7 +213,7 @@ watch(chosen, id => {
   void askCard(id).then(code => { if (chosen.value === id) cardTrouble.value = code })
 }, { immediate: true })
 watch(() => session.player, now => { if (!now) aim = chosen.value = '' })
-function close() { if (came) history.back(); else go('/ranking', { replace: true }) }
+function close() { if (came) stepBack(); else go('/ranking', { replace: true }) }
 </script>
 <style>
 .ranking { container-type: size; }

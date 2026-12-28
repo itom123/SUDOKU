@@ -35,6 +35,7 @@ import { howCome, route, wayOf, type Route } from './app/router.ts'
 import { sheet } from './app/session.ts'
 import { notice, type Toast } from './app/toast.ts'
 import TopMarks from './app/TopMarks.vue'
+import { pageCame } from './app/twice.ts'
 import { startPress } from './motion/press.ts'
 import { drown } from './motion/sheets.ts'
 import { timeOf } from './motion/still.ts'
@@ -107,6 +108,7 @@ async function show(to: Route) {
     failure.value = null
     shown.value = now
     await nextTick()
+    pageCame()
     if (location.hash && !y) document.getElementById(location.hash.slice(1))?.scrollIntoView()
     else if (!first || y) scrollTo(0, how === 'on' ? 0 : y)
     if (!first) land()
@@ -166,8 +168,6 @@ if (import.meta.env.PROD && !(navigator as { connection?: { saveData?: boolean }
 <style>
 /* The frame itself stands in base.css. One screen has no scroll bar, so no room is kept for one. */
 html:has(.app > .screen) { scrollbar-gutter: auto; }
-/* A finger that comes down while such a page is still on its way can turn its ring (motion/transition.ts hands it on), and does not pull at the window. */
-html[data-way]:has(.app > .screen) { touch-action: none; }
 @media (max-height: 360px) { .app > .play { overflow-y: auto; } }
 /* On paper a page is without its marks. The game and the certificate have a sheet of their own; any other screen keeps the height of one sheet. */
 @media print {
@@ -197,9 +197,12 @@ html[data-way]:has(.app > .screen) { touch-action: none; }
 @media (forced-colors: active) { .toast { border-bottom: 2px solid; } }
 /* A page with a top line of its own, and the game wherever it is played: a board of one's own lies over a page with marks. */
 .toasts:is([data-line], .playing *) { --bar: 48px; }
+/* The words that a game says in the place of its ruler begin 4 higher than that, where its top line is empty already. They are read under the band. */
+.toasts:is([data-line='play'], .playing *) { --bar: 44px; }
+@media (max-width: 359px) { .toasts:is([data-line='play'], .playing *) { --bar: 46px; } } /* a long name has a second line there, and the words are smaller */
 @media (max-height: 559px) and (min-width: 560px) { .toasts:is([data-line], .playing *) { --bar: 44px; } }
 @media (max-height: 520px) { .toasts:not([data-line], .playing *) { --bar: 48px; } }
-@media (min-width: 600px) and (max-aspect-ratio: 1 / 1) { .toasts:is([data-line], .playing *) { --bar: 64px; } }
+@media (min-width: 600px) and (max-aspect-ratio: 1 / 1) { .toasts:is([data-line], .playing *) { --bar: 64px; } .toasts:is([data-line='play'], .playing *) { --bar: 60px; } }
 /* A wide game and a wide lesson have no line on top. There the band fits into the free paper over the board, whose side is min(100dvh - 48px, 828px),
    and leaves 4 of it, so that it touches neither the board nor the name beside it. */
 @media (min-width: 960px) and (min-height: 500px) and (min-aspect-ratio: 115 / 100) { .toasts:is([data-line='lesson'], .playing *) { --bar: clamp(20px, (100dvh - 836px) / 2, 48px); } }

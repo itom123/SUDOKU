@@ -3,8 +3,9 @@
  * again, and whoever does not sign in there goes home. Somebody who is signed in plays on without a network.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { APPLE } from '../app/device.ts'
 import { go } from '../app/router.ts'
-import { session, sheet } from '../app/session.ts'
+import { answered, session, sheet } from '../app/session.ts'
 
 /** The boards on the screen. While one follows another there are two. */
 const boards = ref(0)
@@ -25,9 +26,14 @@ function isNew(): boolean {
     return asked === null
   } catch { return true }
 }
+/** So long, in ms, the server may take to say who this is. */
+const PATIENCE = 1000
 /** Call it once, when the sheets are there. */
 export function startGate(): void {
-  if (!session.player && isNew()) sheet.value = 'sign-in'
+  const ask = (): void => { if (!session.player && !sheet.value) sheet.value = 'sign-in' }
+  // An iPhone copies the sign-in into an icon of the game and nothing else, and after a week without a visit Safari has deleted all but that
+  // (docs/PHONE.md). Then this page does not know the player yet, and the server does.
+  if (!session.player && isNew()) { if (APPLE) void Promise.race([answered, new Promise(done => setTimeout(done, PATIENCE))]).then(ask); else ask() }
   // Another page or the end of a sign-out closes every sheet. Over a board this one comes back before anything is drawn.
   watch([barred, sheet], ([now, open], [before]) => {
     if (now) sheet.value = 'sign-in'

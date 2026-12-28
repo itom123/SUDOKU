@@ -1,7 +1,11 @@
+import { createSSRApp } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { SHAPES, bit, digitsOf, type Shape, type ShapeKey } from '../../src/engine/shape.ts'
 import { boardLabel, cellLabel } from '../../src/ui/board/labels.ts'
 import { boxesOf } from '../../src/ui/board/boxes.ts'
+import type { BoardMarks } from '../../src/ui/board/contract.ts'
+import Picture from '../../src/ui/board/Picture.vue'
 import {
   barsOf, block, boxSpot, cellAt, contour, dotsOf, figureOf, fitCell, frameOf, halftone, knotOf, layNotes, linesOf, linkPath, noteSize, passed, planOf, roomOf, rulesAt, share, signSize, stopFor, stopsOf, viewsIn, windowOf, type Plan,
 } from '../../src/ui/board/geometry.ts'
@@ -394,6 +398,19 @@ describe('what a screen reader says', () => {
     expect(boardLabel(shape, 'en')).toBe('Sudoku board, 15 by 15, boxes of 3 rows by 5 columns')
     expect(boardLabel(SHAPES['10'], 'zh')).toBe('数独盘面，10 乘 10，每宫 2 行 5 列')
     expect(boardLabel(SHAPES['12'], 'ko')).toBe('스도쿠 판, 12 곱하기 12, 박스는 3행 4열')
+  })
+})
+
+describe('the last step of a hint', () => {
+  it('has a frame round the cell that takes the digit, and no square in its corner that shows beside the frame', async () => {
+    const shape = SHAPES['9'], digits = new Uint8Array(81), drawn = async (marks: BoardMarks) => {
+      const html = await renderToString(createSSRApp(Picture, { view: { shape, givens: digits, digits }, plan: plan(shape, 374), marks, chosen: [], active: 0, aimed: -1, peers: true, covered: false, large: false, play: true }))
+      const count = (part: string): number => pieces(new RegExp(`class="${part}"[^>]* d="([^"]*)"`).exec(html)?.[1] ?? '').length
+      return { corners: count('board-corner'), frames: count('board-next') }
+    }
+    // Two cells of the pattern, and then one of them is the answer. A frame has four sides.
+    expect(await drawn({ cells: [11, 12] })).toEqual({ corners: 2, frames: 0 })
+    expect(await drawn({ cells: [11, 12], place: [{ cell: 11, digit: 6 }] })).toEqual({ corners: 1, frames: 4 })
   })
 })
 

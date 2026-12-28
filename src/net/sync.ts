@@ -91,13 +91,16 @@ export interface Sync {
   changed(): void
   /** Sends now what is left. True when the account has everything. */
   flush(): Promise<boolean>
+  /** Whether something here is not in the account of the player yet. Signing out would lose it. */
+  isBehind(): boolean
   /** Null when it worked. What a guest has here is merged into the account. */
   signIn(request: LoginRequest): Promise<Refusal | null>
   /**
    * Sends what is left, ends the session and empties the store. `unsaved`: something here is not in the account yet, and
    * nothing was done; ask the player, then call it with `anyway`. Any other code: the server could not be told, so the player is still signed in.
+   * `wanted` is asked right before the server is told, because the last saves can take their time: `called-off` when the player has changed his mind.
    */
-  signOut(anyway?: boolean): Promise<Refusal | 'unsaved' | null>
+  signOut(anyway?: boolean, wanted?: () => boolean): Promise<Refusal | 'unsaved' | 'called-off' | null>
   /** Deletes the player's progress on the server and here. */
   erase(): Promise<Refusal | null>
   /** `here` keeps the copy in this browser, `other` takes the one from the server. */
@@ -427,8 +430,9 @@ export function createSync({ store, onState = () => {}, onConflicts = () => {}, 
   async function flush(): Promise<boolean> {
     if (!store.player()) return true
     if (active()) await run()
-    return !open.size && isEmpty(pending())
+    return !isBehind()
   }
+  const isBehind = (): boolean => open.size > 0 || !isEmpty(pending())
   const isEmpty = ({ records, games, settings }: ReturnType<typeof pending>): boolean => !records.length && !games.length && !settings
 
   return {
@@ -444,15 +448,17 @@ export function createSync({ store, onState = () => {}, onConflicts = () => {}, 
     },
     changed,
     flush,
+    isBehind,
     async signIn(request) {
       const answer = await api.login(request)
       if (!answer.ok) return answer.code
       void admit(answer.value)
       return null
     },
-    async signOut(anyway = false) {
+    async signOut(anyway = false, wanted = () => true) {
       if (!store.player()) return null
       if (!(await flush()) && !anyway) return 'unsaved'
+      if (!wanted()) return 'called-off'
       const answer = await api.logout()
       if (!answer.ok) return answer.code
       dismiss()

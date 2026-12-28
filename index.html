@@ -6,6 +6,8 @@
     <title>AG_> Sudoku</title>
     <meta name="description" content="A Sudoku campaign in twelve levels, from medium to grandmaster: 144 boards from 9 x 9 to 15 x 15, each with one solution and no guessing.">
     <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="light">
+    <meta name="format-detection" content="telephone=no">
     <link rel="canonical" href="https://sudoku.a-v-a-n-t-g-a-r-d-e.com/">
     <link rel="icon" type="image/png" href="/ag-icon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -17,9 +19,43 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Sudoku">
     <meta property="og:url" content="https://sudoku.a-v-a-n-t-g-a-r-d-e.com/">
     <meta property="og:image" content="https://sudoku.a-v-a-n-t-g-a-r-d-e.com/share.png">
+    <!-- What an iPhone shows while the game starts from its icon. tools/make-icons.mjs draws and lists it. -->
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/320-2.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/320-2-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/320-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/320-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/375-2.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/375-2-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/375-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/375-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/390-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/390-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/393-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/393-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/402-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/402-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/414-2.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/414-2-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/414-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/414-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/420-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/420-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/428-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/428-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/430-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/430-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/440-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/440-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 466px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/466-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 466px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/466-3-dark.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 626px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="/splash/626-3.png">
+    <link rel="apple-touch-startup-image" media="(device-width: 626px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash/626-3-dark.png">
+    <!-- So far. -->
     <script src="/theme.js"></script>
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   </head>

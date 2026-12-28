@@ -78,8 +78,11 @@ export type Table = ReturnType<typeof openTable>
 /** Back after so long, the board stays covered until the player goes on. */
 const AWAY = 60_000
 const SAVE_MS = 80
+interface Position { run: string; at: string }
 /** The run and the position that the last hint was counted for. Whoever closes it or reads its lesson can ask again at no cost. */
-let given = { run: '', at: '' }
+let given: Position = { run: '', at: '' }
+/** The hint whose words stood there when the player left, as he does for the lesson that they name. When he comes back it stands there again. */
+let read: Position & { hint: Hint } | null = null
 
 export function openTable(sheet: Sheet, world: World) {
   const { shape, givens, stage } = sheet, now = world.now ?? (() => performance.now()), settings = world.settings
@@ -275,15 +278,17 @@ export function openTable(sheet: Sheet, world: World) {
   function touch(cells: readonly number[], how: 'one' | 'add' | 'drag', keyed: boolean): void {
     if (still.value) return
     if (!keyed) dismiss()
-    if (!hand.value.armed || keyed || !cells.length) { hold(choose(hand.value, cells)); return }
+    // While a digit is held no cell is chosen, so there is nothing to let go. The board hands over an empty choice when a second thumb comes down on it before the first has lifted.
+    if (!cells.length && hand.value.armed) return
+    if (!hand.value.armed || keyed) { hold(choose(hand.value, cells)); return }
     if (how !== 'drag' || !start) start = present()
     const from = start, all = settings().notes ? cells : cells.slice(0, 1)
     look()
     take(stroke(from, all, { policy: policy.value }), 'write')
   }
-  /** A double tap or a long press: all cells like this one. */
+  /** A double click: all cells like this one. */
   function like(cell: number): void { if (!still.value && !hand.value.armed) hold(choose(hand.value, alike(shownGame.value, cell))) }
-  /** A key of the pad was held down: its sign is held, and nothing is written. */
+  /** This digit alone: it is held, whatever was chosen, or let go again, and nothing is written. */
   function lock(value: number): void { if (!still.value) hold(hand.value.armed === value ? { ...hand.value, armed: 0 } : arm(hand.value, value)) }
   function command(command: Command): void {
     if (still.value) return
@@ -318,6 +323,10 @@ export function openTable(sheet: Sheet, world: World) {
   // Help
 
   let asked = 0
+  const here = (): Position => { const { digits, corner, centre } = play.value.game; return { run: run.value.id, at: [digits, corner, centre].join(' ') } }
+  const isHere = ({ run, at }: Position): boolean => { const now = here(); return run === now.run && at === now.at }
+  /** The player has come back to where he was, and so has the hint that he was reading, at the same step. */
+  function recall(): void { if (read && isHere(read) && !result.value) { hint.value = read.hint; panel.value = { is: 'hint' } } }
   /** The first press asks, each further one shows more, the last one does it. */
   function askHint(): void {
     if (result.value || paused.value) return
@@ -339,9 +348,8 @@ export function openTable(sheet: Sheet, world: World) {
       // A step that the player has already made in the notes helps no more
       const at = Math.max(0, advice.leads.findIndex(lead => !isMade(lead)))
       hint.value = { leads: advice.leads, at, stage: 1 }
-      const { digits, corner, centre } = play.value.game, position = { run: run.value.id, at: [digits, corner, centre].join(' ') }
-      if (given.run === position.run && given.at === position.at) return
-      given = position
+      if (isHere(given)) return
+      given = here()
       play.value = { ...play.value, game: countHint(play.value.game) }
       run.value = withHint(run.value)
       save()
@@ -456,7 +464,7 @@ export function openTable(sheet: Sheet, world: World) {
   put(world.slot.load())
 
   /** The player leaves. A hint that comes now is seen by nobody, and does not count. */
-  function close(): void { asked++; flush(true); forget(); clearTimeout(beat) }
+  function close(): void { read = hint.value && panel.value?.is === 'hint' ? { ...here(), hint: hint.value } : null; asked++; flush(true); forget(); clearTimeout(beat) }
   if (getCurrentScope()) onScopeDispose(close)
 
   return {
@@ -465,7 +473,7 @@ export function openTable(sheet: Sheet, world: World) {
     view, clashes, wrong, standing, missing, pen, held, marks, active, tells, free,
     opens, setMode, stepTo, sign, erase, touch, like, lock, command, out, dismiss, pause, resume, hold, keep, restore,
     release: () => hold(releasePen(hand.value)),
-    askHint, more, askCheck, mend, askFill, fill, askAgain, again,
+    askHint, more, recall, askCheck, mend, askFill, fill, askAgain, again,
     seen, flush, close,
   }
 }

@@ -65,7 +65,7 @@ watch(choosing, open => {
 defineExpose({ /** Whether there was something to close. */ close: () => { const open = choosing.value; choosing.value = false; return open } })
 </script>
 <style>
-.play-tools { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); height: 52px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.play-tools { container: tools / inline-size; position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); height: 52px; }
 .play-tools[data-pens='lie'] > :not(.shutter) { visibility: hidden; transition: visibility 0s var(--ink-slide); }
 /* A pen that was chosen stands at once, here and on the paper: only the paper moves. */
 .play-tools[data-pens='sink'] :is(.segments-block, .play-tool-ink) { transition: none; }
@@ -73,7 +73,9 @@ defineExpose({ /** Whether there was something to close. */ close: () => { const
    last ones here as well, whatever their size. */
 .play-tools-begin { align-self: end; max-width: 9em; margin-bottom: calc(14px - (var(--sink) + var(--word)) / 2); text-box: trim-end cap alphabetic; font-size: 16px; line-height: 24px; text-wrap: balance; }
 @supports not (text-box: trim-end cap alphabetic) { .play-tools-begin { align-self: center; margin-bottom: 0; padding-top: var(--sink); } }
-/* Beside four tools the place is narrower, and a third line would reach into the keys. */
+/* A third line of this height would lie over the board. Beside four tools the place is narrower, and all of them are as wide as the board, which gives way to a low window
+   as well as to a narrow one. So their own width says what has room, and not that of the window. Where even small words need three lines, these are lower. */
 .play-tools-begin[data-tight] { font-size: 12px; }
-@media (max-width: 359px) { .play-tools-begin { font-size: 12px; } .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }
+@container tools (max-width: 339px) { .play-tools-begin { font-size: 12px; } }
+@container tools (max-width: 307px) { .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }
 </style>

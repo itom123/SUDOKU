@@ -56,7 +56,7 @@ describe('entry, after the acceptance tests of docs/research/06-apps.md, 7.12', 
     table.sign(4)
     expect(row.map(cell => table.game.value.corner[cell])).toEqual(row.map(() => 0))
   })
-  it('holds a digit after a long press and writes nothing; then every tap takes it, and a drag is one step', async () => {
+  it('holds a digit that is asked for alone and writes nothing; then every tap takes it, and a drag is one step', async () => {
     const { table, empty, shape } = await sit()
     table.touch([empty[0]!], 'one', false)
     table.lock(3)
@@ -69,6 +69,15 @@ describe('entry, after the acceptance tests of docs/research/06-apps.md, 7.12', 
     expect(table.game.value.past).toHaveLength(1)
     table.command({ do: 'undo' })
     expect(three.map(cell => table.game.value.corner[cell])).toEqual([0, 0, 0])
+  })
+  it('keeps the digit in the hand when a second thumb comes down on the board before the first has lifted', async () => {
+    const { table, empty } = await sit(), [one, other] = empty as [number, number]
+    table.lock(3)
+    table.touch([one], 'one', false)
+    table.touch([], 'one', false) // so the board gives up the first finger (src/ui/board/pointer.ts)
+    table.touch([other], 'one', false)
+    expect([one, other].map(cell => table.game.value.digits[cell])).toEqual([3, 3])
+    expect(table.hand.value).toMatchObject({ armed: 3, cells: [] })
   })
   it('never writes with the arrow keys, not even with a held digit', async () => {
     const { table, empty } = await sit()
@@ -314,6 +323,33 @@ describe('modes and help', () => {
     back.write(back.empty[0]!)
     back.table.askHint(); await vi.waitFor(() => expect(back.table.hint.value).not.toBeNull())
     expect([back.table.game.value.hints, back.table.run.value.hints]).toEqual([2, 2])
+  })
+  it('stands there again at its step for whoever comes back from its lesson, but not on another position and not after it was closed', async () => {
+    const shelf = openSlot(), seat = () => sit('1-1', { shelf, settings: { mode: 'guided' } }), leave = ({ scope }: Awaited<ReturnType<typeof sit>>) => { scope.stop() }
+    const asks = async ({ table }: Awaited<ReturnType<typeof sit>>) => { table.askHint(); await vi.waitFor(() => expect(table.hint.value).not.toBeNull()) }
+    for (const stage of [1, 2, 3]) {
+      const first = await seat()
+      await asks(first)
+      while (first.table.hint.value!.stage < stage) first.table.more()
+      const read = first.table.step.value!
+      leave(first)
+      const back = await seat()
+      expect(back.table.panel.value).toBeNull() // whoever comes by another way begins with the board
+      back.table.recall()
+      expect([back.table.panel.value, back.table.hint.value!.stage, back.table.step.value]).toEqual([{ is: 'hint' }, stage, read])
+      expect(back.table.game.value.hints).toBe(1)
+      if (stage === 3) { back.table.more(); expect(back.table.run.value.log).toEqual([expect.objectContaining({ ...read.place[0], hint: true })]) }
+      leave(back)
+    }
+    const closed = await seat()
+    await asks(closed); closed.table.dismiss(); leave(closed)
+    const after = await seat()
+    after.table.recall()
+    expect([after.table.hint.value, after.table.panel.value]).toEqual([null, null])
+    await asks(after); leave(after)
+    const other = await sit('1-2', { settings: { mode: 'guided' } })
+    other.table.recall()
+    expect(other.table.hint.value).toBeNull()
   })
   it('has the board to itself while its words are read, also when the keys walk over it, and gives it back to a finger', async () => {
     const { table, empty } = await sit('1-1', { settings: { mode: 'guided' } })

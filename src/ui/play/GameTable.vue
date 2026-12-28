@@ -22,7 +22,7 @@
         <Tools ref="tools" :data-arrive="arriving || undefined" v-bind="{ shape, note, zoom: zooms ? zoom ?? 'fit' : undefined }" :wide="wide" :begin="beginner && table.free.value && layout.name === 'stack' ? t('first.how') : undefined" :past="table.steps.value.past" :future="table.steps.value.future" :pen="table.hand.value.pen" :notes="settings.notes" :hinted="table.hint.value !== null || table.panel.value?.is === 'hint'"
           :style="{ '--tools': 3 + Number(zooms) }" :inert="wide ? covered : paper !== null" @turn="turn" @erase="erase" @notes="toNotes" @pen="takeUp" @hint="table.askHint()" @zoom="turnView" @keys="listed = true" />
         <Keys v-bind="{ shape, digits: table.standing.value }" :inert="paper !== null" :left="table.missing.value" :armed="table.hand.value.armed" :held="table.held.value" :pen="table.pen.value" :chosen="table.hand.value.pen" :pens="wide" :notes="settings.notes" :maps="settings.counts"
-          @press="press" @hold="table.lock" @pen="takeUp" />
+          @press="press" @pen="takeUp" />
         <Shutter class="play-over" :open="paper !== null" :page="onPaper?.is" :back="onPaper?.back" @gone="onPaper = null">
           <RingTurn v-if="onPaper?.is === 'ring' && ring" :last="ring.last" :next="slot" :fills="ring.fills" />
           <Pause v-else-if="onPaper?.is === 'pause'" ref="pane" :mode="table.mode.value" :opens="table.opens" :notes="settings.notes" @mode="table.setMode" @on="table.resume()" @act="act => ACTS[act]()" />
@@ -52,8 +52,9 @@ import { notePenOf, type Pen } from '../../game/game.ts'
 import { addressOf } from '../../game/share.ts'
 import { t, type Key } from '../../i18n/index.ts'
 import { useGate } from '../account/gate.ts'
-import { go } from '../app/router.ts'
-import { askSettings, session, setSetting, sheet } from '../app/session.ts'
+import { cameBack, go, stepBack } from '../app/router.ts'
+import { isFull, turnFull, wayToFull } from '../app/screen.ts'
+import { askIcon, askSettings, session, setSetting, sheet } from '../app/session.ts'
 import { toast } from '../app/toast.ts'
 import Board from '../board/Board.vue'
 import { planOf } from '../board/geometry.ts'
@@ -66,6 +67,7 @@ import { useOnce } from '../motion/useOnce.ts'
 import { sendRun, type RunResult } from '../ranking/outbox.ts'
 import { answerer } from './answer.ts'
 import { askedOn, type Asked } from './asked.ts'
+import { useAwake } from './awake.ts'
 import { useBarred } from './barred.ts'
 import { brain } from './brain.ts'
 import Finished from './Finished.vue'
@@ -121,6 +123,8 @@ const table = openTable({ stage: props.slot, shape, givens: given, effort: props
   notice: what => { if (what === 'right') toast(t('check.right'), { icon: 'check' }); else toast(t(`play.${what}`), { ms: 6000 }) },
   covered: () => sheet.value !== null || listed.value || turning.value || session.conflicts.some(conflict => conflict.stage === props.slot),
 })
+if (cameBack()) table.recall()
+useAwake(() => !table.still.value)
 const { barred, bar } = useBarred(() => table.game.value)
 /** The board shows its figure and no digit. */
 const covered = computed(() => table.paused.value || turning.value)
@@ -218,7 +222,7 @@ watch(() => [paper.value !== null && !turning.value, table.panel.value?.is, tabl
   else if (!open && before && !inside && !shown.value) void nextTick(() => board.value?.focus())
 }, { flush: 'post' })
 const toggle = () => { if (table.paused.value) table.resume(); else table.pause() }
-const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), share: () => void share(), settings: askSettings }
+const ACTS: Readonly<Record<PauseAct, () => void>> = { fill: table.askFill, check: table.askCheck, again: table.askAgain, print: () => window.print(), full: () => { if (wayToFull() === 'full') void turnFull(!isFull.value); else askIcon() }, share: () => void share(), settings: askSettings }
 async function share(): Promise<void> {
   const how = await passOn({ url: addressOf(location.origin, props.slot, given) })
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.link' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
@@ -278,7 +282,7 @@ function forget(): void { const { done, ...rest } = state(); if (done) history.r
 const { done } = state()
 if (done?.slot === props.slot && done.who === who() && session.records.has(props.slot) && !session.games.has(props.slot) && table.restore(done.kept)) { shown.value = true; answer.value = done.answer }
 
-function leave(): void { table.flush(true); if (direct) go(names.home); else history.back() }
+function leave(): void { table.flush(true); if (direct) go(names.home); else stepBack() }
 /** The next board takes the place of this one, so that Back does not lead to a board that is done. */
 function goOn(path: string): void {
   const [, , to = ''] = path.split('/')
@@ -299,7 +303,7 @@ onMounted(() => {
   // Before anyone else hears that the page is left: the sync sends what stands in the store, and the clock has to be in it
   addEventListener('visibilitychange', visible, true)
   addEventListener('pagehide', hide)
-  document.documentElement.classList.add('playing')
+  document.documentElement.classList.add('playing') // a notice goes by it (App.vue), also over a board of one's own
   if (turning.value) turned = setTimeout(arrive, timeOf('grow')); else void nextTick(ready)
   if (!session.lasts) toast(t('play.lost'), { ms: 8000 })
 })
@@ -313,12 +317,11 @@ onBeforeUnmount(() => {
 </script>
 <style>
 html { --play-inset-top: env(safe-area-inset-top, 0px); --play-inset-bottom: env(safe-area-inset-bottom, 0px); }
-html.playing, html.playing body { overscroll-behavior: none; }
 /* The frame of the focus is for who plays with keys: it comes with the first one, and goes with the next press of a finger or the mouse. */
 .play[data-pointed] :focus-visible, .play[data-pointed] .board-window[data-keyed] .board-cell:focus { outline: none; }
 /* All small words round the board have one size: --word on a line of --lead. Where one stands under a sign, both together are a pixel lower
    than their boxes, because letters leave the foot of their line empty. Chinese and Korean signs fill it when it is a low one. */
-.play { --word: 12px; --lead: 16px; --sink: 2px; position: relative; height: 100%; background: var(--ag-paper); touch-action: manipulation; }
+.play { --word: 12px; --lead: 16px; --sink: 2px; position: relative; height: 100%; background: var(--ag-paper); }
 .play:is(:lang(zh), :lang(ko)) { --sink: calc((var(--lead) - 16px) / 2); }
 /* What lies over the board and under it has the edges of the board. The lens stands on the axis, whatever its room is. */
 .play > :is(.play-head, .play-ruler), .play-lower > :not(.play-over, .play-lens) { width: var(--board, calc(100% - 16px)); margin-inline: auto; }
@@ -342,8 +345,9 @@ html.playing, html.playing body { overscroll-behavior: none; }
 /* What lies under the paper is out of sight as soon as the paper covers it, and there again when it goes. */
 .play-lower > [inert]:not(.play-over) { visibility: hidden; transition: visibility 0s var(--ink-shut); }
 .play[data-layout='stack'] .play-over { container: over / size; }
-/* The three modes have the columns of the board, and so do the acts under them. The narrowest phones need every pixel for the words. */
-@media (min-width: 360px) { .play[data-layout='stack'] .play-over :is(.play-modes, .play-pause-acts) { width: var(--board, 100%); margin-inline: auto; } }
+/* The three modes have the columns of the board, and so do the acts under them, but never less than the longest words need: a low window has a
+   smaller board. The narrowest phones need every pixel for the words. */
+@media (min-width: 360px) { .play[data-layout='stack'] .play-over :is(.play-modes, .play-pause-acts) { width: max(var(--board, 100%), min(100% - 16px, 340px)); margin-inline: auto; } }
 /* The line of such a button hangs under its words, so both together stand a pixel higher. */
 .play .text-button { padding-bottom: 2px; }
 /* The letters of a large number have a box that reaches far over its line. It must not catch a finger that means what stands over or under it. */
@@ -373,6 +377,13 @@ html.playing, html.playing body { overscroll-behavior: none; }
   .play-pause-acts .play-tool-face > svg { width: 20px; height: 20px; }
   .play-panel-sentence { font-size: 14px; line-height: 20px; }
   [data-steps] > .play-panel-sentence { min-height: 40px; }
+}
+/* Under a board of 10 x 10 are only two rows of keys. On a low phone two rows of acts have no room there beside the modes and the way on, so all six
+   stand in one, and the paper is as small as it may be: 52, 52 and 48 of 156. */
+@container over (max-height: 191px) and (max-width: 599px) {
+  .play[data-layout='stack'] .play-pause { --word: 11px; --lead: 14px; }
+  .play[data-layout='stack'] .play-modes { --mode: 52px; }
+  .play[data-layout='stack'] .play-pause-acts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Beside the board: the reading stands on top, what the hand needs below. The first row and the last are the paper that the board
@@ -412,13 +423,14 @@ html.playing, html.playing body { overscroll-behavior: none; }
 .play[data-layout='wide'] .play-lower > .play-tools[inert] { visibility: visible; opacity: 0.29; }
 /* All papers have one height, that of the keys or of the pause, which is made of 3 x 48, 144 and 48: so nothing of one is cut when the next takes its place. */
 .play[data-layout='wide'] .play-over :is(.play-panel, .play-ring) { min-height: max(336px, 64px + var(--rows) * var(--row)); }
-.play:is([data-layout='wide'], [data-layout='low']) .play-over .ink-button { --high: 48px; padding-block: 4px; }
+/* That is not the foot of the window, so it leaves no room for the bar of a phone. */
+.play:is([data-layout='wide'], [data-layout='low']) .play-over .ink-button { --high: 48px; --bar: 0px; padding-block: 4px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-foot { grid-template-columns: 1fr; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-words { flex: 1 0 auto; justify-content: flex-end; align-items: flex-start; padding: 0 0 24px; text-align: left; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-panel-sentence { font-size: 14px; line-height: 20px; }
 /* In a column each mode has a line of its own. */
 .play:is([data-layout='wide'], [data-layout='low']) .play-modes { --beside: 0; --columns: 1fr; --mode: 0; }
-.play:is([data-layout='wide'], [data-layout='low']) .play-modes .segments-field { min-height: 48px; padding: 0 8px; }
+.play:is([data-layout='wide'], [data-layout='low']) .play-modes .segments-field { min-height: 48px; padding: 4px 8px; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-mode { width: 100%; text-align: left; }
 .play:is([data-layout='wide'], [data-layout='low']) .play-mode > span { justify-content: space-between; }
 .play[data-layout='wide'] .play-pause-acts { flex: 1 0 144px; }
@@ -450,7 +462,14 @@ html.playing, html.playing body { overscroll-behavior: none; }
 .play[data-layout='low'] .play-over .play-ring { grid-row-start: 4; }
 .play[data-layout='low'] .play-over .play-pause { display: contents; }
 .play[data-layout='low'] .play-modes { grid-area: 2 / 3 / 6 / 4; align-self: start; }
-.play[data-layout='low'] .play-pause-acts { grid-area: 5 / 1 / 7 / 2; align-self: end; grid-template: repeat(3, 64px) / repeat(2, minmax(0, 1fr)); }
+.play[data-layout='low'] .play-pause-acts { grid-area: 5 / 1 / 7 / 2; align-self: end; height: min(100%, 200px); padding-top: 8px; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+/* The lowest phones have 171px for the acts over their bar, and the narrowest ones 53px for the longest word. So there all of the paper is as small as it may be. */
+@media (max-height: 340px), (max-width: 599px) {
+  .play[data-layout='low'] .play-pause { --word: 11px; --lead: 14px; }
+  .play[data-layout='low'] .play-modes .segments-field { padding-inline: 4px; }
+  .play[data-layout='low'] .play-pause-acts .play-tool-face { gap: 2px; }
+  .play[data-layout='low'] .play-pause-acts .play-tool-face > svg { width: 20px; height: 20px; }
+}
 .play[data-layout='low'] .play-pause > .ink-button { grid-area: 6 / 3; align-self: end; }
 .play[data-swapped][data-layout='low'] .play-over .shutter-paper > *, .play[data-swapped][data-layout='low'] .play-pause > * { grid-column: 1; }
 .play[data-swapped][data-layout='low'] .play-pause > .play-pause-acts { grid-column: 3; }

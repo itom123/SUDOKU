@@ -1,8 +1,8 @@
 <template>
-  <!-- The pens stand over the keys where there is room for them. A key that is held down keeps its digit in the hand. -->
+  <!-- The pens stand over the keys where there is room for them. -->
   <div class="play-keys">
     <Pens v-if="pens" :pen="chosen" :shape="shape" :notes="notes" @mousedown.prevent @pen="$emit('pen', $event)" />
-    <div class="play-keys-pad" @pointerdown="down" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @contextmenu.prevent @click.capture="long.click">
+    <div class="play-keys-pad" @pointerdown="down" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @click.capture="long.click">
       <Pad v-bind="{ shape, left, armed, pen }" :boxes="maps ? boxesOf(shape, digits) : undefined" :notes="held" @press="$emit('press', $event)" />
     </div>
   </div>
@@ -26,18 +26,19 @@ defineProps<{
   pen: Pen; chosen: Pen
   pens: boolean; notes: boolean; maps: boolean
 }>()
-const emit = defineEmits<{ press: [value: number]; hold: [value: number]; pen: [pen: Pen] }>()
+const emit = defineEmits<{ press: [value: number]; pen: [pen: Pen] }>()
 
+/** A slow thumb presses as well as a quick one. But a phone makes no click of a long press, so that counts while the finger is still there. */
 const long = useHold()
 function down(event: PointerEvent) {
   const key = (event.target as Element).closest('.pad-key'), value = key ? [...key.parentElement!.querySelectorAll('.pad-key')].indexOf(key) + 1 : 0
-  if (value) long.down(event, () => emit('hold', value))
+  if (value) long.down(event, () => emit('press', value))
 }
 </script>
 <style>
 .play-keys { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .play-keys > .play-pens { flex: none; }
-.play-keys-pad { flex: 1 1 0; min-height: 0; touch-action: manipulation; }
+.play-keys-pad { flex: 1 1 0; min-height: 0; }
 /* The rows of the pad divide a height that is known: 44 to 76px each. */
 .play-keys-pad > .pad { height: 100%; max-height: none; align-content: end; }
 </style>

@@ -28,6 +28,7 @@ This is the source of a Sudoku game, https://sudoku.a-v-a-n-t-g-a-r-d-e.com. Cha
 | [docs/AUDIT.md](docs/AUDIT.md) | The gates that every page has to pass |
 | [docs/LEVEL-PLAN.md](docs/LEVEL-PLAN.md) | The 144 boards: tiers, givens, effort |
 | [docs/DAILY.md](docs/DAILY.md) | The boards of a day, and how one is chosen for a player |
+| [docs/PHONE.md](docs/PHONE.md) | What the browsers of phones can do, and what a finger may do in the game |
 
 If your change makes one of them wrong, correct it in the same pull request.
 

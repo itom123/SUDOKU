@@ -157,6 +157,47 @@ test('in every wide window the way back stands over the words of the card, and b
   }
 })
 
+test('what somebody plays now lies on no other word of his card, however low the window is', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  await expect(row(page, 0)).toBeVisible()
+  await page.evaluate(() => { location.hash = 'p6' })
+  await expect(page.locator('.player-card-now')).toBeVisible()
+  const faults: string[] = []
+  for (const [width, height] of [...LOW, [740, 360], [800, 360], [844, 390], [915, 412], [932, 430]] as const) {
+    await resizeTo(page, width, height)
+    faults.push(...(await page.evaluate(() => {
+      const range = document.createRange(), now = document.querySelector('.player-card-now')!, own = now.getBoundingClientRect(), out: string[] = []
+      for (const one of document.querySelectorAll('.player-card :is(.instrument-over, .instrument-name, .instrument-twin, .ink-big, .player-card-side > p > *), .player-card-back svg, .ranking-spans [role=radio]')) {
+        if (!one.getClientRects().length) continue
+        // A large number is as high as its ink, its box is not.
+        range.selectNodeContents(one)
+        const { left, right, top, bottom } = one.matches('.ink-big, svg') ? one.getBoundingClientRect() : range.getBoundingClientRect()
+        if (Math.min(right, own.right) - Math.max(left, own.left) > 0.5 && Math.min(bottom, own.bottom) - Math.max(top, own.top) > 0.5) out.push(`"${now.textContent}" lies on "${one.textContent!.trim()}"`)
+      }
+      return out
+    })).map(fault => `${width} x ${height}: ${fault}`))
+  }
+  expect(faults).toEqual([])
+})
+
+test('on an upright tablet the small words of a card stand beside its figure, as on every other page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a tablet')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking#p3')
+  await expect(page.locator('.player-card .modes').first()).toBeAttached()
+  for (const [width, height] of [[768, 1024], [600, 960]] as const) {
+    await resizeTo(page, width, height)
+    const [figure, left, right] = await page.locator('.player-card').evaluate(card => {
+      const range = document.createRange()
+      return ['.player-card-figure', '.instrument-twin[data-side=left]', '.instrument-twin[data-side=right]'].map(part => { const at = card.querySelector(part)!; if (part.startsWith('.instrument')) range.selectNodeContents(at); const box = (part.startsWith('.instrument') ? range : at).getBoundingClientRect(); return { left: box.left, right: box.right } })
+    }) as [{ left: number; right: number }, { left: number; right: number }, { left: number; right: number }]
+    expect([Math.abs(left.right - figure.left), Math.abs(right.left - figure.right)].every(far => far < 1), `${width} x ${height}: ${JSON.stringify([figure, left, right])}`).toBe(true)
+  }
+})
+
 for (const { value: locale } of LOCALES)
   test(`the card of somebody who is ranked on daily boards alone is whole at every size, and leads back, in ${locale}`, async ({ page, isMobile }) => {
     await speak(page.context(), locale)
@@ -426,6 +467,30 @@ test('the tape of a row bends into the ring of the card, and the way back leads 
   expect(await page.evaluate(() => document.querySelectorAll('.ranking-list [data-arrive]').length)).toBe(0)
 })
 
+test('two quick taps on Compare open the comparison, and two on Done close it', async ({ page, isMobile }) => {
+  await page.clock.install()
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  await row(page, 2).click()
+  const card = page.locator('.player-card'), word = page.locator('.instrument-hub-word').last()
+  await rest(page)
+  for (const [act, other] of [['Compare', 'Done'], ['Done', 'Compare']] as const) {
+    await expect(word).toHaveText(act)
+    await page.waitForTimeout(600) // for so long the press before has kept its place
+    // On the word itself, which is inside of the hub of both. The clock stands still, so the second tap is quick on a busy computer as well.
+    const { x, y, width, height } = (await word.boundingBox())!, tap = () => (isMobile ? page.touchscreen.tap(x + width / 2, y + height / 2) : page.mouse.click(x + width / 2, y + height / 2))
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
+    await tap()
+    await expect(word).toHaveText(other)
+    await page.clock.runFor(200)
+    await tap()
+    await page.clock.resume()
+    await page.waitForTimeout(150)
+    await expect(word, `after ${act}`).toHaveText(other)
+    await expect(card.locator('.player-card-inner'), `after ${act}`).toHaveCount(Number(act === 'Compare'))
+  }
+})
+
 test('the card and the list take each other\'s place behind an edge, as two pages do, and out of a tape the card comes without one', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
@@ -498,6 +563,7 @@ test('whoever signs out leaves nothing of the ranking behind', async ({ page }) 
   expect((await left(page))[0]).toBe('week')
   await page.locator('.top-marks button').click()
   await page.locator('.settings-act').click()
+  await page.locator('.sheet-foot > button[data-ink]').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await left(page)).toEqual([null, null])
 })

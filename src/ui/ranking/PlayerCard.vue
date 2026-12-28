@@ -115,7 +115,7 @@ function press() {
 const ahead = computed(() => { const { mine, theirs } = lead(props.mine?.tape ?? '', props.row?.tape ?? ''), all = Math.max(1, mine + theirs); return { text: `${mine}:${theirs}`, shares: [mine / all, theirs / all] } })
 const hub = computed((): HubWords => {
   if (!played.value) return { word: said.value ? t('back') : t('rank.compare'), line: '', off: !said.value }
-  if (compared.value) return { word: t('done'), line: '' }
+  if (compared.value) return { word: t('done'), line: '', is: 'done' }
   // Nobody is compared with himself: his own card leads to the record.
   const line = t('rank.score', { n: number(played.value.score) })
   return played.value.me ? { word: t('record'), line } : { word: t('rank.compare'), line, off: !props.mine }
@@ -189,7 +189,8 @@ onBeforeUnmount(() => stop())
 .player-card-back:focus-visible { outline-offset: -4px; }
 .player-card-now { position: absolute; right: var(--edge); top: 14px; font-size: 12px; line-height: 16px; text-align: right; }
 .player-card-now::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--ag-zone); }
-/* The bar and the line under the figure need the whole width, however low the window is. */
+/* The bar and the line under the figure need the whole width, however low the window is. --figure: so wide it is, for the small words beside it. */
+.player-card .instrument-reading { --figure: min(100cqw - 32px, 420px); }
 .player-card .instrument-figure { width: calc(100cqw - 32px); max-width: 420px; aspect-ratio: auto; }
 .player-card-figure { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-width: 0; min-height: 0; justify-items: center; font-size: 12px; line-height: 16px; }
 .player-card-figure > p { white-space: pre-wrap; text-wrap: balance; text-align: center; }
@@ -222,6 +223,8 @@ onBeforeUnmount(() => stop())
   .player-card-side, .player-card-sums { gap: 8px; margin-top: 8px; }
   .player-card-side .modes-words { display: none; }
 }
+/* There the words over the second number stand as high as what he plays now. So this goes to the way back, over the first number, which has no words there. */
+@container (min-aspect-ratio: 6 / 5) and (min-width: 560px) and (max-height: 523px) { .player-card-now { inset: 12px auto auto calc(var(--edge) + 32px); } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 379px) { .player-card-side { gap: 4px; } .player-card-side > p > :nth-child(n + 4) { display: none; } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 331px) { .player-card[data-compare] .player-card-side > p > :nth-child(n + 3) { display: none; } }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 295px) { .player-card-side > p > :nth-child(n + 3) { display: none; } }

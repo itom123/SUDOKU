@@ -61,7 +61,8 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     const element = node.parentElement!, text = node.nodeValue!
     if (!text.trim() || element.closest('script, style, noscript, title, .sr-only, .app-skip, .ag-mark, [inert], [data-copy], [data-still] [aria-hidden=true]') || !seen(element)) continue // the last two: the words on the block of a choice are those of the field under it, and what a guest sees of the ranking is a picture
-    range.selectNodeContents(node)
+    // From the first letter to the last. A space at an end is empty, and where a language has narrower ones, WebKit lays its box over the letter before it.
+    range.setStart(node, text.search(/\S/)); range.setEnd(node, text.trimEnd().length)
     // A name that ends in points is seen as far as its own box goes, however long it is.
     const whole = range.getBoundingClientRect(), typed = element.closest('bdi, .typed'), ends = typed && getComputedStyle(typed).textOverflow === 'ellipsis' ? typed.getBoundingClientRect() : { left: -Infinity, right: Infinity }
     const box = new DOMRect(Math.max(whole.left, ends.left), whole.top, Math.min(whole.right, ends.right) - Math.max(whole.left, ends.left), whole.height)
@@ -77,12 +78,12 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
     const [above, below] = /[\u2e80-\uffef]/.test(text) ? [0.12, 0.14] : /[a-z]/.test(text) ? [0.2, 0.1] : [0.22, 0.23]
     const top = box.top + box.height * above, bottom = box.bottom - box.height * below
     // What lies outside a list that scrolls is reached by scrolling: it is neither cut nor in the way of anything.
-    // A large digit is cut at its ink: beside that its place is empty, by 5 hundredths of its size and more.
+    // A large digit is cut at its ink: beside that its place is empty, by 5 hundredths of its size at least, or by what the number says itself (parts/bearing.ts).
     let rolled = false, cut = ''
-    const spare = element.closest('.ink-big') ? size * 0.05 : 1
+    const big = element.closest('.ink-big'), [before, after] = ['--before', '--after'].map(side => (big ? size * Math.max(0.05, Number(getComputedStyle(big).getPropertyValue(side))) + 0.5 : 1)) as [number, number]
     for (let at: Element | null = drawing ? null : element; at && at !== document.body && !rolled && !cut; at = at.parentElement) {
       const { overflowX, overflowY } = getComputedStyle(at), edge = at.getBoundingClientRect(), beyond = top < edge.top - 1 || bottom > edge.bottom + 1
-      if (/hidden|clip/.test(overflowX) && (box.left < edge.left - spare || box.right > edge.right + spare) && !element.closest('bdi, .typed')) cut = 'cut at the side' // a player's name may end in points
+      if (/hidden|clip/.test(overflowX) && (box.left < edge.left - before || box.right > edge.right + after) && !element.closest('bdi, .typed')) cut = 'cut at the side' // a player's name may end in points
       else if (beyond && /auto|scroll/.test(overflowY) && at.scrollHeight > at.clientHeight + 1) rolled = true
       else if (beyond && /hidden|clip/.test(overflowY)) cut = 'cut above or below'
     }
@@ -97,7 +98,7 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
       if (contrast < (large ? 3 : 4.5)) say(`${contrast.toFixed(1)}:1 is too pale`, element, text)
     }
     if (cut) say(cut, element, text)
-    if (box.left < -spare || box.right > wide + spare) say('outside the window', element, text)
+    if (box.left < -before || box.right > wide + after) say('outside the window', element, text)
     if (oneScreen && (top < -1 || bottom > high + 1)) say('above or below the window', element, text)
     const control = element.closest(CONTROL)
     if (!control) continue
@@ -110,10 +111,16 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5 && a.element !== b.element) say(`stands on ${short(b.text)}`, a.element, a.text)
   })
 
+  /** What lies beyond the edge of a list that scrolls is reached by scrolling, a target as well as a word. */
+  const isRolled = (at: Element, top: number, bottom: number): boolean => {
+    for (let box = at.parentElement; box; box = box.parentElement)
+      if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)) { const edge = box.getBoundingClientRect(); return top < edge.top || bottom > edge.bottom }
+    return false
+  }
   if (matchMedia('(pointer: coarse)').matches)
     for (const target of scope.querySelectorAll('button:enabled, a[href], input:enabled, select, [role=switch]')) {
       const { left, top, width, height } = target.getBoundingClientRect(), least = target.matches('.link, .record-board *') ? 24 : 44, x = left + width / 2, y = top + height / 2, far = least / 2 - 1
-      if (!seen(target) || width <= 1 || Math.min(width, height) >= least - 0.5 || target.closest('p, .board, .sr-only, .app-skip, [aria-disabled=true]')) continue
+      if (!seen(target) || width <= 1 || Math.min(width, height) >= least - 0.5 || target.closest('p, .board, .sr-only, .app-skip, [aria-disabled=true]') || isRolled(target, y - far, y + far)) continue
       // What counts is where a finger is taken: a line around a switch, or a room that is larger than its drawing.
       const takes = (dx: number, dy: number) => { const hit = document.elementFromPoint(x + dx, y + dy); return hit !== null && (target.contains(hit) || (target.closest('label')?.contains(hit) ?? false)) }
       if ((width < least && !(takes(-far, 0) && takes(far, 0))) || (height < least && !(takes(0, -far) && takes(0, far))))

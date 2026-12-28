@@ -1,7 +1,7 @@
 <template>
   <main v-if="known" class="screen lesson" :data-zone="zoneOf(levelOf(known))"><div class="lesson-room">
     <header class="lesson-top" :style="{ '--widest': widest }">
-      <a class="lesson-back ink-press" href="/lessons" :aria-label="t('lessonAll')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span aria-hidden="true">{{ t('lessons') }}</span></a>
+      <a class="lesson-back ink-press" href="/lessons" :aria-label="t('back')" @click.prevent="back('/lessons')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /><span aria-hidden="true">{{ t('back') }}</span></a>
       <h1 tabindex="-1">{{ t(`technique.${known}`) }}</h1>
       <p><b>{{ t(`family.${FAMILIES.find(f => (f.lessons as readonly string[]).includes(known!))!.id}`) }}</b><span>{{ t('lessonNumber', { n: ORDER.indexOf(known) + 1 }) }}</span></p>
     </header>
@@ -29,7 +29,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch }
 import { FAMILIES, ORDER, isLesson, levelOf, positionsOf, type Position } from '../../data/lessons.ts'
 import type { Mark } from '../../engine/logic/types.ts'
 import { t } from '../../i18n/index.ts'
-import { go } from '../app/router.ts'
+import { back, go } from '../app/router.ts'
 import { session, setSetting } from '../app/session.ts'
 import Board from '../board/Board.vue'
 import type { BoardMarks, BoardView } from '../board/contract.ts'
@@ -179,7 +179,12 @@ function tap(cell: number) {
 .lesson-sentence { display: grid; font-size: 16px; line-height: 24px; text-wrap: balance; }
 .lesson-sentence > span { grid-area: 1 / 1; }
 .lesson-room-for { visibility: hidden; }
+.lesson-acts { container: lesson-acts / inline-size; }
 .lesson-acts > .ink-button { --high: var(--act); }
+/* Beside the board of a small phone on its side the column is so narrow that a third of it would cut the longest word for the step before. */
+.lesson-room > .lesson-acts { grid-template-columns: max(round(33.3%, 1px), min(88px, 45%)) minmax(0, 1fr); }
+@container lesson-acts (max-width: 303px) { .lesson-acts > .ink-button { padding-inline: 4px; font-size: 16px; line-height: 23px; } }
+@container lesson-acts (max-width: 199px) { .lesson-acts > .ink-button { font-size: 14px; line-height: 20px; } }
 .lesson-acts > [aria-disabled] { cursor: default; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 @container (max-height: 599px) {
   .lesson-room { --words: 148px; --act: 56px; }

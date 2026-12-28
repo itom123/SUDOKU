@@ -12,12 +12,12 @@
     </div>
     <div class="play-panel-foot ink-foot" :data-even="even || undefined">
       <button ref="other" type="button" class="ink-button" data-paper data-foot @click="$emit('quiet')">{{ quiet }}</button>
-      <button v-if="!only" ref="main" type="button" class="ink-button" :data-paper="!act || undefined" data-foot :disabled="!act" @click="$emit('act')">{{ act }}</button>
+      <button v-if="!only" ref="main" :key="Number(steps === 3)" type="button" class="ink-button" :data-paper="!act || undefined" data-foot :disabled="!act" @click="$emit('act')">{{ act }}</button>
     </div>
   </section>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
 import Sentence from '../parts/Sentence.vue'
 
@@ -38,6 +38,8 @@ defineEmits<{ quiet: []; act: []; way: [] }>()
 const turned = ref(false)
 watch(() => props.steps, (_, before) => { turned.value = Boolean(before) })
 const main = ref<HTMLButtonElement | null>(null), other = ref<HTMLButtonElement | null>(null)
+/** The act that a hint ends with has a button of its own. So the second of two quick taps on the one before does not write the digit (app/twice.ts). The focus goes along. */
+watch(() => props.steps, () => { if (main.value && main.value === document.activeElement) void nextTick(() => main.value?.focus({ preventScroll: true })) })
 /** There is nothing more to do here than to go. While the game thinks the place of the act is kept free. */
 const only = computed(() => !props.act && !props.thinking)
 defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: true }) })
@@ -69,7 +71,10 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 .play-panel-sentence[data-thinking] { animation: fade-in var(--ink-grow) steps(1, end) both; }
 /* In a narrow column the way out takes a second line. */
 .play-panel-words > .text-button { white-space: normal; text-align: inherit; }
+.play-panel-foot { container: panel-foot / inline-size; }
 .play-panel-foot > .ink-button { padding-inline: 8px; }
 .play-panel-foot[data-even] > .ink-button { font-size: 14px; line-height: 20px; white-space: normal; text-wrap: balance; }
+/* Beside the board of a small phone on its side the foot is so narrow that the larger words would touch the edges of their button, or be cut by them. */
+@container panel-foot (max-width: 279px) { .play-panel-foot > .ink-button { padding-inline: 4px; font-size: 14px; line-height: 20px; white-space: normal; text-wrap: balance; } }
 @media (forced-colors: active) { .play-panel-steps i, .play-panel-steps b { forced-color-adjust: none; background: GrayText; } .play-panel-steps b { background: CanvasText; } }
 </style>

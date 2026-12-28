@@ -80,6 +80,8 @@ const boxes = computed(() => {
 .play-head:not([data-wide]) .play-head-id > h1 { grid-auto-rows: minmax(var(--lead), auto); align-items: center; }
 .play-head:not([data-wide]) .play-head-id > h1 > span:last-child { white-space: normal; text-wrap: balance; line-height: calc(var(--lead) - 2px); }
 .play-head-time { display: grid; align-content: center; justify-items: center; min-width: 88px; height: 100%; min-height: 48px; }
+/* Safari forgets a press when the words under the mouse are replaced before it ends, and these are every second. So the button alone takes it. */
+.play-head-time > * { pointer-events: none; }
 .play-head-time > b { margin-bottom: -2px; font-size: 20px; line-height: 20px; }
 @media (min-width: 600px) { .play-head-time > b { line-height: 24px; } }
 .play-head-mode { display: flex; align-items: baseline; gap: 4px; }

@@ -34,7 +34,7 @@ A page that breaks one of these is not finished, whatever else is good about it.
 `node tools/audit.mjs [address]` checks G1 and G3 to G9 and ends with 1 when there is a fault. It opens
 
 - **every page** at rest, at six sizes. The page of the days is looked at on three days, today and a first and a second of a month (`/daily@2027-01-01`), because on some days other controls stand there, and other numbers;
-- **every sheet**, at the same sizes;
+- **every sheet**, at the same sizes, and the pause and the finished board as a finger finds them on a phone held upright, at 320 x 568 and 390 x 844;
 - **every state** that a page has only after an act, or for somebody who has come far (`tools/audit-states.mjs`): a board under way, the pause, a question, the notes open, the three steps of a hint, a found mistake, a notice, a large board, the finished screen, a closed board, a full ranking of all time and of today, a player's card and the comparison, a day under way, the archive of the days, and the dial, the level and the record of a player with 74 boards. They are opened at the two sizes of the drawings, 390 x 844 and 1440 x 900.
 
 All of it is looked at in three languages, and once more on black paper, in English at 390 x 844. On GitHub each language has a job of its own, which should stay under five minutes; the last line of the output says how long it took. `--pages`, `--sheets`, `--states`, `--sizes`, `--langs` and `--gates` choose a part of it, as in `--pages none --states hint`. `--pictures folder` keeps a picture of everything that was opened, for the eye of the designer.

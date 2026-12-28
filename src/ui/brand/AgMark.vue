@@ -62,7 +62,8 @@ const height = computed(() => {
 </script>
 
 <style>
-.ag-mark { display: block; flex: none; overflow: visible; color: inherit; }
+/* A press that the letters have taken is lost when they redraw themselves before it ends. So what lies round the mark takes it. */
+.ag-mark { display: block; flex: none; overflow: visible; color: inherit; pointer-events: none; }
 .ag-mark :is(.ag-mark-glyph, .ag-mark-sign) { fill: currentColor; }
 .ag-mark .ag-mark-glyph[data-outline] { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: miter; }
 .ag-mark .ag-mark-ghost-a { fill: var(--ag-zone-money); }

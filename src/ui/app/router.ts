@@ -1,4 +1,5 @@
 import { ref, shallowRef } from 'vue'
+import { waitsForPage } from './offline.ts'
 import { parse, type Route } from './pages.ts'
 
 export { parse, type Route }
@@ -57,9 +58,18 @@ export function go(path: string, { replace = false, pressed = null as Element | 
   keep()
   if (!replace) at++
   history[replace ? 'replaceState' : 'pushState']({ at, y: 0 }, '', path)
+  // A game that is never closed gets its new release here: between two pages, and so between two boards.
+  if (waitsForPage()) { location.reload(); return }
   coming = { how: 'on', y: 0, pressed }
   route.value = here()
 }
+/** The browser takes a moment to go back. A second press in that moment would lead one page further, or out of the game. */
+const MOMENT = 1000
+let leaves = -Infinity
+/** One page back, however often it is asked for before that page is here. */
+export function stepBack(): void { if (performance.now() - leaves < MOMENT) return; leaves = performance.now(); history.back() }
+/** The way back that a page shows itself, because a game with an icon of its own has no button of a browser. `above`: where it leads when nothing of ours was seen before. */
+export function back(above: string): void { if (at > 0) stepBack(); else go(above, { replace: true }) }
 /** Page links stay ordinary links; this catches the plain clicks. */
 export function startRouter(): void {
   history.scrollRestoration = 'manual'
@@ -67,6 +77,7 @@ export function startRouter(): void {
   coming = { how: 'first', y: state()?.y ?? 0 }
   addEventListener('pagehide', keep)
   addEventListener('popstate', event => {
+    leaves = -Infinity
     places.set(at, scrollY)
     const before = at
     at = state() ? state()!.at ?? before - 1 : 0
@@ -76,7 +87,8 @@ export function startRouter(): void {
   addEventListener('hashchange', () => { route.value = here() })
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    const link = (event.target as Element).closest?.('a[href]') as HTMLAnchorElement | null
+    // By the way of the event and not by the tree: what redraws itself when it is pressed has left the tree by now.
+    const link = event.composedPath().find((part): part is HTMLAnchorElement => part instanceof HTMLAnchorElement && part.hasAttribute('href'))
     if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin || !link.getAttribute('href')!.startsWith('/')) return
     event.preventDefault()
     go(link.pathname + link.hash, { pressed: link })

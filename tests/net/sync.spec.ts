@@ -467,6 +467,22 @@ describe('answers that come late', () => {
     expect(desk.kept).toEqual({ player: null, records: [], games: [], settings: null, notes: null })
     expect(desk.state).toBe('guest')
   })
+  it('are waited for, and whoever has changed his mind by then stays signed in and goes on', async () => {
+    const device = await signedIn()
+    device.play('1-1', 'aOne')
+    device.line = 'held'
+    let wanted = true
+    const out = device.sync.signOut(false, () => wanted)
+    await settled()
+    wanted = false
+    device.line = 'good'
+    device.release()
+    expect(await out).toBe('called-off')
+    device.play('1-1', 'aTwo')
+    await pass(3 * SECOND)
+    expect(device.kept).toMatchObject({ player: { username: 'ada' }, games: [{ stage: '1-1', state: 'aTwo' }] })
+    expect(onServer('1-1')).toMatchObject({ state: 'aTwo' })
+  })
   it('do not count in the next session of the same player: nothing that is older would ever come', async () => {
     const ada = { id: 'p1', username: 'ada', displayName: 'Ada' }, { store } = open(), asked: SyncRequest[] = [], answers: ((answer: Answer<SyncAnswer>) => void)[] = []
     let tell: Parameters<Page>[0] = () => {}
@@ -977,12 +993,25 @@ describe('signing out', () => {
     expect(await device.sync.signOut(true)).toBeNull()
     expect(device.kept.games).toEqual([])
   })
+  it('knows beforehand whether something would be lost', async () => {
+    const device = await signedIn()
+    expect(device.sync.isBehind()).toBe(false)
+    device.line = 'cut'
+    device.play('1-1', 'aLast')
+    await pass(2 * SECOND)
+    expect([device.state, device.sync.isBehind()]).toEqual(['offline', true])
+    device.line = 'good'
+    device.page('online')
+    await settled()
+    expect([device.state, device.sync.isBehind()]).toEqual(['saved', false])
+  })
   it('asks first when a choice is open', async () => {
     const desk = await signedIn(), phone = await signedIn()
     desk.play('1-1', 'aDesk')
     await pass(2 * SECOND)
     phone.play('1-1', 'aPhone')
     await pass(2 * SECOND)
+    expect(phone.sync.isBehind()).toBe(true)
     expect(await phone.sync.signOut()).toBe('unsaved')
     expect(await phone.sync.signOut(true)).toBeNull()
     expect(phone.conflicts).toEqual([])

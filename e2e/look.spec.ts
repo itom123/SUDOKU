@@ -9,6 +9,7 @@ test('a good page has no faults', async ({ page }) => {
     <h1 style="margin:0;font-size:104px;line-height:.96">3-6</h1><p style="margin:0">Under the number</p><button>Start</button>
     <label style="display:flex;align-items:center;height:48px">Sound <button style="width:40px;height:24px"></button></label>
     <div style="height:60px;overflow:hidden"><ul style="margin:0;padding:0;height:60px;overflow-y:auto"><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li></ul></div>
+    <p style="margin:0;word-spacing:-3px">Each row has <i>1 to 9</i> once.</p>
     <p style="color:#6b6b6b">Soft words</p><p class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;font-size:8px">Only spoken</p>`)
   expect(await faultsOf(page, { oneScreen: true })).toEqual([])
 })

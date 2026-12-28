@@ -47,7 +47,7 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
 /* The keys share the height that the page gives, 44 to 76px each. No frame: only hairlines between the columns. */
 .pad { --pad-least: calc(var(--ag-size-md) + var(--ag-space-02)); --pad-most: calc(var(--ag-size-xl) + var(--ag-space-04));
   display: grid; grid-template-columns: repeat(var(--pad-across), minmax(0, 1fr)); grid-template-rows: repeat(var(--pad-down), minmax(calc(var(--pad-share) * var(--pad-least)), calc(var(--pad-share) * var(--pad-most))));
-  max-height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  max-height: 100%; }
 .pad-line { grid-row: 1 / -1; width: var(--ag-line); margin-block: var(--ag-space-03); background: var(--ag-wall); }
 .pad-key { display: grid; place-items: center; min-width: 0; container-type: size; }
 /* Where the map has no room beside the digit, it goes under it. 10px stay free between a key and the next */
@@ -59,8 +59,8 @@ const name = (digit: number) => (props.left[digit] ? say('padLeft', { sign: symb
 /* The narrowest keys have the number under the digit as well */
 @container (max-width: 47px) { .pad-count { gap: 2px; } }
 @container (max-width: 40px) { .pad-count { flex-direction: column; align-items: center; gap: var(--ag-space-02); } .pad-face[data-wide] .pad-left { min-width: 0; } }
-/* A narrow key that is low as well has no room for the map */
-@container (max-width: 62px) and (max-height: 67px) { .pad-face > .key-map { display: none; } }
+/* A narrow key that is low as well has no room for the map: beside the digit it needs a key that is wider than 63 */
+@container (max-width: 63px) and (max-height: 67px) { .pad-face > .key-map { display: none; } }
 @container (max-width: 76px) and (max-height: 57px) { .pad-face[data-wide] > .key-map { display: none; } }
 /* A line of 0.73 is exactly as high as the sign, so what stands beside and under it keeps its true distance. */
 .pad-sign { font-size: 36px; line-height: 0.73; font-weight: var(--ag-weight-strong); }

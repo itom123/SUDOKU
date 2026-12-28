@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { writeWorker } from '../src/sw/plugin.ts'
 import { startDev } from '../worker/test/dev.ts'
 import { freePort } from './port.ts'
-import { expect, kept, open, stands, test as base } from './stand.ts'
+import { expect, kept, open, solve, stands, test as base } from './stand.ts'
 
 const DIST = process.env.E2E_DIST ?? 'dist'
 
@@ -65,6 +65,31 @@ test('a new release comes with the next start and leaves an open page alone', as
   expect(await releaseOf(page)).toBe('2')
 })
 
+test.describe('for whoever plays', () => {
+test.use({ who: 'player' })
+test('a game with an icon of its own is not closed for days: it gets the new release between two boards, and never on one', async ({ page, site }) => {
+  test.slow()
+  await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }) })
+  await open(page, site.origin)
+  await kept(page)
+  await open(page, `${site.origin}/play/1-1`)
+  await site.publish(2)
+  await fetchRelease(page, ['1', '2'])
+  await solve(page, '1-1')
+  await expect(page.locator('.play-done')).toBeVisible()
+  expect(await releaseOf(page)).toBe('1')
+  await page.locator('.play-done-next').click()
+  await expect.poll(() => releaseOf(page).catch(() => null)).toBe('2')
+  await expect(page).toHaveURL(/\/play\/1-2$/)
+  await stands(page)
+  // That was all: the next page comes as always, and the board that was done is kept.
+  await page.evaluate(() => { document.documentElement.id = 'same' })
+  await page.locator('.play-head-back').click()
+  await expect(page.locator('.level-title strong')).toHaveText('1 / 12')
+  await expect(page.locator('html#same')).toHaveCount(1)
+})
+})
+
 test('after a step of the calibration only the factors and the list of the files are loaded again', async ({ page, site, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium tells what a service worker asks for')
   await open(page, site.origin)
@@ -97,6 +122,19 @@ test('a page that is two releases old starts again by itself', async ({ page, si
 
 test.describe('without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
+  test('a page that was kept from a release with fewer tags, and whose first script is gone, loads itself once more', async ({ page, site, allow }) => {
+    allow(GONE)
+    let asked = 0
+    await page.route(`${site.origin}/`, async route => {
+      const answer = await route.fetch()
+      if (asked++) return route.fulfill({ response: answer })
+      const body = (await answer.text()).replace(/<meta name="(?:color-scheme|theme-color)"[^>]*>/g, '').replace(/(<script type="module"[^>]* src=")[^"]+/, '$1/assets/gone.js')
+      return route.fulfill({ response: answer, body })
+    })
+    await page.goto(`${site.origin}/`)
+    await stands(page)
+    expect(asked).toBe(2)
+  })
   test('a page that is older than the server starts again by itself', async ({ page, site, allow }) => {
     allow(GONE)
     await open(page, site.origin)

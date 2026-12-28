@@ -53,4 +53,6 @@ useRingKeys({}, { t: () => go('/daily'), l: () => go(session.archive.unplayed ? 
 <style>
 /* The hub reaches under the lower edge. The box must not scroll there when the hub gets the focus. */
 .months > .instrument { overflow: clip; }
+/* The days are pressed with a thumb: each is as wide as that, or as the window allows. */
+.months .instrument-figure { width: max(var(--figure), min(7 * 44px, 100vw - 32px)); }
 </style>

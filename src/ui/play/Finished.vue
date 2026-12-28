@@ -4,14 +4,16 @@
     <div class="play-done-field">
       <div class="play-done-top">
         <button type="button" class="ink-press" data-at="left" :aria-label="t('back')" @click="$emit('leave')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /></button>
-        <button type="button" class="ink-press" :aria-label="t('done.again')" :title="t('done.again')" @click="table.again()"><Icon name="refresh" :size="20" /></button>
+        <button ref="anew" type="button" class="ink-press" :aria-label="t('done.again')" :title="t('done.again')" @click="ask(true)"><Icon name="refresh" :size="20" /></button>
         <button type="button" class="ink-press" data-at="right" :aria-label="t('pause.share')" :title="t('pause.share')" @click="share"><Icon name="link" :size="20" flush="right" /></button>
       </div>
       <div class="play-done-picture" data-part="figure"><Rings class="play-done-rings" :shape="shape.key" :digits="result.game.digits" :last="result.last" /></div>
-      <p v-if="hearing" class="play-done-hear">
+      <p v-if="again" ref="line" class="play-done-hear"><span class="ink-slip" role="alert">{{ t('done.againAsk') }}</span><button type="button" class="text-button" @click="table.again()">{{ t('done.yes') }}</button><button type="button" class="text-button" @click="ask(false)">{{ t('done.no') }}</button></p>
+      <p v-else-if="hearing" ref="line" class="play-done-hear">
         <button v-if="hearing === 'offer'" type="button" class="text-button" @click="hear"><Icon name="sound" :size="20" />{{ t('done.hear') }}</button>
-        <template v-else><span class="ink-slip">{{ t('done.keepSound') }}</span><button type="button" class="text-button" @click="keep(true)">{{ t('done.yes') }}</button><button type="button" class="text-button" @click="keep(false)">{{ t('done.no') }}</button></template>
+        <template v-else><span class="ink-slip" role="alert">{{ t('done.keepSound') }}</span><button type="button" class="text-button" @click="keep(true)">{{ t('done.yes') }}</button><button type="button" class="text-button" @click="keep(false)">{{ t('done.no') }}</button></template>
       </p>
+      <p v-else-if="offered" class="play-done-hear"><button type="button" class="text-button" @click="whole"><Icon name="expand" :size="20" />{{ t('set.full') }}</button></p>
     </div>
     <h1 ref="title" class="play-done-time" tabindex="-1"><span class="sr-only">{{ t('done.spoken', { board: listed(id, name), time }) }}</span><span class="ink-big" :data-edge="edges ? 'left' : undefined" :style="bearings(time)" aria-hidden="true">{{ time }}</span></h1>
     <div class="play-done-twins" :style="{ '--parts': twins.length }"><p v-for="(twin, i) in twins" :key="twin.word" :data-side="sideOf(i, twins.length)"><b>{{ twin.value }}</b><span>{{ twin.word }}</span></p></div>
@@ -30,7 +32,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { stageOf } from '../../data/boards.ts'
 import { RUNGS, isOpen } from '../../data/days.ts'
 import { levelText } from '../../data/levels.ts'
@@ -40,7 +42,9 @@ import { boardOf } from '../../game/daily.ts'
 import { addressOf, resultText } from '../../game/share.ts'
 import { listed, localeTag, pick, t } from '../../i18n/index.ts'
 import { clock } from '../app/format.ts'
-import { askSignIn, session, setSetting } from '../app/session.ts'
+import { offersFull, turnFull, wayToFull } from '../app/screen.ts'
+import { askIcon, askSignIn, session, setSetting } from '../app/session.ts'
+import { inkOnTop } from '../app/theme.ts'
 import { toast } from '../app/toast.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import BoardFigure from '../instrument/BoardFigure.vue'
@@ -153,8 +157,17 @@ const ahead = computed((): Ahead => {
 // Hearing: offered with the first board that was ever finished
 
 const hearing = ref<'offer' | 'keep' | null>(!session.settings.sound && props.result.finished?.firstTime && session.records.size === 1 ? 'offer' : null)
-function hear() { hearing.value = 'keep'; void wake().then(() => sound.board(shape, props.result.game.digits)) }
-function keep(on: boolean) { setSetting('sound', on); hearing.value = null }
+function hear() { hearing.value = 'keep'; lead(first); void wake().then(() => sound.board(shape, props.result.game.digits)) }
+function keep(on: boolean) { setSetting('sound', on); hearing.value = null; lead(() => title.value) }
+/** The whole screen: offered once on each phone, with the first board that has nothing else to ask. */
+const offered = ref(!hearing.value && props.result.finished !== null && !props.result.old && offersFull())
+function whole() { offered.value = false; if (wayToFull() === 'full') void turnFull(true); else askIcon() }
+/** The picture and the score of this run go when the board begins anew, and its sign stands beside the one for sharing. So it asks. */
+const again = ref(false), anew = useTemplateRef('anew'), line = useTemplateRef('line')
+function ask(on: boolean) { again.value = on; lead(on ? first : () => anew.value) }
+/** Whoever listens, or plays with keys or a switch, is led to the first answer of a question, and back when it is answered. A finger sees nothing of that. */
+const first = () => line.value?.querySelector('button')
+function lead(to: () => HTMLElement | null | undefined) { void nextTick(() => to()?.focus({ preventScroll: true })) }
 
 async function share() {
   const words = {
@@ -167,7 +180,7 @@ async function share() {
   if (how === 'copied' || how === 'failed') toast(t(how === 'copied' ? 'share.result' : 'share.failed'), how === 'copied' ? { icon: 'check' } : {})
 }
 
-// Whoever has played with keys goes on with keys: Enter or Space to the next board, Esc back
+// Whoever has played with keys goes on with keys: Enter or Space to the next board, Esc back, one step after the other
 
 const title = ref<HTMLElement | null>(null)
 let begun = 0
@@ -178,10 +191,10 @@ function key(event: KeyboardEvent): void {
   event.preventDefault()
   // What comes in the first moment was still meant for the board
   if (performance.now() - begun < 500) return
-  if (goes) emit('next', ahead.value.path); else emit('leave')
+  if (goes) emit('next', ahead.value.path); else if (again.value) ask(false); else emit('leave')
 }
-onMounted(() => { begun = performance.now(); title.value?.focus({ preventScroll: true }); addEventListener('keydown', key) })
-onBeforeUnmount(() => removeEventListener('keydown', key))
+onMounted(() => { begun = performance.now(); title.value?.focus({ preventScroll: true }); addEventListener('keydown', key); inkOnTop(true) })
+onBeforeUnmount(() => { removeEventListener('keydown', key); inkOnTop(false) })
 </script>
 <style>
 /* As high as the window, and higher where its parts need more: then the page scrolls (GameTable.vue). Its widths are shares of its own, because a scroll bar takes some of the window. */
@@ -280,17 +293,21 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 .play[data-layout='wide'] .play-done-next { grid-row: 6; }
 .play[data-layout='wide'] .play-done-to:not([data-day]) > .play-done-about { display: grid; }
 
-/* A phone on its side: the picture left, the reading right */
-.play[data-layout='low'] > .play-done { --edge: 16px; --figure: 48px; display: grid; grid-template: minmax(0, 1fr) repeat(5, auto) 64px / 38% minmax(0, 1fr); }
+/* A phone on its side: the picture left, the reading right. Its camera is at one of the two edges, and neither word nor sign stands there. */
+.play[data-layout='low'] > .play-done { --edge: 16px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --figure: 48px; display: grid; grid-template: minmax(0, 1fr) repeat(5, auto) calc(64px + env(safe-area-inset-bottom)) / 38% minmax(0, 1fr); }
 .play[data-layout='low'] .play-done > .play-done-field { grid-area: 1 / 1 / -1 / 2; }
 .play[data-layout='low'] .play-done > :not(.play-done-field) { grid-column: 2; }
-.play[data-layout='low'] .play-done-time { align-self: end; padding-top: 12px; justify-content: start; font-size: min(96px, 23vh, calc((62vw - 32px) / var(--time))); }
+.play[data-layout='low'] .play-done > :not(.play-done-field, .play-done-next) { margin-right: var(--right); }
+.play[data-layout='low'] .play-done-top > [data-at='left'] { width: calc(36px + var(--left)); padding-left: var(--left); }
+.play[data-layout='low'] .play-done-hear { gap: 8px; margin-bottom: env(safe-area-inset-bottom); padding-inline: var(--left) var(--edge); white-space: normal; text-wrap: balance; }
+.play[data-layout='low'] .play-done-hear > .text-button { min-width: 44px; margin-inline: 0; padding-inline: 0; }
+.play[data-layout='low'] .play-done-time { align-self: end; padding-top: 12px; justify-content: start; font-size: min(96px, 23vh, calc((62vw - var(--edge) - var(--right)) / var(--time))); }
 .play[data-layout='low'] .play-done-twins { padding-top: 8px; }
-.play[data-layout='low'] .play-done > .play-done-code { margin-top: 8px; }
-.play[data-layout='low'] .play-done-score { font-size: min(var(--figure), calc((62vw - 48px - var(--beside)) / var(--score))); }
+.play[data-layout='low'] .play-done > .play-done-code { width: calc(100% - var(--edge) - var(--right)); margin-top: 8px; }
+.play[data-layout='low'] .play-done-score { font-size: min(var(--figure), calc((62vw - 2 * var(--edge) - var(--right) - var(--beside)) / var(--score))); }
 .play[data-layout='low'] .play-done-sum { padding-block: 8px; }
 .play[data-layout='low'] .play-done-line { grid-row: 6; }
-.play[data-layout='low'] .play-done-next { grid-row: 7; height: 100%; padding: 0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom) 16px; }
+.play[data-layout='low'] .play-done-next { grid-row: 7; height: 100%; padding: 0 var(--right) env(safe-area-inset-bottom) var(--edge); }
 .play[data-layout='low'] .play-done-figure { width: 48px; height: 48px; }
 /* Low phones have less room for air, and the lowest ones none for the run. There a line that says why nothing counts would hang on the words above it. */
 @media (max-height: 365px) { .play[data-layout='low'] .play-done-time { padding-top: 8px; } }

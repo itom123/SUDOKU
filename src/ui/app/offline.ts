@@ -3,11 +3,19 @@
  * main.ts calls startOffline() once; everything else happens by itself.
  */
 import { ref } from 'vue'
+import { INSTALLED } from './device.ts'
 
 /** The device has no network. The opposite is only a guess: whether the server answers is seen when it is asked. */
 export const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)
 
 const HOUR = 3_600_000
+let renewed = false
+/**
+ * A new release is on the device, and this page is still of the one before. In a browser it comes with the next start. A game with an icon of
+ * its own may not be started anew for days, so there the next change of page brings it (router.ts); never in full screen, which a fresh
+ * page would end.
+ */
+export const waitsForPage = (): boolean => renewed && INSTALLED && !document.fullscreenElement
 
 export function startOffline(): void {
   addEventListener('online', () => { offline.value = false })
@@ -20,8 +28,11 @@ export function startOffline(): void {
 
 async function register(): Promise<void> {
   // A game on the home screen keeps its boards even when the device is full.
-  if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.()
+  if (INSTALLED) void navigator.storage?.persist?.()
   const { serviceWorker } = navigator, known = serviceWorker.controller
+  // The first worker of all brings no other release.
+  let before = known !== null
+  serviceWorker.addEventListener('controllerchange', () => { renewed = before; before = true })
   if (known) known.postMessage('fill')
   // On the first visit this page has loaded its fonts before the worker was there. Asked for once more, they are kept too.
   else serviceWorker.addEventListener('controllerchange', async () => {

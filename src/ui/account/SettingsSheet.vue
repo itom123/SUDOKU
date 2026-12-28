@@ -2,20 +2,24 @@
   <Sheet ref="frame" :title="t(level === 'daily' ? 'daily' : level ? `set.${level}` : 'settings')" :back="level !== null" :page="level ?? 'top'" @back="level = null" @close="$emit('close')">
     <template v-if="!level">
       <button v-if="!session.player" type="button" class="sheet-line settings-account" data-two @click="askSignIn"><span><strong>{{ t('signIn') }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? 'syncGuest') }}</small></span><Icon class="ink-go" name="chevronRight" flush="right" /></button>
-      <div v-else class="sheet-line settings-account" data-two><span><strong>{{ session.player.displayName }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (leaving || session.sync === 'saving' ? 'syncSaving' : 'syncSaved')) }}</small></span>
-        <button v-if="session.sync === 'signed-out'" type="button" class="text-button settings-act" @click="askSignIn">{{ t('signInAgain') }}</button><button v-else type="button" class="text-button settings-act" :aria-disabled="leaving || undefined" @click="leave()">{{ t('signOut') }}</button></div>
+      <div v-else class="sheet-line settings-account" data-two><span><strong>{{ session.player.displayName }}</strong><small :data-warn="attention ? '' : undefined">{{ t(attention ?? (session.sync === 'saving' ? 'syncSaving' : 'syncSaved')) }}</small></span>
+        <button v-if="session.sync === 'signed-out'" type="button" class="text-button settings-act" @click="askSignIn">{{ t('signInAgain') }}</button><button v-else type="button" class="text-button settings-act" @click="askLeave">{{ t('signOut') }}</button></div>
       <!-- A sign-in that has ended leaves the data of the account here. There is a way to take them out without signing in again. -->
-      <button v-if="session.player && session.sync === 'signed-out'" type="button" class="sheet-line" :aria-disabled="leaving || undefined" @click="leave()">{{ t('signOut') }}<Icon name="logout" flush="right" /></button>
+      <button v-if="session.player && session.sync === 'signed-out'" type="button" class="sheet-line" @click="askLeave">{{ t('signOut') }}<Icon name="logout" flush="right" /></button>
       <a class="sheet-line" href="/record" @click="stay">{{ t('record') }}<span class="settings-count">{{ session.totals.done }} / 144<Icon class="ink-go" name="chevronRight" flush="right" /></span></a>
       <button v-if="session.player && session.sync !== 'signed-out'" type="button" class="sheet-line" data-level="ranking" @click="level = 'ranking'">{{ t('set.ranking') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <button type="button" class="sheet-line" data-level="board" @click="level = 'board'">{{ t('set.board') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
       <button type="button" class="sheet-line" data-level="daily" @click="level = 'daily'">{{ t('daily') }}<span class="settings-count">{{ session.settings.daily ? t('days.level', { n: session.settings.daily }) : t('set.fits') }}<Icon class="ink-go" name="chevronRight" flush="right" /></span></button>
-      <label v-for="key in SOUNDS" :key="key" class="sheet-line"><span>{{ t(`set.${key}`) }}</span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
+      <!-- The whole screen, as this browser can give it: at once, or by an icon of its own. Without bars there is nothing to ask for. -->
+      <label v-if="way === 'full'" class="sheet-line"><span>{{ t('set.full') }}</span><Switch :model-value="isFull" @update:model-value="turnFull" /></label>
+      <button v-else-if="way" type="button" class="sheet-line" @click="askIcon">{{ t('set.full') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
+      <button v-if="canInstall" type="button" class="sheet-line" @click="install">{{ t('icon.add') }}<Icon name="addSquare" flush="right" /></button>
+      <label v-for="key in SOUNDS" :key="key" class="sheet-line" :data-half="SOUNDS.length > 1 || undefined"><span>{{ t(`set.${key}`) }}</span><Switch :model-value="session.settings[key]" @update:model-value="setSetting(key, $event)" /></label>
       <div class="sheet-line"><span>{{ t('language') }}</span><Segments small :model-value="locale" :label="t('language')" :options="LOCALES.map(({ value, label, tag }) => ({ value, label, lang: tag }))" @update:model-value="setLocale" /></div>
       <div class="sheet-line"><span>{{ t('set.theme') }}</span><Segments small :model-value="theme" :label="t('set.theme')" :options="THEMES.map(value => ({ value, label: t(`set.theme.${value}`) }))" @update:model-value="setTheme" /></div>
       <button type="button" class="sheet-line" data-level="data" @click="level = 'data'">{{ t('set.data') }}<Icon class="ink-go" name="chevronRight" flush="right" /></button>
-      <a class="sheet-line" href="/open" @click="stay">{{ t('own.title') }}<Icon class="ink-go" name="chevronRight" flush="right" /></a>
-      <a class="sheet-line" href="/about" @click="stay">{{ t('about') }}<Icon class="ink-go" name="chevronRight" flush="right" /></a>
+      <a class="sheet-line" data-half href="/open" @click="stay">{{ t('own.title') }}<Icon class="ink-go" name="chevronRight" flush="right" /></a>
+      <a class="sheet-line" data-half href="/about" @click="stay">{{ t('about') }}<Icon class="ink-go" name="chevronRight" flush="right" /></a>
     </template>
     <template v-else-if="level === 'board'">
       <div class="sheet-line"><span>{{ t('set.mode') }}</span><Segments small :model-value="session.settings.mode" :label="t('set.mode')" :options="MODES.map(value => ({ value, label: t(`mode.${value}`) }))" @update:model-value="setSetting('mode', $event)" /></div>
@@ -42,13 +46,14 @@ import { levelText } from '../../data/levels.ts'
 import { SHAPES } from '../../engine/shape.ts'
 import { MODES } from '../../game/score.ts'
 import { LOCALES, locale, pick, setLocale, t } from '../../i18n/index.ts'
-import { askErase, askSignIn, session, setSetting } from '../app/session.ts'
+import { canInstall, install, isFull, turnFull, wayToFull } from '../app/screen.ts'
+import { askErase, askIcon, askSignIn, session, setSetting } from '../app/session.ts'
 import { setDark } from '../app/theme.ts'
 import Segments from '../motion/Segments.vue'
 import Switch from '../motion/Switch.vue'
 import Icon from '../parts/Icon.vue'
 import { openFile, saveFile } from './file.ts'
-import { leave, leaving } from './leave.ts'
+import { askLeave } from './leave.ts'
 import { attentionOf } from './names.ts'
 import RankingLines from './RankingLines.vue'
 import Sheet from './Sheet.vue'
@@ -78,9 +83,11 @@ const has = (query: string) => matchMedia(query).matches
 const useful = <K extends string>(list: readonly (readonly [K, boolean])[]) => list.filter(([, use]) => use).map(([key]) => key)
 const SOUNDS = useful([['sound', true], ['touch', 'vibrate' in navigator && has('(any-pointer: coarse)')]] as const)
 const BOARD = useful([
-  ['sameDigit', true], ['peers', true], ['counts', true], ['timer', true], ['large', true],
+  ['sameDigit', true], ['peers', true], ['counts', true], ['timer', true], ['large', true], ['pinch', has('(any-pointer: coarse)')],
   ['swapped', has('(min-width: 1000px)')], ['shortcuts', has('(any-pointer: fine)')], ['briefSpeech', true],
 ] as const)
+
+const way = wayToFull()
 
 type Theme = typeof THEMES[number]
 /** The key of theme.ts; without one the page follows the device. */
@@ -108,6 +115,20 @@ button.segments-field:not([aria-checked='true']) .settings-level > span { color:
 .settings-count > .icon { color: var(--ag-ink); }
 label.sheet-line { cursor: pointer; }
 @media (max-height: 480px) and (min-width: 640px) { .sheet-body > .settings-daily { max-width: 760px; } }
-/* A small phone shows all lines at once. */
-@media (max-height: 600px) { .sheet-body > .sheet-line { min-height: 45px; } .sheet-body > .sheet-line[data-two] { min-height: 53px; } }
+/* A phone shows all lines at once, also with the bars of its browser: two that are short share one, and together they are as wide as a whole one.
+   A window narrower than any phone has no room for that. */
+@media (max-height: 759px) and (min-width: 320px) and (max-width: 639px) {
+  .sheet-body:has(> [data-half]) { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); grid-auto-rows: min-content; justify-content: center; }
+  .sheet-body > .sheet-line:not([data-half]) { grid-column: 1 / -1; }
+}
+/* On its side a phone has two columns of lines, and two that are short share one of them. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .sheet > .sheet-body:has(> [data-half]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sheet-body:has(> [data-half]) > .sheet-line:not([data-half]) { grid-column: span 2; }
+}
+@media (max-height: 759px) and (min-width: 320px) and (max-width: 639px), (max-height: 480px) and (min-width: 640px) {
+  .sheet-line[data-half] { gap: 4px; padding-right: 8px; }
+  .sheet-line[data-half] + .sheet-line[data-half] { padding: 4px 16px 4px 8px; border-left: 1px solid var(--ag-wall); }
+}
+@media (max-height: 655px) { .sheet-body > .sheet-line { min-height: 45px; } .sheet-body > .sheet-line[data-two] { min-height: 53px; padding-block: 2px; } }
 </style>

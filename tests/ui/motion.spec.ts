@@ -55,6 +55,9 @@ describe('signs that stand where they are meant to', () => {
   it('knows how far the ink of every icon reaches', () => {
     expect(inkOf('chevronRight')).toEqual([8, 16.5])
     expect(inkOf('x')).toEqual([4.5, 19.5])
+    // Their arcs bulge beyond their ends: two half circles round (16, 8) and (8, 16), and most of one round (12, 12).
+    const round = (name: IconName) => inkOf(name).map(at => at.toFixed(2))
+    expect([round('link'), round('refresh')]).toEqual([['3.01', '20.99'], ['4.75', '19.50']])
     for (const name of Object.keys(iconPaths) as IconName[]) {
       const [left, right] = inkOf(name)
       expect(left, name).toBeGreaterThanOrEqual(2)

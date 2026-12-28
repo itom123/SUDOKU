@@ -20,6 +20,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { t } from '../../i18n/index.ts'
 import { notice } from '../app/toast.ts'
+import { isForPage } from '../app/touch.ts'
 import { halt, lowered, push, rise, settle, sink } from '../motion/sheets.ts'
 import Icon from '../parts/Icon.vue'
 
@@ -99,6 +100,8 @@ function grab(event: PointerEvent) {
 /** The first movement decides: straight down pulls the sheet, everything else is left to what lies under the finger. */
 function touch(event: TouchEvent) {
   if (event.type === 'touchend' || event.type === 'touchcancel') { drop(event.type === 'touchcancel'); return }
+  // Whoever enlarges the page, or moves it when it is enlarged, does so over a sheet as well.
+  if (isForPage(event)) { asked = false; drop(true); return }
   const { clientX: x, clientY: y } = event.touches[0]!, list = (event.target as Element).closest('.sheet-body')
   if (event.type === 'touchstart') { asked = !props.fixed && event.touches.length === 1; rolls = list !== null && list.scrollHeight > list.clientHeight; start = { x, y }; return }
   // What does not scroll here must not scroll the page behind it.
@@ -113,7 +116,6 @@ function touch(event: TouchEvent) {
 </script>
 <style>
 .sheet-room { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ag-ink); overflow: hidden; overflow: clip; }
-.sheet-shade { touch-action: none; }
 .sheet-room::backdrop { background: none; }
 /* The picture of a sheet that is gone already stands in nobody's way. */
 .sheet-room[popover] { pointer-events: none; }
@@ -130,7 +132,7 @@ function touch(event: TouchEvent) {
 /* What it held a moment ago lies in it at the same place, under its line. */
 .sheet > .sheet[data-picture] { inset: 0 0 auto; max-height: 100vh; border: 0; background: none; }
 .sheet > .sheet[data-picture]::after { content: none; }
-.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: calc(100% - 2 * var(--aside)); max-width: 560px; margin-inline: auto; touch-action: none; }
+.sheet-head { --side: 64px; flex: none; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); align-items: start; width: calc(100% - 2 * var(--aside)); max-width: 560px; margin-inline: auto; }
 /* Nothing stands beside the title. */
 .sheet-head[data-free] { --side: 16px; }
 /* A name is never cut: a long one takes a second line. */
@@ -141,7 +143,7 @@ function touch(event: TouchEvent) {
 .sheet-head > h2:focus { outline: none; }
 .sheet-head > button:focus-visible { outline-offset: -8px; }
 @media (hover: hover) { .sheet-head > button:hover > .icon { stroke-width: 2.5; } }
-.sheet-body { flex: 0 1 auto; min-height: 0; padding-inline: var(--aside); overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body { flex: 0 1 auto; min-height: 0; padding-inline: var(--aside); overflow-y: auto; }
 .sheet-body > * { width: 100%; max-width: 560px; margin-inline: auto; }
 .sheet-body:focus-visible { outline-offset: -2px; }
 /* One line: a name at the left edge, what it is or does at the right one. 48 and its hairline, so that everything in it stands on whole pixels. */
@@ -161,10 +163,10 @@ function touch(event: TouchEvent) {
 .sheet-line:has(> .segments) { container-type: inline-size; }
 @container (max-width: 310px) { .sheet-line > .segments .segments-field { font-size: var(--ag-type-caption); } }
 .sheet-text { padding: 8px 16px 24px; font-size: 16px; line-height: 24px; text-align: center; text-wrap: balance; }
-/* A phone on its side has room for two columns of lines. */
+/* A phone on its side has room for two columns of lines. Each is as high as its words, also when the sheet has to scroll. */
 @media (max-height: 480px) and (min-width: 640px) {
   .sheet-head { max-width: 760px; }
-  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: calc(100% - 2 * var(--aside)); max-width: 760px; margin-inline: auto; padding: 0; }
+  .sheet-body:has(> .sheet-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; width: calc(100% - 2 * var(--aside)); max-width: 760px; margin-inline: auto; padding: 0; }
   .sheet-foot > button { --high: 52px; }
 }
 @media (forced-colors: active) { .sheet-shade { forced-color-adjust: none; background: Canvas; opacity: 0.72; } }

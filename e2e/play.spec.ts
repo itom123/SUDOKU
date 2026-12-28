@@ -278,6 +278,7 @@ test('who asks for no movement gets none round the board', async ({ page }) => {
   await tool(page, 'Hint').click()
   await page.locator('.play-panel-foot > .ink-button').last().click()
   await expect(page.locator('.play-panel-steps b')).toHaveCount(1)
+  await page.waitForTimeout(600) // a second press at once would not count: nobody has read the first words by then
   await page.locator('.play-panel-foot > .ink-button').last().click()
   await expect(page.locator('.play-panel-steps b')).toHaveCount(2)
   await page.locator('.play-panel-foot > .ink-button').first().click()
@@ -313,7 +314,8 @@ const crowded = (page: Page): Promise<string[]> => page.evaluate(() => {
   return [...new Set(out)]
 })
 
-const PHONES = [[320, 568], [360, 640], [390, 664], [390, 844], [430, 932]] as const, SCREENS = [[768, 1024], [1024, 768], [1280, 720], [1440, 900]] as const
+/** 375 x 548 is the smallest iPhone of today with the bars of Safari, and 414 x 622 an older one that is large. */
+const PHONES = [[320, 568], [360, 640], [375, 548], [390, 664], [414, 622], [390, 844], [430, 932]] as const, SCREENS = [[768, 1024], [1024, 768], [1280, 720], [1440, 900]] as const
 for (const { value: locale } of LOCALES)
   test(`tools and keys have their room beside every board in ${locale}`, async ({ page, isMobile }) => {
     test.slow() // four boards in up to six windows
@@ -344,6 +346,13 @@ for (const { value: locale } of LOCALES)
         faults.push(...[...(await faultsOf(page, { oneScreen: true })).filter(fault => !/lines in \.play-mode|in \.ink-big/.test(fault)), ...(await covered(page))].map(fault => `${what}, ${width} x ${height}: ${fault}`))
       }
     }
+    // A board of 10 x 10 has only two rows of keys, and so the lowest place for all this. It is closed, and comes in by hand.
+    await open(page, '/')
+    await open(page, `/open#${boardOf('10-1').givens}`)
+    await page.locator('main button').last().click({ force: true })
+    await expect(page.locator('.pad-key')).toHaveCount(10)
+    await time(page).click()
+    await look('pause of 10 x 10')
     await open(page, '/play/1-1')
     await time(page).click()
     await look('pause')
@@ -515,7 +524,7 @@ for (const { value: locale } of LOCALES)
     test.skip(!isMobile, 'beside a wide board the tape has a line to itself')
     await speak(page.context(), locale)
     await open(page, '/play/1-1')
-    const sizes = [[320, 568], [390, 844], [768, 1024]] as const, lines: number[] = []
+    const sizes = [[320, 568], [375, 548], [390, 844], [768, 1024]] as const, lines: number[] = []
     for (const [width, height] of sizes) {
       await resizeTo(page, width, height)
       lines.push(await lineOf(page, '.play-tool-face > span'))

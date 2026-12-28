@@ -60,15 +60,35 @@ export const iconPaths = {
   soundOff: 'M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4ZM15.5 9.5L20 14.5M20 9.5L15.5 14.5',
   print: 'M7 9V4H17V9M7 16H4V9H20V16H17M7 13.5H17V20H7Z',
   zoom: 'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
+  expand: 'M14 4H20V10M20 4L13.5 10.5M10 20H4V14M4 20L10.5 13.5',
+  shrink: 'M13.5 4.5V10.5H19.5M13.5 10.5L20 4M10.5 19.5V13.5H4.5M10.5 13.5L4 20',
+  // As Safari draws them on an iPhone: its menu from version 27 on (in 26 it is `more`), share, and add to the home screen.
+  pageMenu: 'M4 6.5H20M4 12H20M4 17.5H13',
+  share: 'M9 9.5H5.5V20H18.5V9.5H15M12 14V3.5M8 7L12 3L16 7',
+  addSquare: 'M4 4H20V20H4ZM12 8V16M8 12H16',
   flame: 'M12 3.5L17.5 10V16L14 20H10L6.5 16V11L9.5 12.5Z',
 } as const
 export type IconName = keyof typeof iconPaths
 
-/** From where to where the ink of an icon that is made of lines reaches across the frame, with half its stroke. */
+/** How far an arc of a circle bulges to both sides. Its ends alone do not say it: those of `link` lie a whole unit inside. */
+function bulgeOf([x0, y0]: readonly [number, number], [r, , , large, sweep, x1, y1]: readonly number[]): number[] {
+  const half = Math.hypot(x1! - x0, y1! - y0) / 2, radius = Math.max(r!, half), off = Math.sqrt(radius ** 2 - half ** 2) / half * (large === sweep ? -1 : 1)
+  const cx = (x0 + x1! + off * (y0 - y1!)) / 2, cy = (y0 + y1! - off * (x0 - x1!)) / 2
+  // It is the part of its circle on one side of the line between its ends.
+  return [cx - radius, cx + radius].filter(x => ((x1! - x0) * (cy - y0) - (y1! - y0) * (x - x0)) * (sweep ? -1 : 1) > 0)
+}
+/** From where to where the ink of an icon reaches across the frame, with half its stroke: at a corner or an end that is a little more than at a curve. */
 export function inkOf(name: IconName): [left: number, right: number] {
-  const across = [...iconPaths[name].matchAll(/([MLHA])([^A-Z]*)/g)].flatMap(([, command, text]) => {
-    const values = text!.match(/-?[\d.]+/g)!.map(Number), [step, first] = command === 'H' ? [1, 0] : command === 'A' ? [7, 5] : [2, 0]
-    return values.filter((_, i) => i % step === first)
-  })
-  return [Math.min(...across) - 1, Math.max(...across) + 1]
+  const ends: number[] = [], curves: number[] = []
+  let at: [number, number] = [0, 0]
+  for (const [, command, text] of iconPaths[name].matchAll(/([MLHVA])([^A-Z]*)/g)) {
+    const values = text!.match(/-?[\d.]+/g)!.map(Number), step = command === 'A' ? 7 : command === 'H' || command === 'V' ? 1 : 2
+    for (let i = 0; i < values.length; i += step) {
+      const next = values.slice(i, i + step), [x, y] = next.slice(-2) as [number, number]
+      if (command === 'A') curves.push(...bulgeOf(at, next))
+      at = command === 'H' ? [x, at[1]] : command === 'V' ? [at[0], x] : [x, y]
+      ends.push(at[0])
+    }
+  }
+  return [Math.min(...ends.map(x => x - 1), ...curves.map(x => x - 0.75)), Math.max(...ends.map(x => x + 1), ...curves.map(x => x + 0.75))]
 }

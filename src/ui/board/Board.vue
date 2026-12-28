@@ -15,7 +15,7 @@
             <Picture ref="picture" v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, barred, peers, covered, large, aimed }" :play="mode === 'play'" />
             <div v-if="mode === 'play'" ref="grid" class="board-grid" role="grid" :aria-label="label" :aria-describedby="about" :aria-rowcount="view.shape.n" :aria-colcount="view.shape.n"
               :aria-multiselectable="chosen.length > 1 || undefined" :inert="covered" :data-gesture="gesture" :data-opens="opens || undefined"
-              @pointerdown="keyed = false; hand.down($event)" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @touchmove="hand.hold" @contextmenu="hand.menu" @click="hand.click" @mousedown.prevent
+              @pointerdown="keyed = false; hand.down($event)" @pointermove="hand.move" @pointerup="hand.up" @pointercancel="hand.cancel" @touchstart="gesture === 'page' || guardEdge($event)" @touchmove="hand.hold" @click="hand.click" @mousedown.prevent
               @keydown="key" @focusin="enter">
               <div v-for="(row, i) in rows" :key="i" class="board-row" role="row" :aria-rowindex="i + 1" :style="{ top: px(row.top), height: px(plan.cell) }">
                 <div v-for="(own, j) in row.cells" :key="own.cell" class="board-cell" role="gridcell" :data-cell="own.cell" :aria-colindex="j + 1" :tabindex="own.cell === stop ? 0 : -1"
@@ -35,6 +35,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { towards, type Way } from '../../game/input.ts'
+import { guardEdge, magnified } from '../app/touch.ts'
 import { curveOf, still, timeOf } from '../motion/still.ts'
 import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import Edge from './Edge.vue'
@@ -42,7 +43,7 @@ import { barsOf, planOf, ruled, rulesAt, stopFor, stopsOf, viewsIn, type Corner,
 import { cellLabel } from './labels.ts'
 import Locator from './Locator.vue'
 import Picture from './Picture.vue'
-import { pointerOn, type Gesture } from './pointer.ts'
+import { onBeside, pointerOn, type Gesture } from './pointer.ts'
 import { useRoom } from './room.ts'
 
 type Zoom = 'fit' | 'close'
@@ -69,7 +70,7 @@ const emit = defineEmits<{
   choose: [cells: number[], how: 'one' | 'add' | 'drag']
   /** A tap or Enter. After `choose` where both come. */
   press: [cell: number]
-  /** A double tap or a long press: all cells with the same digit. */
+  /** A double click: all cells with the same digit. */
   hold: [cell: number]
   /** The cell under a finger that still looks for its place; -1 when there is none any more. */
   aim: [cell: number]
@@ -255,14 +256,18 @@ const rows = computed(() => {
   }) }))
 })
 
-const magnified = () => { zoomed.value = (visualViewport?.scale ?? 1) > 1.01 }
+const look = () => { zoomed.value = magnified() }
+let deaf = () => {}
 onMounted(() => {
-  visualViewport?.addEventListener('resize', magnified)
+  look()
+  visualViewport?.addEventListener('resize', look)
+  deaf = onBeside(() => grid.value, hand.beside)
   // The page may grow after us, and then a finger has to move it
   void nextTick(measure)
 })
 onBeforeUnmount(() => {
-  visualViewport?.removeEventListener('resize', magnified)
+  visualViewport?.removeEventListener('resize', look)
+  deaf()
   clearTimeout(entry)
   hand.end()
 })
@@ -285,7 +290,7 @@ defineExpose({
 .board-window { position: absolute; }
 .board-scroll { position: absolute; top: 0; left: 0; }
 .board-scroll[data-moving] { overflow: hidden; }
-.board-scroll[data-close] { overflow: auto; overscroll-behavior: contain; scroll-snap-type: both mandatory; scrollbar-width: none; }
+.board-scroll[data-close] { overflow: auto; scroll-snap-type: both mandatory; scrollbar-width: none; }
 .board-scroll[data-close]::-webkit-scrollbar { display: none; }
 .board-ground { position: relative; }
 .board-stop { position: absolute; pointer-events: none; }
@@ -293,12 +298,8 @@ defineExpose({
 .board-stop[data-down] { left: 0; width: 100%; scroll-snap-align: start none; }
 .board-strip { position: absolute; left: 0; width: 100%; }
 
-.board-grid { position: absolute; inset: 0; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-/* Two fingers zoom the page, except where they open the close view */
-.board-grid { touch-action: pinch-zoom; }
-.board-grid[data-opens] { touch-action: none; }
-.board-grid[data-gesture='pan'] { touch-action: pan-x pan-y pinch-zoom; }
-.board-grid[data-gesture='page'] { touch-action: manipulation; }
+/* What a finger may do here by itself is said in styles/touch.css, by data-gesture and data-opens. */
+.board-grid { position: absolute; inset: 0; cursor: pointer; }
 .board-row { position: absolute; left: 0; width: 100%; }
 .board-cell { position: absolute; top: 0; height: 100%; scroll-margin: var(--ag-space-03); }
 /* The frame of the chosen cell is part of the picture and shows where the focus is, however it got there. Only a cell that has the

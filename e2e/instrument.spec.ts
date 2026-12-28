@@ -90,6 +90,7 @@ test('the hub answers a press on it and on the figure, and a pull is no press', 
   await expect(page).toHaveURL(/\/$/)
   if (!isMobile) return // on a wide window the figure lies in the hub
   await rest(page) // a finger that meets a ring on its way only stops it
+  await page.waitForTimeout(100) // and what comes at once after a pull still belongs to it
   const figure = (await page.locator('.instrument-figure').boundingBox())!
   await page.mouse.move(figure.x + 40, figure.y + 40)
   await page.mouse.down()
@@ -334,7 +335,7 @@ test.describe('a large number', () => {
     test.skip(isMobile, 'a tablet')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await finished(page, 143)
-    for (const path of ['/', '/lessons', '/daily/months'] as const) for (const [width, height] of [[768, 1024], [600, 960]] as const) {
+    for (const path of ['/', '/lessons', '/daily', '/daily/months'] as const) for (const [width, height] of [[768, 1024], [600, 960]] as const) {
       await resizeTo(page, width, height)
       await open(page, path)
       const figure = await boxOf(page, '.instrument-figure'), left = await inkOf(page, '.instrument-twin[data-side=left]'), right = await inkOf(page, '.instrument-twin[data-side=right]')

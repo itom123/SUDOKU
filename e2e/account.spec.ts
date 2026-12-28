@@ -128,6 +128,39 @@ test('the ranking of today invites to its board, and whoever has finished it sta
   await expect(row).toBeFocused()
 })
 
+test('the key after the name leads on to the password and scolds nobody, and the eye leaves the hand on the keyboard', async ({ page, isMobile }) => {
+  await open(page, '/')
+  await account(page).then(line => line.click())
+  const sheet = page.getByRole('dialog'), name = sheet.locator('input[name=username]'), secret = sheet.locator('input[name=password]'), alert = sheet.getByRole('alert'), player = newPlayer()
+  await name.fill(player)
+  await name.press('Enter')
+  await expect(secret).toBeFocused()
+  await expect(alert).toBeEmpty()
+  await expect(sheet.locator('[data-wrong]')).toHaveCount(0)
+  await page.keyboard.type('password')
+  const eye = sheet.locator('.sign-in-secret > button')
+  for (const kind of ['text', 'password']) {
+    await (isMobile ? eye.tap() : eye.click())
+    await expect(secret).toHaveAttribute('type', kind)
+    await expect(secret).toBeFocused()
+    await page.keyboard.type('!')
+  }
+  await expect(secret).toHaveValue('password!!')
+  // Whoever has written no password, or no name, and wants to go in, is told so.
+  await secret.fill('')
+  await secret.press('Enter')
+  await expect(alert).toHaveText('Please enter your password.')
+  await name.fill('')
+  await name.press('Enter')
+  await expect(alert).toHaveText('Please enter your user name or e-mail.')
+  await expect(name).toBeFocused()
+  // From the name one can go in as well, once both are there.
+  await name.fill(player)
+  await secret.fill(`password of ${player}`)
+  await name.press('Enter')
+  await expect(sheet).toHaveCount(0)
+})
+
 test('a wrong password says so, and the player stays a guest', async ({ page, allow }) => {
   allow(/401/)
   await open(page, '/')

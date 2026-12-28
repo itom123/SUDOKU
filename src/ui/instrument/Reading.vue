@@ -6,8 +6,8 @@
     <div v-if="heading" class="instrument-heading"><span :key="landed" :class="{ 'ink-slip': landed }">{{ heading }}</span></div>
     <component :is="opens === undefined ? 'div' : 'button'" v-else :type="opens === undefined ? undefined : 'button'" class="instrument-big" :disabled="opens === false || undefined" :aria-label="openLabel" @click="opens && $emit('name')"><span class="ink-big" :data-edge="place.wide ? 'left' : undefined" :style="bearings(big ?? '')"><Gauge :value="big ?? ''" :shares="shares ?? []" :runs="runs" travels /></span></component>
     <component :is="title ? 'h1' : 'div'" v-if="place.wide" class="instrument-name" data-part="name" :class="{ typed }">{{ name }}</component>
-    <div class="instrument-twin" data-side="left" :data-own="own || undefined"><b>{{ left[0] }}</b><span>{{ left[1] }}</span></div>
-    <div v-if="pair" class="instrument-twin" data-side="right" :data-own="own || undefined"><b>{{ pair[0] }}</b><span>{{ pair[1] }}</span></div>
+    <div class="instrument-twin" data-side="left"><b>{{ left[0] }}</b><span>{{ left[1] }}</span></div>
+    <div v-if="pair" class="instrument-twin" data-side="right"><b>{{ pair[0] }}</b><span>{{ pair[1] }}</span></div>
     <slot v-if="place.wide" name="under" />
   </div>
   <div v-if="place.wide && score" :key="`${lettersOf(score.value)} ${score.over}`" class="instrument-score" :data-low="place.low || undefined" :data-heading="heading ? '' : undefined" :style="{ '--letters': lettersOf(score.value), '--over': over }">
@@ -52,8 +52,8 @@ import Gauge from '../micro/Gauge.vue'
 import { bearings } from '../parts/bearing.ts'
 import type { Place } from './place.ts'
 
-/** `runs`: one number follows the other. `landed`: goes up when a reading in words has come to rest. `title`: the name is that of the page. `own`: the page lays parts of its own over the instrument. */
-const props = withDefaults(defineProps<Readings & { place: Place; runs?: boolean; landed?: number; title?: boolean; own?: boolean }>(), { opens: undefined })
+/** `runs`: one number follows the other. `landed`: goes up when a reading in words has come to rest. `title`: the name is that of the page. */
+const props = withDefaults(defineProps<Readings & { place: Place; runs?: boolean; landed?: number; title?: boolean }>(), { opens: undefined })
 defineEmits<{ name: [] }>()
 /** The right pair, as far as it has a place here. */
 const pair = computed(() => {
@@ -88,12 +88,11 @@ button.instrument-big { min-width: 44px; pointer-events: auto; }
 .instrument-twin > span { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .instrument-twin[data-side='left'] { left: 16px; }
 .instrument-twin[data-side='right'] { right: 16px; text-align: right; }
-/* In a broad upright window the edges are far from the number. There the small words stand on those of the figure, outside it, and always clear of the number.
-   A page that lays parts of its own over them, as the days lay a link, has them at the edges. */
+/* In a broad upright window the edges are far from the number. There the small words stand on those of the figure, outside it, and always clear of the number. */
 @media (min-width: 600px) {
-  .instrument-reading:not([data-wide]) > .instrument-twin:not([data-own]) { --out: min(50% - var(--figure) / 2, 50% - var(--letters) * 0.27 * var(--size) - 8px); max-width: calc(var(--out) - 16px); font-size: var(--ag-type-caption); }
-  .instrument-reading:not([data-wide]) > .instrument-twin[data-side='left']:not([data-own]) { left: auto; right: calc(100% - var(--out)); text-align: right; }
-  .instrument-reading:not([data-wide]) > .instrument-twin[data-side='right']:not([data-own]) { right: auto; left: calc(100% - var(--out)); text-align: left; }
+  .instrument-reading:not([data-wide]) > .instrument-twin { --out: min(50% - var(--figure) / 2, 50% - var(--letters) * 0.27 * var(--size) - 8px); max-width: calc(var(--out) - 16px); font-size: var(--ag-type-caption); }
+  .instrument-reading:not([data-wide]) > .instrument-twin[data-side='left'] { left: auto; right: calc(100% - var(--out)); text-align: right; }
+  .instrument-reading:not([data-wide]) > .instrument-twin[data-side='right'] { right: auto; left: calc(100% - var(--out)); text-align: left; }
 }
 /* Words as the reading take the whole width, so the small words stand above them, beside the name. */
 .instrument-heading { align-self: center; max-width: 100%; font-size: var(--words); line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; text-align: center; text-wrap: balance; }

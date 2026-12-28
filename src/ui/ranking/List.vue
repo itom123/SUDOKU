@@ -160,13 +160,13 @@ defineExpose({
 .ranking-scale { position: relative; height: 24px; margin-top: 8px; }
 /* Nothing has come after a moment: ticks run along the scale, under it, until the tapes stand there. */
 .ranking-coming { --tick: var(--ag-ink) 0 1px, transparent 1px; position: absolute; z-index: 2; inset: 100% 0 auto; height: 8px; pointer-events: none; forced-color-adjust: none; background: repeating-linear-gradient(90deg, var(--tick) 8px) 0 0 / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--tick) 40px); }
-.ranking-page > .ranking-list { flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ranking-page > .ranking-list { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
 /* Every row is a strip of paper, so that one that goes to another place passes over the others as a whole. One's own is an ink field and never leaves the list. */
 .ranking-list > li { position: relative; background: var(--ag-paper); }
 /* When Vue takes the class away in the middle of a journey, the journey has to end there. By default it would go on, and the next one begin beside it. */
 .ranking-list > li:not(.ink-travel) { transition: none; }
 .ranking-list > [data-me] { position: sticky; top: 0; bottom: 0; z-index: 1; background: var(--ag-ink); color: var(--ag-paper); }
-.ranking-row { position: relative; display: block; height: 100%; outline-offset: -2px; -webkit-touch-callout: none; }
+.ranking-row { position: relative; display: block; height: 100%; outline-offset: -2px; }
 .ranking-row > svg { position: absolute; left: 0; bottom: 0; }
 @media (hover: hover) {
   .ranking-row[href]:not([data-lone]):hover { background: var(--ag-hover); }

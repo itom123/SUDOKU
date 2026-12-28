@@ -52,7 +52,7 @@ Players sign in with the account they already have at `library.a-v-a-n-t-g-a-r-d
 
 After sign-in the game needs the library no more: play and saves go on when that server is off. New accounts are made at the library (it works by invitation), so the sign-in sheet links to `https://library.a-v-a-n-t-g-a-r-d-e.com/waitlist` and `/forgot-password`.
 
-**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
+**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. An iPhone may bring the cookie along and nothing else ([PHONE.md](PHONE.md)): there the server is asked first who that is, for a second at most. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
 
 ## Server contract
 
@@ -114,6 +114,14 @@ interface LogicState { shape: Shape; grid: Uint8Array; cand: Uint16Array }
 - `campaign.ts`: levels, stages, which are open, the ids of all boards.
 - `skill.ts`: how strong a player is, for browser and server. `daily.ts`: which of the twelve boards of a day he gets, the archive, the boards by their ids. The pages read both through the session: `rungFor(date)`, `session.fit`, `session.archive`.
 - Time counts only while the board is visible and not paused.
+
+## A page and an icon
+
+The same build runs in a browser and with an icon of its own on the home screen ([PHONE.md](PHONE.md)). The service worker (`src/sw/`) keeps every file of a release on the device.
+
+- **A new release never takes a page away from a player.** In a browser it comes with the next start. A game with an icon may not be started anew for days, so there it comes with the next change of page: between two boards, never on one, and not in full screen.
+- A game with an icon goes on where it was left within a day. `public/theme.js` does that before the first picture.
+- Beside the progress the browser keeps `ag-sudoku:left` (the page that was left, only with an icon; signing out removes it), `ag-sudoku:full` (this phone shall show the whole screen) and `ag-sudoku:offered` (it has been offered). They are never sent.
 
 ## Writing
 
