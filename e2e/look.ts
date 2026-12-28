@@ -62,7 +62,9 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
     const element = node.parentElement!, text = node.nodeValue!
     if (!text.trim() || element.closest('script, style, noscript, title, .sr-only, .app-skip, .ag-mark, [inert], [data-copy], [data-still] [aria-hidden=true]') || !seen(element)) continue // the last two: the words on the block of a choice are those of the field under it, and what a guest sees of the ranking is a picture
     range.selectNodeContents(node)
-    const box = range.getBoundingClientRect()
+    // A name that ends in points is seen as far as its own box goes, however long it is.
+    const whole = range.getBoundingClientRect(), typed = element.closest('bdi, .typed'), ends = typed && getComputedStyle(typed).textOverflow === 'ellipsis' ? typed.getBoundingClientRect() : { left: -Infinity, right: Infinity }
+    const box = new DOMRect(Math.max(whole.left, ends.left), whole.top, Math.min(whole.right, ends.right) - Math.max(whole.left, ends.left), whole.height)
     if (box.width < 1 || box.height < 1) continue
 
     const board = element.closest('.board, [role=grid]'), drawing = element instanceof SVGGraphicsElement ? element.getCTM() : null
@@ -84,7 +86,7 @@ export const faultsOf = (page: Page, { oneScreen = false } = {}): Promise<string
     }
     if (rolled) continue
     if (!drawing || Math.abs(drawing.b) < 0.01)
-      for (const { left, right, top, bottom, width, height } of range.getClientRects()) if (width > 1) words.push({ text, element, left, right, top: top + height * above, bottom: bottom - height * below })
+      for (const { left, right, top, bottom, width, height } of range.getClientRects()) if (width > 1) words.push({ text, element, left: Math.max(left, ends.left), right: Math.min(right, ends.right), top: top + height * above, bottom: bottom - height * below })
     if (drawing) continue
 
     // A number that is a vessel is drawn by its outline and its ground.

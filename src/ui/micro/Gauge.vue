@@ -1,7 +1,7 @@
 <template>
   <!-- A number as a vessel: each group of digits fills with ink from below by its share; above it stands a halftone in the outline.
        The drawing is larger than the digits, so it lets the pointer through to whatever lies there. -->
-  <span class="gauge"><span class="sr-only">{{ value }}</span><span v-for="(part, i) in parts" :key="i" aria-hidden="true" :data-part="travels && !i ? 'number' : undefined"><span class="gauge-part ink-gauge" :data-sign="part.sign || undefined" :style="{ '--share': part.share }"><GlitchValue :value="part.text" :runs="runs" /></span></span></span>
+  <span class="gauge"><span class="sr-only">{{ value }}</span><span v-for="(part, i) in parts" :key="`${parts.length}-${i}`" aria-hidden="true" :data-part="travels && !i ? 'number' : undefined"><span class="gauge-part ink-gauge" :data-sign="part.sign || undefined" :style="{ '--share': part.share }"><GlitchValue :value="part.text" :runs="runs" /></span></span></span>
 </template>
 <script setup lang="ts">
 import { computed } from 'vue'

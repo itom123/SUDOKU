@@ -7,7 +7,7 @@
       <div class="lens-sight"><div ref="ground" class="lens-ground" :style="{ transform: `translate(${-plan.x[at.col]!}px, ${-plan.y[at.row]!}px)` }">
         <Picture v-bind="{ view, plan, marks, chosen, active, conflicts, wrong, barred, peers: false, covered: false, large: false, play: false, aimed: -1 }" />
       </div></div>
-      <Edge :shape="view.shape" :plan="plan" :at="at" :chosen="chosen" bars="" />
+      <Edge :shape="view.shape" :plan="plan" :at="at" :chosen="marks?.alone ? [] : chosen" bars="" />
     </div>
   </div>
 </template>

@@ -60,8 +60,8 @@ export function gridFor(width: number, dpr: number, reached = LEVEL_COUNT): Grid
 /** The last level in which one of these tapes has a mark; at least the first. */
 export const reachedBy = (tapes: readonly string[]): number => Math.max(1, ...tapes.map(tape => Math.floor(readTape(tape).findLastIndex(mark => mark !== null) / STAGE_COUNT) + 1))
 
-/** The room over a tape, for rank, name and score. */
-export const WORDS = 32
+/** The room over a tape, for rank, name and score. They stand 16 under the tape of the row above and 4 over the highest mark of their own, so that the eye takes them for the head of what lies below them. */
+export const WORDS = 40
 /** Heights in pixels of the page: of a row, of its tape, and of the leader's tape, which is twice as high. All end on a pixel of the screen. */
 export interface Fit { row: number; tape: number; lead: number }
 /**
@@ -74,7 +74,7 @@ export function fitRows(room: number, usual: number, dpr: number, count = Infini
   const fill = (rows: number, tape: number): Fit => { const row = Math.floor(words + tape); return { row: row / dpr, tape: tape / dpr, lead: (tape + all - rows * row) / dpr } }
   if (count && Number.isFinite(count) && tallest(count) > wanted) return fill(count, tallest(count))
   let best = { row: Math.floor(words + wanted) / dpr, tape: wanted / dpr, lead: 2 * wanted / dpr }
-  for (let rows = 1, off = wanted / 4; rows * words < all; rows++) {
+  for (let rows = 1, off = wanted / 3; rows * words < all; rows++) {
     const tape = tallest(rows), by = Math.abs(tape - wanted)
     if (by < off) { off = by; best = fill(rows, tape) }
   }
@@ -96,6 +96,8 @@ export function layTape(tape: string, grid: Grid, height: number): Marks {
   out.push(all)
   return out
 }
+/** The same marks in a tape that is `all` pixels high: each is the same share of it. So the line stands in its new place at once, and no mark reaches over it into the words. */
+export const inHeight = (marks: Marks, all: number): Marks => { const by = all / marks[3 * BOARDS]!; return by === 1 ? marks : marks.map((one, i) => (i === 3 * BOARDS ? all : i % 3 === 2 ? one * by : one)) }
 /** The mode of each mark, null where nothing is done. */
 export const modesOf = (tape: string): (Mode | null)[] => { const marks = readTape(tape); return Array.from({ length: BOARDS }, (_, i) => marks[i]?.mode ?? null) }
 

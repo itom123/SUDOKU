@@ -12,7 +12,7 @@
         <p v-for="twin in twins" :key="twin.side" class="ranking-twin" :data-side="twin.side"><b><GlitchValue :value="twin.value" /></b><span>{{ twin.word }}</span></p>
       </section>
       <Segments v-model="view" class="ranking-spans" :label="t('rank.spans')" :options="views" bare><template #default="{ option }"><span class="ranking-span">{{ option.label }}<small :data-short="option.exact ? '' : undefined">{{ option.note }}</small><small v-if="option.exact" class="ranking-exact">{{ option.exact }}</small></span></template></Segments>
-      <List ref="list" :lines="lines" :view="shown" :coming="!isHere(view)" :notes="notes" />
+      <List ref="list" :lines="lines" :view="shown" :coming="shown !== view || !here" :notes="notes" />
       <component :is="foot.href ? 'a' : 'button'" v-if="foot && 'act' in foot" class="ranking-act ink-button" data-foot :type="foot.href ? undefined : 'button'" :href="foot.href" @click="foot.go?.()">{{ foot.act }}</component>
       <p v-else-if="foot" class="ranking-line" role="status">{{ foot.line }}<button v-if="foot.go" type="button" class="text-button" @click="foot.go">{{ t('retry') }}</button></p>
     </div>
@@ -26,12 +26,14 @@ import { dayId, dayOf, placeOf } from '../../game/campaign.ts'
 import { listed, t } from '../../i18n/index.ts'
 import { rankingApi, type RankingRefusal, type RankRow } from '../../net/ranking.ts'
 import { clock } from '../app/format.ts'
-import { go, route } from '../app/router.ts'
+import { go, howCome, route } from '../app/router.ts'
 import { askSignIn, rungFor, session, sheet } from '../app/session.ts'
+import { notice } from '../app/toast.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import { today } from '../level/days.ts'
 import Gauge from '../micro/Gauge.vue'
 import Segments from '../motion/Segments.vue'
+import { changePage } from '../motion/transition.ts'
 import { bearings } from '../parts/bearing.ts'
 import { ask, askCard, cards, heard, trouble } from '../ranking/answers.ts'
 import { askedOn, fetchBoards, knows } from '../ranking/boards.ts'
@@ -61,7 +63,22 @@ const guest = computed(() => !session.player)
 const isHere = (one: View): boolean => (!dateIn(one) || knows(dateIn(one))) && (guest.value || Boolean(heard[one] ?? trouble.value))
 /** The view that stands on the page. As long as the ranking of the chosen one is not here, it is the one before. */
 const shown = ref(view.value), here = computed(() => isHere(shown.value))
-watch(() => [view.value, isHere(view.value)] as const, ([one, is]) => { if (is) shown.value = one })
+/**
+ * The first choice is answered at once. However fast others follow, two pictures of the list stand so many ms apart: less than three in a second, as in the
+ * instrument, so that nothing flashes, and each has arrived before the next one sets out. The block of the choice waits for nothing.
+ */
+const APART = 350
+let changedAt = -APART, waits = 0
+function show(): void {
+  clearTimeout(waits)
+  if (shown.value === view.value || !isHere(view.value)) return
+  const ms = changedAt + APART - performance.now()
+  if (ms > 0) { waits = window.setTimeout(show, ms); return }
+  changedAt = performance.now()
+  shown.value = view.value
+}
+watch(() => [view.value, isHere(view.value)], show)
+onBeforeUnmount(() => clearTimeout(waits))
 /** The day that is shown, or ''. `open`: runs still come in. `unplayed`: and one of the player's can be among them. */
 const date = computed(() => dateIn(shown.value)), open = computed(() => isOpen(date.value, now.value)), unplayed = computed(() => open.value && !session.archive.played.has(date.value))
 const ranking = computed(() => (guest.value ? undefined : heard[shown.value]?.value))
@@ -171,21 +188,30 @@ const idHere = (): string => { try { return session.player ? decodeURIComponent(
 const chosen = ref(idHere()), cardTrouble = ref<RankingRefusal | null>(null), from = shallowRef<Marks | null>(null)
 const ownRow = computed(() => heard.all?.value.rows.find(row => row.me) ?? null)
 const chosenRow = computed(() => cards.get(chosen.value) ?? heard.all?.value.rows.find(row => row.id === chosen.value) ?? null)
-let came = false
-watch(route, to => { if (to.page === 'ranking') { chosen.value = idHere(); came = Boolean(chosen.value) } })
-watch(chosen, async (id, before) => {
+/** `aim`: whose card stands here, or is on its way. The browser tells a way back twice, as a step in its history and as another hash, and one movement answers both. */
+let came = false, aim = chosen.value
+watch(route, to => { if (to.page === 'ranking') { came = Boolean(idHere()); void turn() } })
+/** The card lies deeper than the list, and one takes the place of the other behind an edge, like two pages. Only out of a tape the card comes by itself: the tape bends into its ring. */
+async function turn(): Promise<void> {
+  const id = idHere(), before = chosen.value, { how, drawn } = howCome()
+  if (id === aim) return
+  aim = id
+  const tape = id && !before ? list.value?.leave(id) ?? null : null
+  from.value = how === 'on' ? tape : null
+  await changePage(async () => {
+    if (id !== aim) return // he has gone on meanwhile
+    chosen.value = id
+    await nextTick()
+    if (!id) list.value?.back(before)
+  }, drawn || from.value || (id && before) ? null : { way: id ? 'deeper' : 'back', parts: notice.value || document.querySelector('.sheet-room') ? [] : ['marks'] })
+}
+watch(chosen, id => {
   cardTrouble.value = null
-  if (id) {
-    if (!before) from.value = list.value?.leave(id) ?? null
-    if (!heard.all) void ask('all')
-    void askCard(id).then(code => { if (chosen.value === id) cardTrouble.value = code })
-    return
-  }
-  if (!before) return
-  await nextTick()
-  list.value!.back(before)
+  if (!id) return
+  if (!heard.all) void ask('all')
+  void askCard(id).then(code => { if (chosen.value === id) cardTrouble.value = code })
 }, { immediate: true })
-watch(() => session.player, now => { if (!now) chosen.value = '' })
+watch(() => session.player, now => { if (!now) aim = chosen.value = '' })
 function close() { if (came) history.back(); else go('/ranking', { replace: true }) }
 </script>
 <style>
@@ -227,7 +253,7 @@ function close() { if (came) history.back(); else go('/ranking', { replace: true
 .ranking-line > button { flex: none; }
 /* Wide: the reading left on its own, the tapes right of it. The margins are those of the instrument, so that nothing moves aside when a card opens. */
 @container (min-aspect-ratio: 6 / 5) {
-  .ranking-page { --margin: clamp(24px, round(down, 4.5cqw, 16px), 96px); --read: clamp(176px, 21cqw, 320px); display: grid; grid-template: 44px 24px minmax(0, 1fr) auto / max(var(--margin), env(safe-area-inset-left)) var(--read) minmax(0, 1fr) max(var(--margin), env(safe-area-inset-right)); padding-top: 12px; }
+  .ranking-page { --margin: clamp(24px, round(down, 4.5cqw, 16px), 96px); --read: clamp(176px, 21cqw, 320px); display: grid; grid-template: 44px 32px minmax(0, 1fr) auto / max(var(--margin), env(safe-area-inset-left)) var(--read) minmax(0, 1fr) max(var(--margin), env(safe-area-inset-right)); padding-top: 12px; }
   .ranking-page > * { grid-column: 3; }
   /* The number stands in the middle of the height, whatever stands under it. */
   .ranking-reading { --size: min(148px, 34cqh); grid-column: 2; grid-row: 1 / -1; grid-template-rows: 1fr round(var(--size) * 0.73, 1px) auto auto 1fr; justify-items: start; row-gap: 0; padding: 0; }

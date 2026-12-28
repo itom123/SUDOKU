@@ -22,8 +22,8 @@ function draw(open: number): void {
   const w = box.clientWidth, h = box.clientHeight, { n } = SHAPES[props.shape]
   if (!w || !h) return
   if (view.width !== Math.round(w * dpr) || view.height !== Math.round(h * dpr)) { view.width = Math.round(w * dpr); view.height = Math.round(h * dpr) }
-  // The heart stands where the last cell stood, but not at the very edge; in a wide field not in the outer quarters either, where its rings would be nothing but upright stripes.
-  const clamp = (at: number, room: number, edge = 48) => Math.round(Math.min(room - edge, Math.max(edge, at)) / PITCH) * PITCH
+  // The heart stands where the last cell stood, but not at the very edge, and in a low field in its middle; in a wide field not in the outer quarters either, where its rings would be nothing but upright stripes.
+  const clamp = (at: number, room: number, far = 48) => { const edge = Math.min(far, room / 2); return Math.round(Math.min(room - edge, Math.max(edge, at)) / PITCH) * PITCH }
   heart.x = clamp((props.last % n + 0.5) / n * w, w, w > 1.6 * h ? w / 4 : 48); heart.y = clamp((Math.floor(props.last / n) + 0.5) / n * h, h)
   const far = Math.max(...[[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => Math.hypot(x! - heart.x, y! - heart.y))), rings = ringsOf(props.shape, props.digits, props.last)
   const pen = view.getContext('2d')!
@@ -53,8 +53,10 @@ watch(dark, () => requestAnimationFrame(() => { if (!stop) draw(1.2) }))
 onBeforeUnmount(() => { stop?.(); watcher?.disconnect() })
 </script>
 <style>
-.rings { position: relative; overflow: hidden; background: var(--ag-ink); color: var(--ag-paper); }
+.rings { container-type: size; position: relative; overflow: hidden; background: var(--ag-ink); color: var(--ag-paper); }
 .rings > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rings-last { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 44px; height: 44px; background: var(--ag-zone); box-shadow: 0 0 0 4px var(--ag-ink); color: #fff; font-size: 32px; line-height: 1; font-weight: 700; }
 [data-zone='apps'] .rings-last, .rings-last[data-dark] { color: #000; }
+/* A field that is lower than the square between two whole rows of dots would split it. There the dots stand alone. */
+@container (height < 55px) { .rings-last { display: none; } }
 </style>

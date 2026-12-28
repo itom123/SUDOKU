@@ -1,6 +1,6 @@
 <template>
   <!-- What is done with the cells: signs over small words. Holding the notes opens all pens in this place, on a paper of their own. -->
-  <div class="play-tools" role="toolbar" :aria-label="t('tool.all')" :data-pens="pens" @mousedown.prevent>
+  <div ref="room" class="play-tools" role="group" :aria-label="t('tool.all')" :data-pens="pens" @mousedown.prevent>
     <!-- Before anything was written on the very first board, the tape would be empty: its place says how to begin. -->
     <p v-if="begin && !past && !future" class="play-tools-begin" :data-tight="Boolean(zoom) || undefined">{{ begin }}</p>
     <Tape v-else :past="past" :future="future" @turn="$emit('turn', $event)" />
@@ -14,7 +14,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { Shape } from '../../engine/shape.ts'
 import type { Pen } from '../../game/game.ts'
 import { t } from '../../i18n/index.ts'
@@ -55,8 +55,13 @@ function open(): void {
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { lifted = true }, 50), { once: true })
 }
 /** The paper with the pens lies over the tools, or is on its way down. */
-const pens = ref<'lie' | 'sink'>()
-watch(choosing, open => { pens.value = open ? 'lie' : 'sink' })
+const pens = ref<'lie' | 'sink'>(), room = useTemplateRef('room')
+/** What is covered cannot keep the focus of the keyboard. So it goes from the tool to the pen that is chosen, and back when the pens go. */
+watch(choosing, open => {
+  const held = room.value!.contains(document.activeElement)
+  pens.value = open ? 'lie' : 'sink'
+  if (held) void nextTick(() => room.value?.querySelector<HTMLElement>(open ? '.play-pens [tabindex="0"]' : '[aria-haspopup]')?.focus({ preventScroll: true }))
+})
 defineExpose({ /** Whether there was something to close. */ close: () => { const open = choosing.value; choosing.value = false; return open } })
 </script>
 <style>
@@ -64,8 +69,10 @@ defineExpose({ /** Whether there was something to close. */ close: () => { const
 .play-tools[data-pens='lie'] > :not(.shutter) { visibility: hidden; transition: visibility 0s var(--ink-slide); }
 /* A pen that was chosen stands at once, here and on the paper: only the paper moves. */
 .play-tools[data-pens='sink'] :is(.segments-block, .play-tool-ink) { transition: none; }
-/* Two lines: the first on the height of the signs, the second on that of their words. */
-.play-tools-begin { align-self: center; max-width: 9em; padding-top: var(--sink); font-size: 16px; line-height: 24px; text-wrap: balance; }
+/* Two lines: the first on the height of the signs, the second on the line of their words. So far over the foot of the tools the letters of a word stand there, and the
+   last ones here as well, whatever their size. */
+.play-tools-begin { align-self: end; max-width: 9em; margin-bottom: calc(14px - (var(--sink) + var(--word)) / 2); text-box: trim-end cap alphabetic; font-size: 16px; line-height: 24px; text-wrap: balance; }
+@supports not (text-box: trim-end cap alphabetic) { .play-tools-begin { align-self: center; margin-bottom: 0; padding-top: var(--sink); } }
 /* Beside four tools the place is narrower, and a third line would reach into the keys. */
 .play-tools-begin[data-tight] { font-size: 12px; }
 @media (max-width: 359px) { .play-tools-begin { font-size: 12px; } .play-tools-begin[data-tight] { font-size: 11px; line-height: 16px; } }

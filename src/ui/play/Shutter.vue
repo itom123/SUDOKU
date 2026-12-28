@@ -1,7 +1,7 @@
 <template>
-  <!-- A paper that rises over what stands in its place, behind one hard edge, and sinks again. What lies under it can be used as soon as it
-       goes, and called back half-way it goes on from where it is. It has sunk when it is out of sight: the end of its way up may be told late. -->
-  <div ref="paper" class="shutter" :data-open="open || undefined" :data-small="small || undefined" :inert="!open" @transitionend.self="open || $event.propertyName !== 'visibility' || sunk()"><slot /></div>
+  <!-- A window, and a paper that rises in it over what stands in this place, behind one hard edge, and sinks again. What lies under it can be used as
+       soon as it goes, and called back half-way it goes on from where it is. It has sunk when it is out of sight: the end of its way up may be told late. -->
+  <div class="shutter" :data-open="open || undefined" :data-small="small || undefined" :inert="!open" @transitionend.self="open || $event.propertyName !== 'visibility' || sunk()"><div ref="paper" class="shutter-paper"><slot /></div></div>
 </template>
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
@@ -28,10 +28,17 @@ watch(() => [props.page, props.open] as const, ([page, open], [before, lay]) => 
 })
 </script>
 <style>
-/* The lower edge cuts off what has not come up yet: as far as the paper stands below its place, so much of it is cut. */
-.shutter { position: absolute; z-index: 1; inset: 0; overflow: hidden; overflow: clip; background: var(--ag-paper); transform: translateY(100%); clip-path: inset(0 0 100%); visibility: hidden; transition: transform var(--ink-leave) var(--ag-ease-out), clip-path var(--ink-leave) var(--ag-ease-out), visibility 0s var(--ink-leave); }
+/* The window cuts off what has not come up yet. So a paper that lies below its place is no part of the page, and nobody can scroll to it. */
+.shutter { position: absolute; z-index: 1; inset: 0; overflow: hidden; overflow: clip; visibility: hidden; transition: visibility 0s var(--ink-leave); }
+.shutter[data-open] { visibility: inherit; transition: none; }
+.shutter[data-small] { transition-delay: var(--ink-small); }
+.shutter-paper { position: relative; height: 100%; background: var(--ag-paper); transform: translateY(calc(100% + 2px)); transition: transform var(--ink-leave) var(--ag-ease-out); }
+/* The edge of a paper is a line of ink, as that of a sheet. It stands over the paper: so it comes first, and when the paper lies in its place it has left the window. */
+.shutter-paper::before { content: ''; position: absolute; inset: -2px 0 auto; border-top: 2px solid var(--ag-ink); }
 /* It begins a frame ahead: so the first picture after the finger shows its edge already. */
-.shutter[data-open] { --ahead: calc(var(--ink-shut) / -15); transform: none; clip-path: inset(0); visibility: inherit; transition: transform var(--ink-shut) var(--ag-ease-in) var(--ahead), clip-path var(--ink-shut) var(--ag-ease-in) var(--ahead); }
-.shutter[data-small] { transition-duration: var(--ink-small), var(--ink-small), 0s; transition-delay: 0s, 0s, var(--ink-small); }
-.shutter[data-small][data-open] { transition-duration: var(--ink-slide); transition-delay: var(--ahead); }
+.shutter[data-open] > .shutter-paper { transform: none; transition: transform var(--ink-shut) var(--ag-ease-in) calc(var(--ink-shut) / -15); }
+.shutter[data-small] > .shutter-paper { transition-duration: var(--ink-small); }
+.shutter[data-small][data-open] > .shutter-paper { transition-duration: var(--ink-slide); }
+/* What stood on it a moment ago (motion/sheets.ts) */
+.shutter-paper > .shutter-paper { position: absolute; inset: 0; transform: none; transition: none; }
 </style>

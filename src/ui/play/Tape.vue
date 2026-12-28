@@ -72,9 +72,10 @@ function press(event: MouseEvent) { if (slid) { slid = false; event.stopPropagat
 .play-tape > button[aria-disabled] { cursor: default; }
 .play-tape > button[aria-disabled] .play-tape-words > span { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
 .play-tape > button:focus-visible { outline-offset: -4px; }
-/* On a narrow tape its arrows speak for the words that have no room. Korean has the longest ones. */
-@container (max-width: 119px) { .play-tape > button:last-of-type .play-tape-words > span { display: none; } }
-@container (max-width: 147px) { .play-tape:lang(ko) > button:last-of-type .play-tape-words > span { display: none; } }
+/* On a narrow tape its arrows speak for the words that have no room. Korean has the longest ones. On the right the number goes with its word:
+   alone it would be read with the next tool, as "3 Erase". */
+@container (max-width: 119px) { .play-tape > button:last-of-type .play-tape-words { display: none; } }
+@container (max-width: 147px) { .play-tape:lang(ko) > button:last-of-type .play-tape-words { display: none; } }
 @container (max-width: 119px) { .play-tape:lang(ko) > button:first-of-type .play-tape-words > span { display: none; } }
 @container (max-width: 103px) { .play-tape > [data-signs='3'] .play-tape-words > span { display: none; } }
 @container (max-width: 95px) { .play-tape > [data-signs='2'] .play-tape-words > span { display: none; } }

@@ -1,5 +1,5 @@
 <template>
-  <svg ref="drawing" class="board-picture" :width="plan.width" :height="plan.height" :data-large="large || undefined" aria-hidden="true" focusable="false">
+  <svg ref="drawing" class="board-picture" :width="plan.width" :height="plan.height" :data-large="large || undefined" :style="{ '--by': sway }" aria-hidden="true" focusable="false">
     <!-- Everything one sees of a board, in one drawing. The cells that are spoken, focused and pressed lie over it in Board.vue. -->
     <path class="board-seen" :d="ground(seen)" />
     <path class="board-group" :d="picked.length > 1 ? ground(picked) : ''" />
@@ -23,7 +23,7 @@
     <path class="board-dots" :d="wanted.dots" />
     <text v-for="note in wanted.notes" :key="note.key" class="board-note" data-tone="keep" :font-size="note.size" :x="note.x" :y="note.y">{{ note.text }}</text>
     <!-- A note that a digit rules out. It shakes its head while it is struck -->
-    <g v-for="strike in strikes" :key="strike.key" class="board-barred ink-shake" data-arrive :style="{ '--by': sway }">
+    <g v-for="strike in strikes" :key="strike.key" class="board-barred ink-shake" data-arrive>
       <text v-if="strike.note" class="board-note" data-tone="fall" :font-size="strike.note.size" :x="strike.note.x" :y="strike.note.y">{{ strike.note.text }}</text>
       <path v-else class="board-dots" :d="strike.dot" />
       <path class="board-fall ink-stroke" pathLength="1" :d="strike.line" />
@@ -32,7 +32,7 @@
     <text v-for="sign in signs" v-show="!flickers.has(sign.cell) && !shaken.has(sign.cell)" :key="sign.cell" class="board-sign" :data-cell="sign.cell" :data-given="sign.given || undefined" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
     <path class="board-clash" :d="strokes(bad.filter(cell => !shaken.has(cell) && !same.bad.includes(cell)))" /><path class="board-clash" data-on :d="strokes(bad.filter(cell => !shaken.has(cell) && same.bad.includes(cell)))" />
     <!-- A digit that was just written and cannot stand there does the same. Afterwards it is one of the signs again, and red -->
-    <g v-for="sign in shaken.values()" :key="`${sign.cell} ${sign.text}`" class="board-wrong ink-shake" data-arrive :style="{ '--by': sway }">
+    <g v-for="sign in shaken.values()" :key="`${sign.cell} ${sign.text}`" class="board-wrong ink-shake" data-arrive>
       <text class="board-sign" :data-cell="sign.cell" :data-tone="sign.tone" :data-fine="sign.size < 18 || undefined" :font-size="sign.size" :x="sign.x" :y="sign.y">{{ sign.text }}</text>
       <path class="board-clash ink-stroke" pathLength="1" :data-on="sign.tone === 'on' || undefined" :d="strokes([sign.cell])" />
     </g>
@@ -55,6 +55,7 @@ import type { Mark, Node } from '../../engine/logic/types.ts'
 import { bit, sees } from '../../engine/shape.ts'
 import { glitchSign } from '../brand/glitchClock.ts'
 import { GLITCH_VALUE_MS } from '../brand/glitchValue.ts'
+import { still } from '../motion/still.ts'
 import type { Barred, BoardMarks, BoardView } from './contract.ts'
 import {
   around, barsOf, block, boxSpot, contour, cut, dotsOf, drop, frameOf, groundOf, halftone, knotOf, layNotes, linesOf, linkPath, rimOf, ringOf, roomOf, roundTo, share, signSize,
@@ -77,8 +78,8 @@ const left = (cell: number) => props.plan.x[shape.value.colOf[cell]!]!
 const top = (cell: number) => props.plan.y[shape.value.rowOf[cell]!]!
 const ground = (list: Iterable<number>) => groundOf(shape.value, props.plan, list)
 
-// What is chosen
-const picked = computed(() => (props.covered ? [] : props.aimed >= 0 ? [props.aimed] : props.chosen))
+// What is chosen. A hint that is being read frames the cells that it speaks of; one more frame in the same colour would seem to belong to them.
+const picked = computed(() => (props.covered ? [] : props.aimed >= 0 ? [props.aimed] : marks.value.alone ? [] : props.chosen))
 const frame = computed(() => contour(shape.value, props.plan, picked.value, picked.value.at(-1)))
 /** The cells that all chosen cells see: a halftone. It gives way to the marks of a hint. */
 const seen = computed(() => {
@@ -207,6 +208,7 @@ const strikes = computed(() => barred.value.flatMap(({ cell, digit }) => {
     return { key, note: size ? textOf(key, size, [{ cell, spot }]) : null, dot: size ? '' : dotOf({ cell, spot }, 4), line: strikeOf({ ...at, x: at.x + left(cell), y: at.y + top(cell) }, size) }
   })
 }))
+/** How far a sign goes to each side when it shakes its head. */
 const sway = computed(() => `${cut(Math.max(1.5, props.plan.cell * 0.05))}px`)
 
 // Hints and lessons
@@ -216,11 +218,11 @@ const units = computed(() => {
   return list.map(unit => rimOf(shape.value, props.plan, unit, inside)).join('')
 })
 const pattern = computed(() => [...marks.value.cells ?? [], ...marks.value.fins ?? [], ...next.value])
-/** A square in the corner of each cell of the pattern, an open one in its extra cells. */
+/** A square in the corner of each cell of the pattern, an open one in its extra cells. A cell that takes a digit has a frame instead. */
 const corners = computed(() => {
   const { cell: side, dpr, thin } = props.plan, size = roundTo(Math.max(5, Math.min(9, side * 0.13)), dpr)
   const open = (x: number, y: number) => block(x, y, size, thin) + block(x, y + size - thin, size, thin) + block(x, y, thin, size) + block(x + size - thin, y, thin, size)
-  return (marks.value.cells ?? []).map(cell => block(left(cell), top(cell), size, size)).join('') + (marks.value.fins ?? []).map(cell => open(left(cell), top(cell))).join('')
+  return (marks.value.cells ?? []).filter(cell => !next.value.includes(cell)).map(cell => block(left(cell), top(cell), size, size)).join('') + (marks.value.fins ?? []).map(cell => open(left(cell), top(cell))).join('')
 })
 const rings = computed(() => next.value.map(cell => ringOf(shape.value, props.plan, cell, roundTo(3, props.plan.dpr))).join(''))
 const links = computed(() => {
@@ -274,7 +276,7 @@ function tick(now: number) {
 }
 /** The signs of these cells break up and come back, one after the other. Resolves when the last one stands again. */
 function glitch(list: readonly number[], stepMs: number): Promise<void> {
-  if (!list.length || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve()
+  if (!list.length || still()) return Promise.resolve()
   return new Promise(done => {
     runs.push({ cells: [...list], step: stepMs, start: performance.now(), turn: turn++, done })
     if (!request) request = requestAnimationFrame(tick)
@@ -283,12 +285,15 @@ function glitch(list: readonly number[], stepMs: number): Promise<void> {
 onBeforeUnmount(() => { cancelAnimationFrame(request); for (const run of runs) run.done() })
 
 const drawing = ref<SVGSVGElement | null>(null)
-/** Cells that cannot be changed shake their heads: their signs, and the frame round them. */
+/** Cells that cannot be changed shake their heads: their signs, and the frame round them. It is the shake of every other digit, and each time a new one. */
 function shake(cells: readonly number[]): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const way = Math.max(2, props.plan.cell * 0.07), frames = [0, -1, 1, -0.6, 0.6, 0].map(at => ({ transform: `translateX(${at * way}px)` }))
-  for (const part of drawing.value?.querySelectorAll<SVGElement>('.board-sign, .board-chosen') ?? [])
-    if (!part.dataset.cell || cells.includes(Number(part.dataset.cell))) part.animate(frames, { duration: 240, easing: 'ease-out' })
+  for (const part of drawing.value?.querySelectorAll<SVGElement>('.board-sign, .board-chosen') ?? []) {
+    if (part.dataset.cell && !cells.includes(Number(part.dataset.cell))) continue
+    part.classList.remove('ink-shake')
+    part.getBoundingClientRect()
+    part.classList.add('ink-shake')
+    part.addEventListener('animationend', () => part.classList.remove('ink-shake'), { once: true })
+  }
 }
 defineExpose({ glitch, shake })
 </script>

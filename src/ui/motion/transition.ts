@@ -23,6 +23,8 @@ interface Moving { readonly view: ViewTransition; clean(): void }
 let moving: Moving | undefined, changing = false
 /** The page is being exchanged at this moment. What goes with it needs no movement of its own. */
 export const pageChanges = (): boolean => changing
+/** Once the new page stands and nothing of its change moves any more; at once where nothing does. What takes long to draw waits for it, because it would hold the edge up in the middle of its way. */
+export const pageStands = async (): Promise<void> => { await moving?.view.finished.catch(() => { /* it never came */ }) }
 /**
  * WebKit, and with it every browser on an iPhone, crashes when it changes whether the window can scroll while a transition runs or has
  * only just ended: a longer page comes, or a sheet locks the window (seen in build 2413, December 2026). So there the window can scroll

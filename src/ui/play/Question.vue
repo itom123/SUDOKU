@@ -43,9 +43,11 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 </script>
 <style>
 .play-panel { display: flex; flex-direction: column; height: 100%; }
-.play-panel-words { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; width: 100%; max-width: 560px; margin-inline: auto; padding: 8px 16px; text-align: center; }
+/* The words hang from the board that they speak of, as in a lesson. */
+.play-panel-words { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 560px; margin-inline: auto; padding: 8px 16px; text-align: center; }
 .play-panel-steps, .play-panel-coming { display: flex; gap: 4px; }
-.play-panel-steps { position: relative; }
+/* 12 under the scale stands the name of the technique, and 8 under that the sentence. As long as the name is not told, they are 48 apart. */
+.play-panel-steps { position: relative; margin-bottom: 4px; }
 .play-panel-steps i { width: 24px; height: 4px; background: var(--ag-wall); }
 .play-panel-steps b { display: block; height: 100%; background: var(--ag-zone); }
 .play-panel-coming { position: absolute; inset: 0; }
@@ -58,6 +60,12 @@ defineExpose({ focus: () => (main.value ?? other.value)?.focus({ preventScroll: 
 /* Chinese may break a line between any two signs, also in the middle of a word. Here its clauses keep together where they can. */
 .play-panel-sentence:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 [data-steps] > .play-panel-sentence { min-height: 48px; }
+/* A high phone has room for more air. Where it is wide enough as well, and on a tablet, the sentence has the size that it has in a lesson. */
+@container over (min-height: 320px) { .play-panel-words { padding-top: 24px; } }
+@container over ((min-height: 380px) and (min-width: 390px)) or (min-width: 600px) {
+  .play-panel-sentence { font-size: 20px; line-height: 28px; }
+  [data-steps] > .play-panel-sentence { min-height: 56px; }
+}
 /* Most hints are there before anyone could read this. */
 .play-panel-sentence[data-thinking] { animation: fade-in var(--ink-grow) steps(1, end) both; }
 /* In a narrow column the way out takes a second line. */

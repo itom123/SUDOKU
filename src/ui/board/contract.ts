@@ -27,6 +27,8 @@ export interface BoardMarks {
   links?: readonly Link[]
   /** The marks stay in sight while the player goes on: row, column and box of his own cell show as always. */
   aside?: boolean
+  /** Their words are being read, and they have the board to themselves: the cell that the player had chosen before has no frame meanwhile. */
+  alone?: boolean
 }
 /**
  * A digit or a note that the player has just written and that cannot stand there, and the cells with the same digit that rule it out.
