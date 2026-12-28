@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { kindOf } from '../../src/ui/app/device.ts'
+import { run } from '../../src/ui/instrument/growth.ts'
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), read = (path: string): string => readFileSync(join(root, path), 'utf8')
 
@@ -81,5 +82,21 @@ describe('the picture while an iPhone starts the game', () => {
   })
   it('is not kept on every device: only the phone that puts the game on its home screen asks for its own', () => {
     expect(read('src/sw/plugin.ts')).toMatch(/NEVER = .*splash/)
+  })
+})
+
+describe('a ring that a finger has let go', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  it('is never drawn at a time before its movement begins, or it would have no place at all, and the page no board', () => {
+    const frames: (() => void)[] = [], clock = { playState: 'running', currentTime: null as number | null, cancel() { /* it is over */ } }, drawn: number[] = []
+    vi.stubGlobal('requestAnimationFrame', (then: () => void) => frames.push(then))
+    vi.stubGlobal('cancelAnimationFrame', () => { /* nothing waits */ })
+    let done = false
+    run({ animate: () => clock } as unknown as Element, 150, t => drawn.push(t), () => { done = true })
+    // The clock as Chromium has shown it.
+    for (const time of [null, -0.004, 16.6]) { clock.currentTime = time; frames.shift()!() }
+    clock.playState = 'finished'
+    frames.shift()!()
+    expect([drawn, done]).toEqual([[0, 0, 0, 16.6], true])
   })
 })

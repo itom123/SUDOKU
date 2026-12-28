@@ -35,7 +35,7 @@ Most players hold a phone, and the game shall feel like an app there. This page 
 
 **The screen stays on** (`src/ui/play/awake.ts`) while the clock of a board runs, until five minutes after the last touch.
 
-**The edges and the thumb.** No word stands under the bar of the phone or beside its camera. What is used most stands low. Signing out, starting a board again and playing a finished one once more ask first; the question before signing out says at once what would be lost.
+**The edges and the thumb.** No word stands under the bar of the phone or beside its camera. What is used most stands low. Signing out, starting a board again and playing a finished one once more ask first; the question before signing out says at once what would be lost. The second of two quick taps presses no red button, or it would delete everything before the question is read. Two copies of a board come up by themselves, and take no press in their first half second.
 
 ## What no test here can see
 
