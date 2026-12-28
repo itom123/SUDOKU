@@ -3,9 +3,12 @@
  * lifted link or a zoom. docs/PHONE.md has the reasons and what each browser does.
  */
 import { watch } from 'vue'
+import { t } from '../../i18n/index.ts'
 import { CONTROL } from '../motion/press.ts'
 import { APPLE } from './device.ts'
 import { session } from './session.ts'
+import { createTeller, type Start } from './spread.ts'
+import { notice, toast } from './toast.ts'
 
 const page = (): HTMLElement => document.documentElement
 /** The window is enlarged from the start for whoever has asked his phone for larger words (public/theme.js). That is no zoom. */
@@ -26,7 +29,7 @@ export function guardEdge(event: TouchEvent): void {
 }
 
 /** A finger on the glass, and the control that it has met. `alone`: no other finger was there meanwhile. */
-interface Finger { readonly at: HTMLElement | null; readonly x: number; readonly y: number; readonly since: number; alone: boolean; pressed: boolean }
+interface Finger extends Start { readonly at: HTMLElement | null; alone: boolean; pressed: boolean }
 /** What stays longer, in ms, or goes further, in px, is no press. A browser counts in much the same way. */
 const LONG = 500, FAR = 16
 /**
@@ -45,10 +48,18 @@ function countFingers(): void {
   // The pointer of a finger comes before its touch, so all fingers that are known here were there before.
   document.addEventListener('pointerdown', ({ pointerType, timeStamp }) => { if (pointerType === 'touch') for (const finger of fingers.values()) if (finger.at?.closest('.pad, .play-tools')) press(finger, timeStamp) }, true)
   document.addEventListener('touchstart', ({ touches, changedTouches, timeStamp: since }) => {
-    const there = Array.from(touches, touch => touch.identifier)
+    // Asked now, because the board has opened its close view already when the page hears that the fingers have moved.
+    const there = Array.from(touches, touch => touch.identifier), close = document.querySelector('.board-grid[data-opens], .board-scroll[data-close]') !== null
     for (const id of fingers.keys()) if (!there.includes(id)) fingers.delete(id)
-    for (const { identifier, target, clientX: x, clientY: y } of changedTouches) fingers.set(identifier, { at: controlAt(target), x, y, since, alone: true, pressed: false })
+    for (const { identifier, target, clientX: x, clientY: y } of changedTouches) fingers.set(identifier, { at: controlAt(target), x, y, since, close, alone: true, pressed: false })
     if (there.length > 1) for (const finger of fingers.values()) finger.alone = false
+  }, { capture: true, passive: true })
+  const tell = createTeller({ may: () => !page().hasAttribute('data-pinch') && !notice.value, say: () => toast(t('set.pinchWhere')) })
+  document.addEventListener('touchmove', ({ touches }) => {
+    const [one, other] = Array.from(touches)
+    if (touches.length !== 2 || !one || !other) return
+    const a = fingers.get(one.identifier), b = fingers.get(other.identifier)
+    if (a && b) tell([a, b], [{ x: one.clientX, y: one.clientY }, { x: other.clientX, y: other.clientY }])
   }, { capture: true, passive: true })
   document.addEventListener('touchend', event => {
     for (const { identifier, clientX: x, clientY: y } of event.changedTouches) {

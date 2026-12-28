@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { kindOf } from '../../src/ui/app/device.ts'
+import { createTeller, movesApart, type Place, type Start } from '../../src/ui/app/spread.ts'
 import { run } from '../../src/ui/instrument/growth.ts'
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), read = (path: string): string => readFileSync(join(root, path), 'utf8')
@@ -62,6 +63,56 @@ describe('what a finger may do', () => {
   })
   it('is no rule of the page itself: a script that forbids zoom would forbid it to those who need it as well', () => {
     expect(read('index.html')).not.toMatch(/user-scalable|maximum-scale|minimum-scale/)
+  })
+})
+
+describe('two fingers that move apart while the zoom is off', () => {
+  const start = (x: number, y: number, since = 0, close = false): Start => ({ x, y, since, close })
+  const from = [start(175, 330), start(215, 330)] as const, to = [{ x: 75, y: 330 }, { x: 315, y: 330 }] as const
+  /** A device that keeps what it is given, and one visit after the other on it. */
+  function device() {
+    const kept = new Map<string, string>(), shelf = () => ({ getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value) } })
+    return (may: () => boolean, say: () => void) => createTeller({ shelf, may, say })
+  }
+  it('are a wish to zoom, in any direction and whichever of them came first', () => {
+    expect(movesApart(from, to)).toBe(true)
+    expect(movesApart([from[1], from[0]], [to[1], to[0]])).toBe(true)
+    expect(movesApart([start(200, 300), start(220, 340, 120)], [{ x: 170, y: 240 }, { x: 250, y: 400 }])).toBe(true)
+  })
+  it('are none when they come closer, move side by side, or have hardly moved', () => {
+    const none: (readonly [Place, Place])[] = [[{ x: 190, y: 330 }, { x: 200, y: 330 }], [{ x: 175, y: 130 }, { x: 215, y: 130 }], [{ x: 167, y: 330 }, { x: 223, y: 330 }]]
+    for (const places of none) expect(movesApart(from, places)).toBe(false)
+  })
+  it('are none when they are two thumbs that play, or a hand that lies on the phone', () => {
+    // Two thumbs far from each other, which roll a little more than a press may.
+    expect(movesApart([start(80, 300), start(310, 600, 75)], [{ x: 72, y: 290 }, { x: 318, y: 610 }])).toBe(false)
+    // One of them rests, and the other one pulls.
+    expect(movesApart(from, [from[0], { x: 380, y: 330 }])).toBe(false)
+    // The hand was there long before, and slips.
+    expect(movesApart([from[0], start(215, 330, 900)], to)).toBe(false)
+  })
+  it('have their answer already where the board has a close view', () => {
+    expect(movesApart([start(175, 330, 0, true), start(215, 330, 0, true)], to)).toBe(false)
+  })
+  it('are told once where the switch is, and not again after a reload', () => {
+    const visit = device(), say = vi.fn(), first = visit(() => true, say)
+    first(from, from)
+    expect(say).toHaveBeenCalledTimes(0)
+    for (let i = 0; i < 3; i++) first(from, to)
+    visit(() => true, say)(from, to)
+    expect(say).toHaveBeenCalledTimes(1)
+  })
+  it('are told nothing while the zoom is on or another notice stands there, and then the next time counts', () => {
+    const visit = device(), say = vi.fn()
+    visit(() => false, say)(from, to)
+    expect(say).toHaveBeenCalledTimes(0)
+    visit(() => true, say)(from, to)
+    expect(say).toHaveBeenCalledTimes(1)
+  })
+  it('are told once on each visit where the browser keeps nothing', () => {
+    const say = vi.fn(), tell = createTeller({ shelf: () => { throw new Error('storage is off') }, may: () => true, say })
+    for (let i = 0; i < 3; i++) tell(from, to)
+    expect(say).toHaveBeenCalledTimes(1)
   })
 })
 

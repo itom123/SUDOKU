@@ -90,7 +90,7 @@ A second designer's screens (`docs/design/field-*.png`, code in `docs/design/fie
 - The arrows belong to the board, also while a tool has the focus. So for ears the tools are a group and no toolbar. What covers a part that has the focus takes the focus over, and gives it back.
 - One pad on the right in the wide layout, tools on the left; the setting "Swap sides" exchanges them.
 - No lives, no streak, no countdown. (A ranking exists since 27 December: see below.)
-- **A finger moves the page or turns the ring, and nothing else happens by itself:** no zoom, no marked words, no menu, no lifted link, no pull to refresh. This holds in place of "Never disable page zoom" and section 5.4 of 07. Whoever needs the zoom switches it on with `Zoom with two fingers`. [PHONE.md](PHONE.md) has the reasons, and what can still be marked and copied.
+- **A finger moves the page or turns the ring, and nothing else happens by itself:** no zoom, no marked words, no menu, no lifted link, no pull to refresh. This holds in place of "Never disable page zoom" and section 5.4 of 07. Whoever needs the zoom switches it on with `Zoom with two fingers`; the first time that two fingers try it, one notice says where. [PHONE.md](PHONE.md) has the reasons, and what can still be marked and copied.
 - **Two hands play at once.** Every press counts, in the order in which the fingers come, also while the hand that holds the phone lies on the glass.
 
 ## Modes, notes and the ranking
