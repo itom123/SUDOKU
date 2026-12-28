@@ -1,8 +1,8 @@
 <template>
-  <!-- What a pen writes, in one cell: a digit, notes in the places of the box, notes in a line, or a colour. -->
+  <!-- A digit, a pencil for both kinds of notes, or a colour. The pencil is filled and reaches from 3 to 21 both ways: a lower one leaves sign and word below the middle of their tool. -->
   <svg class="play-pen-sign" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path v-if="pen === 'digit'" d="M8 6.5L12.5 4V20M7.5 20H17.5" class="play-pen-stroke" />
-    <path v-else-if="pen === 'corner' || pen === 'centre'" d="M4 17.5L4 20L6.5 19.5L18.5 7.5L15.5 4.5L4 16ZM14 6L18 10" />
+    <path v-else-if="pen === 'corner' || pen === 'centre'" d="M3 21L4 16L14 6L18 10L8 20ZM15.5 4.5L17 3H18L21 6V7L19.5 8.5Z" />
     <template v-else><path d="M3 3h5v18h-5z" /><path d="M10 3h11v18h-11z" opacity="0.28" /></template>
   </svg>
 </template>

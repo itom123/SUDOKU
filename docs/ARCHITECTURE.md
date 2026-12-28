@@ -63,7 +63,7 @@ All bodies are JSON. Every write needs the header `Origin` equal to our own orig
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/me?zone=` | | `200 { player: { id, username, displayName }, skill }` or `200 { player: null }` |
-| `POST /api/login` | `{ identifier, password, turnstileToken }` | `200 { player: { id, username, displayName } }`; `401 invalid_credentials`; `400 check_failed`; `503 library_offline` when the shared identity service cannot answer |
+| `POST /api/login` | `{ identifier, password, turnstileToken }` | `200 { player: { id, username, displayName } }`; `401 invalid_credentials`; `400 check_failed`; `429 slow_down`; `503 library_offline` when the shared identity service cannot answer |
 | `POST /api/logout` | `{}` | `200 { ok: true }` |
 | `POST /api/sync` | `SyncRequest` | `200 SyncAnswer`; `401 signed_out` |
 | `POST /api/erase` | `{ confirm: true }` | deletes the player with all records, games and sessions; `200 { ok: true }` |

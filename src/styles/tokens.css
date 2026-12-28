@@ -36,7 +36,7 @@
   --ag-zone-money:   #e84a5f;  --ag-tint-money:   #fce9ec;   /* coral  */
   --ag-zone: var(--ag-ink);    --ag-zone-tint: var(--ag-paper-2);
 
-  --ag-own: #0f4fc4;                        /* the digits that the player has written, 7:1 on paper. Nothing else is blue */
+  --ag-own: #0f4fc4;                        /* the digits that the player has written, 7:1 on paper. Nothing else is blue, or yellow in the dark */
 
   /* signals: state only, always with a mark and a word */
   --ag-warn: #c97704;  --ag-warn-ink: #975904;  --ag-warn-soft: #feeedc;  --ag-warn-on: #000000;
