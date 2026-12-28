@@ -4,11 +4,11 @@ import { planOf } from '../../src/ui/board/geometry.ts'
 import { pointerOn, type Gesture } from '../../src/ui/board/pointer.ts'
 
 /** A board without a page: what the hand on it chooses, holds and aims at. */
-function hands(key: ShapeKey, gesture: Gesture) {
+function hands(key: ShapeKey, gesture: Gesture, opens = false) {
   const shape = SHAPES[key], plan = planOf(shape, { width: 374, height: 374, dpr: 1 }, 'whole')!, heard: [what: string, about: number | number[]][] = []
   let chosen: readonly number[] = []
   const hand = pointerOn({
-    shape: () => shape, plan: () => plan, gesture: () => gesture, opens: () => false, chosen: () => chosen, place: ({ clientX: x, clientY: y }) => ({ x, y }),
+    shape: () => shape, plan: () => plan, gesture: () => gesture, opens: () => opens, chosen: () => chosen, place: ({ clientX: x, clientY: y }) => ({ x, y }),
     choose(cells, how) { chosen = cells; heard.push([how, cells]) }, press: cell => heard.push(['press', cell]), hold: cell => heard.push(['hold', cell]), aim: cell => heard.push(['aim', cell]), open: cell => heard.push(['open', cell]),
   })
   /** The finger on the middle of a cell, or a mouse. */
@@ -136,5 +136,47 @@ describe('two hands', () => {
     hand.move(at(36)); hand.move(at(44, 2))
     hand.up(at(36)); hand.up(at(44, 2))
     expect(chosen()).toEqual([12])
+  })
+  it.each([['9', 'gather'], ['10', 'gather'], ['12', 'aim'], ['15', 'aim'], ['15', 'pan'], ['15', 'page']] as const)('thumbs that take turns choose every cell once, also when each comes before the last has gone: %s, %s', (key, gesture) => {
+    const { hand, at, heard } = hands(key, gesture), row = [0, 40, 5, 60, 22, 71], thumb = (i: number) => at(row[i]!, 1 + i % 2)
+    for (const i of row.keys()) {
+      hand.down(thumb(i))
+      vi.advanceTimersByTime(75)
+      if (i) hand.up(thumb(i - 1))
+      vi.advanceTimersByTime(175)
+    }
+    hand.up(thumb(row.length - 1))
+    // The empty choice of a small board takes the first cell back, which a digit in the hand does not hear (src/ui/play/table.ts).
+    expect(heard.flatMap(([what, about]) => (what === 'one' && (about as number[]).length ? [about] : []))).toEqual(row.map(cell => [cell]))
+  })
+  it('a finger that has looked for its small cell chooses it, also when another one comes before it lifts', () => {
+    const { hand, at, chosen } = hands('15', 'aim')
+    hand.down(at(0)); hand.move(at(31)); hand.down(at(112, 2)); hand.up(at(31))
+    expect(chosen()).toEqual([31])
+    hand.up(at(112, 2))
+    expect(chosen()).toEqual([112])
+  })
+  it('a hand that came first and rests chooses nothing when it goes, and neither does one that slides', () => {
+    const { hand, at, chosen } = hands('15', 'aim')
+    hand.down(at(100)); hand.down(at(3, 2)); hand.up(at(3, 2))
+    vi.advanceTimersByTime(700)
+    hand.beside()
+    expect(chosen()).toEqual([3])
+    hand.up(at(100))
+    expect(chosen()).toEqual([3])
+    hand.down(at(100)); hand.down(at(4, 2)); hand.move(at(103)); hand.up(at(4, 2)); hand.up(at(103))
+    expect(chosen()).toEqual([4])
+  })
+  it('a key settles the cells of both fingers on the board, and the last one stays chosen', () => {
+    const { hand, at, heard, chosen } = hands('15', 'aim')
+    hand.down(at(0)); hand.down(at(112, 2)); hand.beside()
+    expect(heard.filter(([what]) => what === 'one')).toEqual([['one', [0]], ['one', [112]]])
+    hand.up(at(0)); hand.up(at(112, 2))
+    expect(chosen()).toEqual([112])
+  })
+  it('two fingers that spread open the close view and choose nothing, also when the first one stands still', () => {
+    const { hand, at, heard } = hands('15', 'aim', true)
+    hand.down(at(110)); hand.down(at(112, 2)); hand.move(at(116, 2)); hand.up(at(110)); hand.up(at(116, 2))
+    expect(heard.map(([what]) => what)).toEqual(['aim', 'aim', 'open'])
   })
 })
