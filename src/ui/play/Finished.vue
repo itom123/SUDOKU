@@ -13,7 +13,7 @@
         <button v-if="hearing === 'offer'" type="button" class="text-button" @click="hear"><Icon name="sound" :size="20" />{{ t('done.hear') }}</button>
         <template v-else><span class="ink-slip" role="alert">{{ t('done.keepSound') }}</span><button type="button" class="text-button" @click="keep(true)">{{ t('done.yes') }}</button><button type="button" class="text-button" @click="keep(false)">{{ t('done.no') }}</button></template>
       </p>
-      <p v-else-if="offered" class="play-done-hear"><button type="button" class="text-button" @click="whole"><Icon name="expand" :size="20" />{{ t('set.full') }}</button></p>
+      <p v-else-if="offered" class="play-done-hear"><button type="button" class="text-button" @click="whole"><Icon name="expand" :size="20" flush="left" />{{ t('set.full') }}</button></p>
     </div>
     <h1 ref="title" class="play-done-time" tabindex="-1"><span class="sr-only">{{ t('done.spoken', { board: listed(id, name), time }) }}</span><span class="ink-big" :data-edge="edges ? 'left' : undefined" :style="bearings(time)" aria-hidden="true">{{ time }}</span></h1>
     <div class="play-done-twins" :style="{ '--parts': twins.length }"><p v-for="(twin, i) in twins" :key="twin.word" :data-side="sideOf(i, twins.length)"><b>{{ twin.value }}</b><span>{{ twin.word }}</span></p></div>

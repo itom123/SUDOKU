@@ -1,7 +1,7 @@
 <template>
   <!-- What the next sign will be: a digit, a note in the corner or in the middle, a colour. -->
   <Segments class="play-pens" bare :model-value="pen" :label="t('pen.all')" :options="pens" @update:model-value="$emit('pen', $event)">
-    <template #default="{ option }"><span class="play-tool-face"><PenSign :pen="option.value" :shape="shape" /><span>{{ option.label }}</span></span></template>
+    <template #default="{ option }"><span class="play-tool-face"><PenSign :pen="option.value" /><span>{{ option.label }}</span></span></template>
   </Segments>
 </template>
 <script setup lang="ts">

@@ -39,20 +39,22 @@ tools/             generators and checks
 tests/             unit tests (vitest)      e2e/  browser tests (Playwright)
 ```
 
-## Accounts
+## Accounts and product access
 
-Players sign in with the account they already have at `library.a-v-a-n-t-g-a-r-d-e.com`, a separate service that is **never changed, configured or restarted from here**. We are an ordinary client of its public sign-in endpoint:
+All products use one shared identity provider. Sudoku is an ordinary client of its public sign-in endpoint; it does not create, copy or own the account database. Its `players` table is only a product projection keyed by the provider's stable identity id, and holds Sudoku progress, records and settings.
 
-1. The browser shows the library's own Turnstile check (site key `0x4AAAAAAG6-qNz8Qh34-9zc`; its widget accepts our subdomain) and sends `{ identifier, password, turnstileToken }` to our Worker.
-2. The Worker calls `GET {LIBRARY}/api/v2/auth/csrf` (sets cookie `babel_csrf`), then `POST {LIBRARY}/api/v2/auth/login` with that cookie, the header `X-CSRF-Token` and `{ identifier, password, turnstile_token }`.
-   Answers: `200 { ok, role, user: { id, username, email, displayName, role, status, ... } }` with a session cookie; `401 { error: { code: "invalid_credentials" } }`; `400` when Turnstile was refused; `5xx` or no answer when the library is offline.
-3. On success the Worker calls `POST {LIBRARY}/api/v2/auth/logout` with the received cookies, so no library session stays open. If that fails it is ignored.
-4. The Worker keeps `id`, `username` and `displayName` only. **It never stores or logs the password, the e-mail address, the role or the library's cookies.**
+The provider authenticates the person and owns the shared account lifecycle. Each product owns its own entitlements: an active shared account has the open Sudoku entitlement, while locked products or features can require a separate application or waitlist approval. A future product must check its own entitlement with the identity provider; it must not infer access from a Sudoku player row or duplicate account data here.
+
+1. The browser shows the identity provider's Turnstile check (site key `0x4AAAAAAG6-qNz8Qh34-9zc`; its widget accepts our subdomain) and sends `{ identifier, password, turnstileToken }` to our Worker.
+2. The Worker calls the provider's CSRF endpoint, then its login endpoint with the CSRF cookie, the header `X-CSRF-Token` and `{ identifier, password, turnstile_token }`.
+   Answers: `200 { ok, user: { id, username, email, displayName, ... } }` with a session cookie; `401 { error: { code: "invalid_credentials" } }`; `400` when Turnstile was refused; `5xx` or no answer when the identity service is offline.
+3. On success the Worker calls the provider's logout endpoint with the received cookies, so no provider session stays open. If that fails it is ignored.
+4. The Worker keeps the stable identity id, username and display name only. **It never stores or logs the password, the e-mail address, provider roles or provider cookies.**
 5. The Worker opens its own session (random 32 bytes, only the SHA-256 is stored), cookie `__Host-ag_sudoku`, HttpOnly, Secure, SameSite=Lax, 30 days sliding, 180 days at most.
 
-After sign-in the game needs the library no more: play and saves go on when that server is off. New accounts are made at the library (it works by invitation), so the sign-in sheet links to `https://library.a-v-a-n-t-g-a-r-d-e.com/waitlist` and `/forgot-password`.
+After sign-in the game needs the identity service no more: play and saves go on when it is off. Account creation and password recovery belong to the shared account service, not to Sudoku. Sudoku does not show the provider's host name or a waitlist for its open game.
 
-**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. An iPhone may bring the cookie along and nothing else ([PHONE.md](PHONE.md)): there the server is asked first who that is, for a second at most. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player who is signed in goes on without a network. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
+**Without an account** nobody plays. The sign-in opens at once, one time in each tab, and can be closed to look round. An iPhone may bring the cookie along and nothing else ([PHONE.md](PHONE.md)): there the server is asked first who that is, for a second at most. Over a board it opens again, also when a session has ended, and whoever closes it there goes home (`src/ui/account/gate.ts`). This is a rule of the interface: the boards are public files. A player is free to play as soon as they have an active shared account. Browsers may still hold progress of a guest from before: at the first sign-in it is merged into the account and the guest store is emptied. Signing out removes the account's data from the browser.
 
 ## Server contract
 
@@ -61,7 +63,7 @@ All bodies are JSON. Every write needs the header `Origin` equal to our own orig
 | Route | Body | Answer |
 |---|---|---|
 | `GET /api/me?zone=` | | `200 { player: { id, username, displayName }, skill }` or `200 { player: null }` |
-| `POST /api/login` | `{ identifier, password, turnstileToken }` | `200 { player }`; `401 invalid_credentials`; `400 check_failed`; `429 slow_down`; `503 library_offline` |
+| `POST /api/login` | `{ identifier, password, turnstileToken }` | `200 { player: { id, username, displayName } }`; `401 invalid_credentials`; `400 check_failed`; `429 slow_down`; `503 library_offline` when the shared identity service cannot answer |
 | `POST /api/logout` | `{}` | `200 { ok: true }` |
 | `POST /api/sync` | `SyncRequest` | `200 SyncAnswer`; `401 signed_out` |
 | `POST /api/erase` | `{ confirm: true }` | deletes the player with all records, games and sessions; `200 { ok: true }` |

@@ -52,7 +52,7 @@ export function boardOf(stage: string): ServerBoard {
 
 /** What `join` gives a player as his number. */
 export const idOf = (name: string): string => `id-of-${name}`
-/** Everything the server touches, in this process: a database, a library, a clock that the test turns, and the lines it logged. */
+/** Everything the server touches in this process: a database, the shared identity service, a clock that the test turns, and the lines it logged. */
 export async function openWorld({ signIns = 1000, signInsByName = 1000, pause, ...options }: AppOptions & { signIns?: number; signInsByName?: number; pause?: () => Promise<unknown> } = {}) {
   const library = await startLibrary(), db = openD1(':memory:', pause), lines: string[] = []
   const clock = { now: Date.UTC(2027, 0, 4, 12) }

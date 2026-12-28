@@ -13,9 +13,9 @@ export interface AppOptions {
   local?: boolean
   /** The time for everything that is stored. */
   now?: () => number
-  /** How long one call to the library may take. */
+  /** How long one call to the shared identity service may take. */
   patience?: number
-  /** A wrong password is answered on a beat of this length. The library is faster when it does not know the name at all, and this hides it. */
+  /** A wrong password is answered on a beat of this length. The identity service is faster when it does not know the name at all, and this hides it. */
   beat?: number
   log?: (line: string) => void
 }

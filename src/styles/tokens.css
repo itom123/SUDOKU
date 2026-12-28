@@ -36,7 +36,7 @@
   --ag-zone-money:   #e84a5f;  --ag-tint-money:   #fce9ec;   /* coral  */
   --ag-zone: var(--ag-ink);    --ag-zone-tint: var(--ag-paper-2);
 
-  --ag-own: #0f4fc4;                        /* the digits that the player has written, 7:1 on paper. Nothing else is blue */
+  --ag-own: #0f4fc4;                        /* the digits that the player has written, 7:1 on paper. Nothing else is blue, or yellow in the dark */
 
   /* signals: state only, always with a mark and a word */
   --ag-warn: #c97704;  --ag-warn-ink: #975904;  --ag-warn-soft: #feeedc;  --ag-warn-on: #000000;
@@ -123,7 +123,7 @@
   --ag-zone-apps:    #dc8227;  --ag-tint-apps:    #231506;
   --ag-zone-observe: #8a6cbb;  --ag-tint-observe: #16111e;
   --ag-zone-money:   #e84a5f;  --ag-tint-money:   #250c0f;
-  --ag-own: #82b1ff;
+  --ag-own: #ffe45c;
   --ag-warn: #f9a03f;  --ag-warn-ink: #f9a03f;  --ag-warn-soft: #37230e;  --ag-warn-on: #000000;
   --ag-crit: #e84a5f;  --ag-crit-ink: #ff6575;  --ag-crit-soft: #331015;  --ag-crit-on: #000000;
   --ag-good: #2a9d8f;  --ag-good-ink: #2a9d8f;  --ag-good-soft: #09231f;
@@ -132,7 +132,7 @@
 @media (prefers-contrast: more) {
   :root { --ag-ink-2-share: 90%;  --ag-ink-3-share: 80%;  --ag-ink-off-share: 57%;  --ag-rule-soft-share: 57%;
     --ag-paper-2: #ebebeb;  --ag-hover: #dedede;  --ag-selected: #cfcfcf;  --ag-active: #a8a8a8;  --ag-ink-hover: #333333;  --ag-own: #003399; }
-  html.dark { --ag-paper-2: #1f1f1f;  --ag-hover: #303030;  --ag-selected: #404040;  --ag-active: #5c5c5c;  --ag-ink-hover: #d6d6d6;  --ag-own: #b3d0ff; }
+  html.dark { --ag-paper-2: #1f1f1f;  --ag-hover: #303030;  --ag-selected: #404040;  --ag-active: #5c5c5c;  --ag-ink-hover: #d6d6d6;  --ag-own: #fff06a; }
 }
 @media (prefers-reduced-motion: reduce) { :root { --ag-fast-01: 0ms; --ag-fast-02: 0ms; --ag-moderate-01: 0ms; --ag-moderate-02: 0ms; --ag-slow-01: 0ms; --ag-slow-02: 0ms; } }
 

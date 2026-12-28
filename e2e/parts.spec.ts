@@ -223,6 +223,18 @@ test('every sign is as wide as its ink, so that none is cut at the edge on which
   expect(wrong).toEqual([])
 })
 
+test('the sign for playing again stands in the middle of its frame, because its button holds nothing else', async ({ page }) => {
+  const [x, y] = await page.evaluate(d => {
+    const drawing = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), path = drawing.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'))
+    path.setAttribute('d', d)
+    const box = path.getBBox()
+    return [box.x + box.width / 2, box.y + box.height / 2] as const
+  }, iconPaths.refresh)
+  // The frame reaches from 2 to 22, and is drawn with one pixel for a unit
+  expect(Math.abs(x - 12)).toBeLessThan(0.5)
+  expect(Math.abs(y - 12)).toBeLessThan(0.5)
+})
+
 test('the choices of a sheet are twins, and no word touches the edge of its block', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const { value: locale } of LOCALES) {

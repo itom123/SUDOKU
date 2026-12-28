@@ -30,7 +30,7 @@
     { "name": "SIGN_IN_NAME", "namespace_id": "2702", "simple": { "limit": 30, "period": 60 } }
   ],
 
-  // The accounts live here. The Worker is an ordinary client of its public sign-in.
+  // The shared identity service. Sudoku is an ordinary client of its public sign-in.
   "vars": { "LIBRARY_ORIGIN": "https://library.a-v-a-n-t-g-a-r-d-e.com" },
 
   // Only the lines that the Worker writes itself are kept. Bodies never are; without invocation logs, neither are

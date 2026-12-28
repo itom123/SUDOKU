@@ -1,6 +1,6 @@
-/** Cloudflare Turnstile, the check that the library asks for at sign-in. The script is loaded when the sheet opens, never before. */
+/** Cloudflare Turnstile, the check that the shared identity service asks for at sign-in. The script is loaded when the sheet opens, never before. */
 const SOURCE = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-/** The library's key; its widget accepts our host. */
+/** The shared identity service's key; its widget accepts our host. */
 export const SITE_KEY = '0x4AAAAAAG6-qNz8Qh34-9zc'
 
 export interface Options {

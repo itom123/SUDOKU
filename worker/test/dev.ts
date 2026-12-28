@@ -1,6 +1,6 @@
 /**
  * The whole game on this computer: the built pages from ./dist with their headers, the real server code over a SQLite
- * file, and a library with test accounts. Nothing here talks to Cloudflare or to the real library.
+ * file, and a fake library with test accounts. Nothing here talks to Cloudflare or to the real library.
  *
  *   node worker/test/dev.ts [--port 8788] [--dist ./dist] [--file game.sqlite] [--library-port 8789]
  */
@@ -98,6 +98,6 @@ if (import.meta.main) {
     ...(values.port && { port: Number(values.port) }), ...(values.dist && { dist: values.dist }), ...(values.file && { file: values.file }),
     ...(values['library-port'] && { libraryPort: Number(values['library-port']) }),
   })
-  console.log(`Sudoku on ${dev.origin}, fake library on ${dev.library.origin}, Turnstile token "ok"`)
+  console.log(`Sudoku on ${dev.origin}, fake identity service on ${dev.library.origin}, Turnstile token "ok"`)
   for (const { username, password } of [ADA, GRACE]) console.log(`  ${username} / ${password}`)
 }

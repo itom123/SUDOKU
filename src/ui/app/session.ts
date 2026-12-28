@@ -327,7 +327,7 @@ export function createSession({ shelf = () => localStorage, api = server, page, 
     signOut: async (anyway = false, wanted?: () => boolean): Promise<Refusal | 'unsaved' | 'called-off' | null> => (await running()).signOut(anyway, wanted),
     /** Whether something here has not reached the account yet. */
     isBehind: (): boolean => engine?.isBehind() ?? false,
-    /** Deletes everything stored for the player here, on the server and in this browser. Null when it worked. The library account stays. */
+    /** Deletes everything stored for the player here, on the server and in this browser. Null when it worked. The shared account stays. */
     async erase(): Promise<Refusal | null> {
       if (player.value) return (await running()).erase()
       handOver(null, false)

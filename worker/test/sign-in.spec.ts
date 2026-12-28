@@ -85,7 +85,7 @@ describe('a refused sign-in', () => {
   it('takes as long for an unknown name as for a wrong password', async () => {
     await world.close()
     world = await openWorld({ beat: 400 })
-    // The real library checks a password in about 0.1 s and refuses an unknown name at once.
+    // The shared identity service checks a password in about 0.1 s and refuses an unknown name at once.
     world.library.instead.login = (request, response) => {
       const wait = request.headers['x-slow'] ? 0 : world.library.calls.at(-1)!.body.includes('"ada"') ? 120 : 0
       setTimeout(() => send(response, 401, { error: { code: 'invalid_credentials' } }), wait)

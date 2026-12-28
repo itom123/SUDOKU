@@ -5,7 +5,7 @@
     <p v-if="begin && !past && !future" class="play-tools-begin" :data-tight="Boolean(zoom) || undefined">{{ begin }}</p>
     <Tape v-else :past="past" :future="future" @turn="$emit('turn', $event)" />
     <Tool :word="t('tool.erase')" @click="$emit('erase')"><Icon name="erase" :size="24" /></Tool>
-    <Tool v-if="!wide && notes" :word="t(takes === 'corner' ? 'tool.notes' : `pen.${takes}`)" :on="pen !== 'digit'" :aria-pressed="pen !== 'digit'" aria-haspopup="true" :aria-expanded="choosing" @pointerdown="long.down($event, open)" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @contextmenu.prevent="choosing = true" @click.capture="long.click" @click="$emit('notes'); land()"><PenSign :pen="takes" :shape="shape" /></Tool>
+    <Tool v-if="!wide && notes" :word="t(takes === 'corner' ? 'tool.notes' : `pen.${takes}`)" :on="pen !== 'digit'" :aria-pressed="pen !== 'digit'" aria-haspopup="true" :aria-expanded="choosing" @pointerdown="long.down($event, open)" @pointermove="long.move" @pointerup="long.rest" @pointercancel="long.rest" @contextmenu.prevent="choosing = true" @click.capture="long.click" @click="$emit('notes'); land()"><PenSign :pen="takes" /></Tool>
     <Tool v-else-if="!wide" :word="t('tool.redo')" :aria-disabled="!future || undefined" @click="$emit('turn', 1)"><Icon name="redo" :size="24" /></Tool>
     <Tool :word="t('tool.hint')" :on="hinted" :aria-pressed="hinted" @click="$emit('hint')"><Icon name="lightbulb" :size="24" /></Tool>
     <Tool v-if="zoom" :word="t('tool.zoom')" :on="zoom === 'close'" :aria-pressed="zoom === 'close'" @click="$emit('zoom'); land()"><Icon name="zoom" :size="24" /></Tool>
