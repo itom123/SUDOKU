@@ -13,7 +13,8 @@ export const ADA: FakeUser = { id: 'usr_ada', username: 'ada', email: 'ada@examp
 export const GRACE: FakeUser = { id: 'usr_grace', username: 'grace', email: 'grace@example.org', displayName: 'Grace Hopper', password: 'nanoseconds-of-wire', status: 'active' }
 export const CLOSED: FakeUser = { id: 'usr_closed', username: 'closed', email: 'closed@example.org', displayName: 'Closed Account', password: 'no-longer-valid', status: 'suspended' }
 
-type Step = 'csrf' | 'login' | 'logout'
+export const ACCOUNT_CODE = '12345678'
+type Step = 'csrf' | 'login' | 'logout' | 'account/start' | 'account/finish'
 type Answer = (request: IncomingMessage, response: ServerResponse) => void
 export interface FakeLibrary {
   origin: string
@@ -41,6 +42,9 @@ const fail = (response: ServerResponse, status: number, code: string, message: s
 export async function startLibrary({ port = 0, users = [ADA, GRACE, CLOSED], passwordTime = 0 } = {}): Promise<FakeLibrary> {
   const calls: FakeLibrary['calls'] = [], sessions = new Set<string>(), instead: FakeLibrary['instead'] = {}
 
+  const pending = new Set<string>()
+  users = users.map(user => ({ ...user }))
+
   async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const step = (request.url ?? '').replace('/api/v2/auth/', '') as Step, method = request.method ?? '', cookies = cookiesOf(request)
     const body = await text(request)
@@ -55,6 +59,26 @@ export async function startLibrary({ port = 0, users = [ADA, GRACE, CLOSED], pas
     }
     if (method !== 'GET' && (!cookies.get('babel_csrf') || cookies.get('babel_csrf') !== request.headers['x-csrf-token']))
       return fail(response, 403, 'forbidden', 'Your session token was missing or out of date. Refresh and try again.')
+    if (method === 'POST' && (step === 'account/start' || step === 'account/finish')) {
+      const { purpose, email, turnstile_token, code, username, password } = JSON.parse(body)
+      const address = email.toLowerCase(), key = `${purpose}:${address}`
+      const user = users.find(one => one.email === address)
+      if (step === 'account/start') {
+        if (turnstile_token !== 'ok') return fail(response, 400, 'check_failed', 'Check failed.')
+        if (purpose === 'register' ? !user : user?.status === 'active') pending.add(key)
+        return send(response, 202, { ok: true })
+      }
+      if (!pending.has(key) || code !== ACCOUNT_CODE) return fail(response, 400, 'invalid_code', 'Wrong code.')
+      if (password.length < 12 || password.length > 128) return fail(response, 400, 'weak_password', 'Short password.')
+      if (purpose === 'register' ? !!user : !user) return fail(response, 400, 'invalid_code', 'Wrong code.')
+      if (user) user.password = password
+      else {
+        if (users.some(one => one.username === username)) return fail(response, 409, 'username_taken', 'Name in use.')
+        users.push({ id: token(16), username, email: address, displayName: username, password, status: 'active' })
+      }
+      pending.delete(key)
+      return send(response, 200, { ok: true })
+    }
     if (method === 'POST' && step === 'login') {
       const { identifier = '', password = '', turnstile_token = '' } = JSON.parse(body) as { [field: string]: unknown }
       if (turnstile_token !== 'ok') return fail(response, 400, 'invalid_request', 'Please complete the Cloudflare verification and try again.')

@@ -100,7 +100,7 @@ The other tools say at their top how they are used.
 
 ## Accounts
 
-Players sign in with the shared account used by the AG products. Sudoku only uses the public sign-in, keeps no password or e-mail address, and does not copy the account database. An active shared account can play Sudoku for free; locked products and features keep their own application or waitlist rules. Without an account one can look round, but not play.
+Players sign in with the shared account used by the AG products. Sudoku uses the public sign-in, registration and recovery endpoints, keeps no password or e-mail address, and does not copy the account database. An active shared account can play Sudoku for free; locked products and features keep their own application or waitlist rules. Without an account one can look round, but not play.
 
 ## Notices
 

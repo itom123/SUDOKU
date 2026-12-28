@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ADA, CLOSED, GRACE, send } from './fake-library.ts'
+import { ACCOUNT_CODE, ADA, CLOSED, GRACE, send } from './fake-library.ts'
 import { browser } from './local.ts'
 import { codeOf, openWorld, ORIGIN, playerOf, type World } from './world.ts'
 
@@ -9,6 +9,70 @@ beforeEach(async () => { world = await openWorld() })
 afterEach(() => world.close())
 
 const login = (more: object = {}, at = world.browser()) => at.post('/api/login', { identifier: 'ada', password: ADA.password, turnstileToken: 'ok', ...more })
+
+describe('registration and password recovery', () => {
+  const start = '/api/account/start', finish = '/api/account/finish'
+  const register = { email: 'new@example.org', purpose: 'register' }
+  const first = { ...register, turnstileToken: 'ok' }
+  const last = { ...register, code: ACCOUNT_CODE, password: '  new password ', username: 'new' }
+
+  it.each(['register', 'recover'])('%s needs a separate sign-in', async purpose => {
+    const at = world.browser(), email = purpose === 'register' ? register.email : ADA.email
+    const body = { email, purpose, code: ACCOUNT_CODE, password: last.password, ...(purpose === 'register' && { username: last.username }) }
+    const begun = await at.post(start, { ...first, email, purpose, password: 'ignored', turnstile_token: 'ignored' })
+    expect(begun.status).toBe(202)
+    expect(await begun.json()).toEqual({ ok: true })
+    const done = await at.post(finish, { ...body, role: 'ignored', turnstileToken: 'ignored' })
+    expect(done.status).toBe(200)
+    expect(await done.json()).toEqual({ ok: true })
+    expect(world.library.calls.map(call => call.step)).toEqual(['csrf', 'account/start', 'csrf', 'account/finish'])
+    expect(JSON.parse(world.library.calls[1]!.body)).toEqual({ email, purpose, turnstile_token: 'ok' })
+    expect(JSON.parse(world.library.calls[3]!.body)).toEqual(body)
+    expect(at.jar.size).toBe(0)
+    expect(await playerOf(at)).toBeNull()
+    expect(world.library.sessions.size).toBe(0)
+    expect(world.rows('SELECT * FROM players')).toEqual([])
+    expect((await login({ identifier: email, password: last.password }, at)).status).toBe(200)
+  })
+
+  it('refuses other origins, missing fields and malformed codes before any call', async () => {
+    const at = world.browser()
+    for (const [path, body] of [[start, first], [finish, last]] as const) {
+      expect((await at.post(path, body, { Origin: 'https://elsewhere.test' })).status).toBe(403)
+      expect((await at.get(path)).status).toBe(405)
+    }
+    for (const more of [{ email: 'no' }, { purpose: 'reset' }, { turnstileToken: '' }])
+      expect(await codeOf(await at.post(start, { ...first, ...more }))).toEqual([400, 'bad_request'])
+    for (const more of [{ code: '1234567' }, { code: '123456789' }, { code: 12345678 }, { code: '1234567a' }, { username: undefined }, { username: ' ' }, { password: [] }])
+      expect(await codeOf(await at.post(finish, { ...last, ...more }))).toEqual([400, 'bad_request'])
+    expect(world.library.calls).toEqual([])
+  })
+
+  it('returns only safe errors and keeps leading zeroes', async () => {
+    const at = world.browser()
+    expect(await codeOf(await at.post(start, { ...first, turnstileToken: 'wrong' }))).toEqual([400, 'check_failed'])
+    await at.post(start, first)
+    expect(await codeOf(await at.post(finish, { ...last, code: '01234567' }))).toEqual([400, 'invalid_code'])
+    expect(JSON.parse(world.library.calls.at(-1)!.body).code).toBe('01234567')
+    expect(await codeOf(await at.post(finish, { ...last, password: 'short' }))).toEqual([400, 'weak_password'])
+    expect(await codeOf(await at.post(finish, { ...last, username: ADA.username }))).toEqual([409, 'username_taken'])
+    world.library.instead['account/finish'] = (_, response) => send(response, 400, { error: { code: last.password, message: last } })
+    const answer = await at.post(finish, last)
+    expect(answer.status).toBe(503)
+    expect(await answer.json()).toEqual({ error: { code: 'library_offline' } })
+    for (const secret of [last.email, last.password, ACCOUNT_CODE]) expect(world.everything() + world.lines.join()).not.toContain(secret)
+  })
+
+  it('shares both limits with sign-in', async () => {
+    await world.close()
+    world = await openWorld({ signIns: 1, signInsByName: 1 })
+    const at = world.browser()
+    await at.post(start, first)
+    expect(await codeOf(await at.post(finish, { ...last, email: ADA.email }))).toEqual([429, 'slow_down'])
+    expect(await codeOf(await login({ identifier: last.email.toUpperCase() }, world.browser('198.51.100.2')))).toEqual([429, 'slow_down'])
+    expect(world.library.calls).toHaveLength(2)
+  })
+})
 
 describe('a good sign-in', () => {
   it('answers with the player and opens our own session', async () => {

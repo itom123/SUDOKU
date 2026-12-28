@@ -12,7 +12,15 @@ export type { LoginRequest, Player, SavedGame, SentGame, Settings, StageRecord, 
  * Everywhere else: `signed_out`.
  */
 export type Refusal = 'offline' | 'server_error' | 'invalid_credentials' | 'check_failed' | 'slow_down' | 'library_offline' | 'signed_out'
-export type Answer<T> = { ok: true; value: T } | { ok: false; code: Refusal }
+export type Answer<T, E = Refusal> = { ok: true; value: T } | { ok: false; code: E }
+
+export type Purpose = 'register' | 'recover'
+type AccountError = 'invalid_code' | 'weak_password' | 'username_taken' | 'bad_request'
+type Details = { email: string; purpose: Purpose }
+interface AccountApi {
+  startAccount(request: Details & { turnstileToken: string }): Promise<Answer<true, Refusal | AccountError>>
+  finishAccount(request: Details & { code: string; password: string; username?: string }): Promise<Answer<true, Refusal | AccountError>>
+}
 
 export interface Api {
   me(): Promise<Answer<Player | null>>
@@ -34,13 +42,15 @@ export const zoneHere = (now = new Date()): number => Math.min(840, Math.max(-72
 export const KEEPALIVE = 60_000
 const KNOWN: readonly string[] = ['invalid_credentials', 'check_failed', 'slow_down', 'library_offline', 'signed_out'] satisfies Refusal[]
 
+const ACCOUNT: readonly AccountError[] = ['invalid_code', 'weak_password', 'username_taken', 'bad_request']
+
 type Body = { [field: string]: unknown } | null
 const isPlayer = (value: unknown): value is Player => typeof value === 'object' && value !== null && typeof (value as Player).id === 'string'
 const isAnswer = (body: Body): boolean => Number.isSafeInteger(body?.cursor) && [body?.records, body?.games, body?.conflicts].every(Array.isArray)
 
-export function createApi(send: typeof fetch = (...request) => fetch(...request)): Api {
+export function createApi(send: typeof fetch = (...request) => fetch(...request)): Api & AccountApi {
   /** `read` gives the value of a good answer, or undefined when it is not what was agreed. */
-  async function call<T>(path: string, seconds: number, read: (body: Body) => T | undefined, body?: object, leaving = false): Promise<Answer<T>> {
+  async function call<T, E extends string = never>(path: string, seconds: number, read: (body: Body) => T | undefined, body?: object, leaving = false, extra: readonly E[] = []): Promise<Answer<T, Refusal | E>> {
     const text = body && JSON.stringify(body)
     let response: Response, answer: Body
     try {
@@ -53,6 +63,7 @@ export function createApi(send: typeof fetch = (...request) => fetch(...request)
     const value = response.ok ? read(answer) : undefined
     if (value !== undefined) return { ok: true, value }
     const code = (answer?.error as { code?: unknown } | undefined)?.code
+    if (!response.ok && extra.includes(code as E)) return { ok: false, code: code as E }
     return { ok: false, code: !response.ok && KNOWN.includes(code as string) ? code as Refusal : 'server_error' }
   }
   const done = (body: Body) => (body?.ok === true ? true : undefined)
@@ -60,9 +71,11 @@ export function createApi(send: typeof fetch = (...request) => fetch(...request)
     me: () => call('me', 15, body => (isPlayer(body?.player) || body?.player === null ? body.player : undefined)),
     // The library gets ten seconds for each of two calls, and a refusal waits for its beat.
     login: request => call('login', 30, body => (isPlayer(body?.player) ? body.player : undefined), request),
+    startAccount: request => call('account/start', 30, done, request, false, ACCOUNT),
+    finishAccount: request => call('account/finish', 30, done, request, false, ACCOUNT),
     logout: () => call('logout', 15, done, {}),
     sync: (request, leaving) => call('sync', 20, body => (isAnswer(body) ? body as unknown as SyncAnswer : undefined), request, leaving),
     erase: player => call('erase', 15, done, { confirm: true, player }),
   }
 }
-export const api: Api = createApi()
+export const api = createApi()

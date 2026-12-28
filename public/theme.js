@@ -62,4 +62,4 @@ addEventListener('error', function (event) {
     link.rel = 'preload'; link.as = 'font'; link.type = 'font/woff2'; link.crossOrigin = ''; link.href = href
     document.head.appendChild(link)
   })
-})({ en: ['/fonts/jetbrains-mono-digits.woff2?db43eb56'], zh: ['/fonts/ag-han-names.woff2?a7ed8217', '/fonts/ag-han.woff2?11e44d08', '/fonts/jetbrains-mono-digits.woff2?db43eb56'], ko: ['/fonts/ag-hangul-names.woff2?1e0a797b', '/fonts/ag-hangul.woff2?f6c02312', '/fonts/jetbrains-mono-digits.woff2?db43eb56'] })
+})({ en: ['/fonts/jetbrains-mono-digits.woff2?db43eb56'], zh: ['/fonts/ag-han-names.woff2?a7ed8217', '/fonts/ag-han.woff2?7b862676', '/fonts/jetbrains-mono-digits.woff2?db43eb56'], ko: ['/fonts/ag-hangul-names.woff2?1e0a797b', '/fonts/ag-hangul.woff2?0307eba2', '/fonts/jetbrains-mono-digits.woff2?db43eb56'] })

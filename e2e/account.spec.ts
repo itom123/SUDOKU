@@ -56,6 +56,56 @@ test.describe('whoever comes without an account', () => {
     await solve(page, '1-1', 1)
     expect((await readBoard(page)).slice(0, 9)).toBe(boardOf('1-1').solution.slice(0, 9))
   })
+  for (const purpose of ['register', 'recover'] as const) test(`${purpose} checks the e-mail and returns to sign-in without a session`, async ({ page, allow, baseURL }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 480 })
+    const register = purpose === 'register', username = `u_${randomUUID().slice(0, 8)}`
+    const email = `${username}@example.org`, code = '12345678', password = 'a new password for play'
+    const sent: unknown[] = []
+    allow(/400/)
+    if (!register) {
+      const origin = new URL(baseURL!).origin
+      const post = (step: string, data: object) => page.request.post(`/api/account/${step}`, { headers: { Origin: origin }, data })
+      expect((await post('start', { email, purpose: 'register', turnstileToken: 'ok' })).status()).toBe(202)
+      expect((await post('finish', { email, purpose: 'register', username, password: 'original password', code })).status()).toBe(200)
+    }
+    page.on('request', request => {
+      const url = new URL(request.url())
+      if (url.pathname.startsWith('/api/account/')) sent.push([url.origin === new URL(page.url()).origin, request.method(), url.pathname, request.postDataJSON()])
+    })
+    await open(page, '/')
+    const sheet = page.getByRole('dialog'), submit = sheet.locator('button[type=submit]'), secret = sheet.locator('input[name=password]')
+    await secret.fill('not the new password')
+    await sheet.getByRole('button', { name: register ? 'Create account' : 'Forgot password?' }).click()
+    await sheet.getByLabel('E-mail', { exact: true }).fill(email)
+    await submit.click()
+    const field = sheet.getByLabel('E-mail code')
+    await expect(field).toHaveAttribute('autocomplete', 'one-time-code')
+    await expect(secret).toHaveValue('')
+    await field.fill('11111111')
+    if (register) {
+      const user = sheet.getByLabel('User name', { exact: true })
+      await user.fill('Bad Name')
+      await submit.click()
+      await expect(user).toHaveAttribute('aria-invalid', 'true')
+      await user.fill(username)
+    } else await expect(sheet.locator('input[name=username]')).toHaveCount(0)
+    await secret.fill(password)
+    await submit.click()
+    await expect(sheet.getByRole('alert')).toContainText('Check the code')
+    await field.fill(code)
+    await submit.click()
+    await expect(sheet).toHaveAccessibleName('Sign in')
+    await expect(sheet.locator('input[name=username]')).toHaveValue(register ? username : email)
+    await expect(secret).toHaveValue('')
+    await expect(secret).toHaveAttribute('type', 'password')
+    const details = { email, purpose, password, ...(register && { username }) }
+    expect(sent).toEqual([
+      [true, 'POST', '/api/account/start', { email, purpose, turnstileToken: 'ok' }],
+      [true, 'POST', '/api/account/finish', { ...details, code: '11111111' }],
+      [true, 'POST', '/api/account/finish', { ...details, code }],
+    ])
+  })
   test('is asked by a board that is opened by hand as well', async ({ page }) => {
     await open(page, '/')
     await page.keyboard.press('Escape')

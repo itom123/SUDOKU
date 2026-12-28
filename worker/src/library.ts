@@ -1,5 +1,5 @@
 import { parse, readBytes } from './http.ts'
-import type { LoginRequest } from './wire.ts'
+import type { AccountRequest, LoginRequest } from './wire.ts'
 
 /** All we keep of an account. */
 export interface LibraryUser { id: string; username: string; displayName: string }
@@ -20,14 +20,10 @@ function readUser(body: unknown): LibraryUser | null {
   return { id, username: clip(username), displayName: clip(typeof displayName === 'string' && displayName.trim() ? displayName : username) }
 }
 
-/**
- * Asks the shared identity provider whether name and password are right. The provider then has a session of its own for us; `later` gets the
- * call that closes it. Nothing that passes through here is kept or logged, except the user that comes back.
- *
- * `visitor` is the address of the player. Said in X-Real-IP, the identity service hands it to its check as CF-Connecting-IP. The
- * identity service needs it for its check, so nothing may depend on what Cloudflare would put there by itself.
- */
-export async function askLibrary(origin: string, { identifier, password, turnstileToken }: LoginRequest, visitor: string, patience: number, later: (task: Promise<unknown>) => void): Promise<SignIn> {
+type Later = (task: Promise<unknown>) => void
+
+/** Each request gets its own CSRF cookie. Close any session the library opens, even if the answer is no use. */
+async function post(origin: string, visitor: string, patience: number, later: Later, path: string, payload: object) {
   const cookies = new Map<string, string>()
 
   /** One call with the cookies so far; null when no answer came in time. A redirect is not followed: it would carry the password elsewhere. */
@@ -54,18 +50,44 @@ export async function askLibrary(origin: string, { identifier, password, turnsti
       return { status: response.status, body: bytes && parse(bytes) }
     } catch { return null }
   }
-  const offline = (step: string, answer: Answer | null): SignIn => ({ refused: 'library_offline', step, status: answer?.status ?? 0 })
-
   const start = await call('GET', 'csrf')
-  if (start?.status !== 200 || !cookies.get('babel_csrf')) return offline('csrf', start)
+  if (start?.status !== 200 || !cookies.get('babel_csrf')) return { step: 'csrf', answer: start }
   const known = cookies.size
-  const answer = await call('POST', 'login', { identifier, password, turnstile_token: turnstileToken })
-  if (cookies.size > known) later(call('POST', 'logout', {})) // a new cookie is an open session, even when the rest of the answer is no use
+  const answer = await call('POST', path, payload)
+  if (cookies.size > known) later(call('POST', 'logout', {}))
+  return { step: path, answer }
+}
 
+/**
+ * Asks the shared identity provider whether name and password are right. The provider then has a session of its own for us; `later` gets the
+ * call that closes it. Nothing that passes through here is kept or logged, except the user that comes back.
+ *
+ * `visitor` is the address of the player. Said in X-Real-IP, the identity service hands it to its check as CF-Connecting-IP. The
+ * identity service needs it for its check, so nothing may depend on what Cloudflare would put there by itself.
+ */
+export async function askLibrary(origin: string, { identifier, password, turnstileToken }: LoginRequest, visitor: string, patience: number, later: Later): Promise<SignIn> {
+  const { step, answer } = await post(origin, visitor, patience, later, 'login', { identifier, password, turnstile_token: turnstileToken })
+  const offline: SignIn = { refused: 'library_offline', step, status: answer?.status ?? 0 }
+  if (step === 'csrf') return offline
   const user = answer?.status === 200 ? readUser(answer.body) : null
   if (user) return { user }
   const code = field(field(answer?.body, 'error'), 'code')
   if (answer?.status === 401 && code === 'invalid_credentials') return { refused: 'invalid_credentials', step: 'login', status: 401 }
   if (answer?.status === 400 && typeof code === 'string') return { refused: 'check_failed', step: 'login', status: 400 }
-  return offline('login', answer)
+  return offline
+}
+
+export async function askAccount(origin: string, wanted: AccountRequest, visitor: string, patience: number, later: Later) {
+  const start = 'turnstileToken' in wanted
+  const payload = start ? { email: wanted.email, purpose: wanted.purpose, turnstile_token: wanted.turnstileToken } : wanted
+  const { step, answer } = await post(origin, visitor, patience, later, start ? 'account/start' : 'account/finish', payload)
+  if (answer?.status === 429) return 'slow_down'
+  if (step === 'csrf' || !answer) return 'library_offline'
+  if (answer.status === (start ? 202 : 200) && field(answer.body, 'ok') === true) return 'ok'
+  if (answer.status < 400 || answer.status >= 500) return 'library_offline'
+  const code = field(field(answer.body, 'error'), 'code')
+  if (code === 'slow_down' || code === 'bad_request' || code === 'check_failed') return code
+  if (start && code === 'invalid_request') return 'check_failed'
+  if (!start && (code === 'invalid_code' || code === 'weak_password' || code === 'username_taken')) return code
+  return 'library_offline'
 }
