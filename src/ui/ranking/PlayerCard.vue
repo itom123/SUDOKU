@@ -1,12 +1,11 @@
 <template>
   <!-- One player on the instrument: his tape is the ring, his rank the reading. Compare puts one's own ring inside his. Whatever is compared stands in one order: you, then the other.
        Where there is nothing to read, one sentence stands in the place of the numbers, and the hub leads back. -->
-  <section ref="root" class="player-card" :data-compare="compared || undefined" :data-bends="bends || undefined" :data-zone="zoneOf(board.level)" :style="{ '--both': Math.max(ahead.text.length, board.id.length) }" @keydown.esc="$emit('close')" @pointerdown.capture="straighten()">
+  <section ref="root" class="player-card" :data-compare="compared || undefined" :data-zone="zoneOf(board.level)" :style="{ '--both': Math.max(ahead.text.length, board.id.length) }" @keydown.esc="$emit('close')">
     <h2 ref="title" class="sr-only" tabindex="-1">{{ listed(name, played ? t('rank.card', { n: rank }) : said) }}</h2>
     <a class="player-card-back" href="/ranking" :aria-label="t('back')" :title="t('back')" @click.prevent="$emit('close')"><Icon class="ink-go" data-to="back" name="chevronLeft" :size="20" flush="left" /></a>
-    <!-- The half tone of the marks, and the tape on its strip of paper until it is the ring: then it lies in the instrument, under the needle. -->
-    <svg class="player-card-tones" width="0" height="0" aria-hidden="true"><pattern id="rank-half" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1.5v1.5h-1.5zM1.5 1.5h1.5v1.5h-1.5z" /></pattern>
-      <g v-if="bends" ref="strip" class="player-card-bend"><path class="player-card-paper" /><path v-for="state in STATES" :key="state" class="instrument-mark" :data-is="state" /></g></svg>
+    <!-- The half tone of the marks. -->
+    <svg class="player-card-tones" width="0" height="0" aria-hidden="true"><pattern id="rank-half" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h1.5v1.5h-1.5zM1.5 1.5h1.5v1.5h-1.5z" /></pattern></svg>
     <Instrument :marks="marks" :at="at" :name="compared ? t('rank.ahead') : name || '\u00a0'" :typed="!compared && Boolean(row?.name)" :heading="said || undefined" :big="compared ? ahead.text : rank" :shares="compared ? ahead.shares : [1]" :left="left" :right="right" :score="score"
       :hub="hub" :words="words" :label="t('rank.ring', { name })" :spoken="spoken" @turn="turn" @settle="seen = $event" @press="press">
       <template #figure>
@@ -33,7 +32,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { STAGES } from '../../data/boards.ts'
 import { LEVEL_TEXTS, levelText } from '../../data/levels.ts'
 import { boardWorth } from '../../game/score.ts'
@@ -45,14 +44,11 @@ import BoardFigure from '../instrument/BoardFigure.vue'
 import Instrument, { type HubWords, type Score } from '../instrument/Instrument.vue'
 import { stepFor, type MarkState } from '../instrument/ring.ts'
 import { zoneOf } from '../level/zone.ts'
-import { still } from '../motion/still.ts'
 import Icon from '../parts/Icon.vue'
 import { readTape } from '../../../worker/src/ranking-wire.ts'
-import { bendTape, type Bent } from './bend.ts'
 import Modes from './Modes.vue'
-import { follow } from './moves.ts'
 import { innerRing, lead, ringOf } from './ring.ts'
-import { BOARDS, EMPTY, type Marks } from './tape.ts'
+import { EMPTY } from './tape.ts'
 import { apart, nameOf, number, playing, zoneOfBoard } from './words.ts'
 
 const props = defineProps<{
@@ -63,8 +59,6 @@ const props = defineProps<{
   mine: RankRow | null
   mineCard: PlayerCard | null
   trouble: RankingRefusal | null
-  /** The tape of the row that was pressed, as it stood in the window. The ring comes out of it. */
-  from?: Marks | null
 }>()
 const emit = defineEmits<{ close: []; compare: [] }>()
 const STATES: readonly MarkState[] = ['locked', 'open', 'started', 'done']
@@ -86,7 +80,7 @@ const best = computed(() => {
 /** The player has turned the ring himself, and it stays as he has left it. */
 let turned = false
 const at = ref(best.value)
-function turn(to: number): void { turned = true; straighten(); at.value = to }
+function turn(to: number): void { turned = true; at.value = to }
 const board = computed(() => STAGES[at.value]!)
 /** The board of the figure. While the ring turns, it is still the one before. */
 const seen = ref(at.value), shown = computed(() => STAGES[seen.value]!), done = computed(() => marks.value[seen.value]!.state !== 'locked')
@@ -103,7 +97,6 @@ const compared = ref(false)
 function press() {
   if (!played.value) { emit('close'); return }
   if (played.value.me) { go('/record'); return }
-  straighten()
   compared.value = !compared.value
   if (!compared.value) return
   emit('compare')
@@ -131,41 +124,18 @@ const sides = computed(() => (compared.value ? [{ name: t('rank.you'), typed: fa
 const inner = computed(() => innerRing(props.mine?.tape || EMPTY, step))
 const root = useTemplateRef('root'), title = useTemplateRef('title'), wheel = shallowRef<Element | null>(null)
 
-/*
- * ----- the card opens out of the row: its tape bends into the ring. The ring itself stands there from the first frame on, unseen under the tape: so a finger
- * that comes down has all of it at once. Every frame is written straight into the paths, and nothing else of the card is drawn anew for it.
- */
-const bends = ref(Boolean(props.from) && !still()), strip = useTemplateRef('strip')
-let stop = (): void => {}
-function straighten(): void { stop(); stop = () => {}; bends.value = false }
-function bend(): void {
-  const { from } = props, laid = strip.value, place = (wheel.value!.parentElement as unknown as SVGGraphicsElement).getScreenCTM()
-  if (!from || !laid || !place) { straighten(); return }
-  const flat = from.map((one, i) => (i === 3 * BOARDS ? (one - place.f) / place.d : i % 3 ? one / place.a : (one - place.e) / place.a)), shapes = [...laid.children] as SVGPathElement[]
-  wheel.value!.after(laid)
-  stop = follow(root.value!, 'grow', way => {
-    const drawn = bendTape(flat, marks.value, at.value, step, way)
-    for (const shape of shapes) shape.setAttribute('d', drawn[(shape.dataset.is ?? 'paper') as keyof Bent])
-  }, straighten)
-}
-// The best run is known when the card has come, and the needle goes to it as soon as the ring stands.
-watch([best, () => !bends.value], ([to, stands]) => { if (stands && !turned) at.value = to })
-onMounted(async () => {
+// The best run is known when the card has come, and the needle goes to it.
+watch(best, to => { if (!turned) at.value = to })
+onMounted(() => {
   wheel.value = root.value!.querySelector('.instrument-ring g > g')
   title.value!.focus({ preventScroll: true })
-  await nextTick()
-  bend()
 })
-onBeforeUnmount(() => stop())
 </script>
 <style>
 .player-card { position: relative; flex: 1 1 auto; min-height: 0; display: flex; container-type: size; }
 .player-card-tones { position: absolute; }
 .player-card-tones path { fill: var(--ag-ink); }
 .player-card .instrument-mark[data-is='started'] { fill: url(#rank-half); }
-.player-card-paper { fill: var(--ag-paper); }
-/* As long as the tape bends, it is the ring. */
-.player-card[data-bends] .instrument-ring :is(.instrument-mark, .instrument-caps):not(.player-card-bend > *) { visibility: hidden; }
 /* Comparing, the reading has no small words beside it, but the way back stands at its upper corner; and the hub gives way to the second ring, which comes out from under it.
    --hang: how far under the names of a wide window the rest begins. */
 .player-card { --hang: 16px; }

@@ -1,9 +1,7 @@
 import type { Page } from '@playwright/test'
 import { STAGES } from '../src/data/boards.ts'
-import { boardsOf } from '../src/data/days.ts'
 import { dayId } from '../src/game/campaign.ts'
 import { dayAfter } from '../src/game/records.ts'
-import { parTime } from '../src/game/score.ts'
 import { LOCALES } from '../src/i18n/index.ts'
 import type { Span } from '../src/net/ranking.ts'
 import { sampleCard, sampleRanking, type SampleOptions } from '../src/ui/ranking/sample.ts'
@@ -288,25 +286,45 @@ test('however fast the views are chosen, the list changes less than three times 
   await expect(page.getByRole('radio').nth(last)).toBeChecked(); await expect(page.locator('.ranking-list')).toHaveAttribute('aria-busy', 'false')
 })
 
-test('a tape that has begun to rise never falls back to nothing, whatever is chosen next', async ({ page }) => {
+test('each bar is as long as the score beside that of the first player, in every view, and never falls back to nothing on the way', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
-  for (const view of ['week', 'all'] as const) await choose(page, view)
+  /** The share that each bar has of the longest one, and the share of the scores. */
+  const bars = () => page.locator('.ranking-list > li').evaluateAll(rows => {
+    const all = rows.map(row => ({ wide: row.querySelector('.rank-bar')!.getBoundingClientRect().width, score: Number(row.querySelector('.rank-words > strong')!.textContent!.replace(/\D/g, '')) })), wide = Math.max(...all.map(one => one.wide)), score = Math.max(...all.map(one => one.score))
+    return all.map(one => Math.abs(one.wide / wide - one.score / score)).filter(off => off > 0.01)
+  })
+  for (const view of ['yesterday', 'day', 'week', 'all'] as const) { await choose(page, view); expect(await bars(), view).toEqual([]) }
   await page.addStyleTag({ content: ':root { --ag-moderate-02: 2000ms !important }' })
-  const fallen = await page.evaluate(async order => {
-    /** How high the highest mark of each tape stands, by player. */
-    const highs = () => new Map(Array.from(document.querySelectorAll('.ranking-list > li'), row => { const tape = row.querySelector<SVGSVGElement>('.tape')!; return [row.querySelector('.rank-name')!.textContent! + row.querySelector('a')!.getAttribute('href'), Math.max(0, ...Array.from(tape.querySelectorAll<SVGPathElement>('path:not(.tape-none, pattern > *)'), path => (path.getAttribute('d') ? path.getBBox().height : 0))) / tape.viewBox.baseVal.height] as const }))
-    const fallen: string[] = []
+  const least = await page.evaluate(async order => {
+    const seen: number[] = []
     for (const nth of order) {
-      const before = highs()
       document.querySelectorAll<HTMLElement>('.ranking-spans [role=radio]')[nth]!.click()
       await new Promise(done => requestAnimationFrame(done))
-      for (const [who, high] of highs()) if (high < (before.get(who) ?? 0) * 0.8) fallen.push(`${who}: ${before.get(who)!.toFixed(2)} -> ${high.toFixed(2)}`)
+      seen.push(...Array.from(document.querySelectorAll('.rank-bar'), bar => bar.getBoundingClientRect().width))
       await new Promise(done => setTimeout(done, 700))
     }
-    return fallen
+    return Math.min(...seen)
   }, [VIEWS.indexOf('week'), VIEWS.indexOf('all'), VIEWS.indexOf('week')])
-  expect(fallen).toEqual([])
+  expect(least).toBeGreaterThan(0)
+})
+
+test('the distance to the next rank is a target for a thumb, and leads to the player who has it', async ({ page }) => {
+  await stage(page, { players: 23, me: 5 })
+  await open(page, '/ranking')
+  const twin = page.locator('a.ranking-twin'), { width, height } = (await twin.boundingBox())!
+  expect(width).toBeGreaterThanOrEqual(44); expect(height).toBeGreaterThanOrEqual(44)
+  const name = await row(page, 3).locator('.rank-name').textContent()
+  await twin.click()
+  await expect(page.locator('.player-card .instrument-name')).toHaveText(name!)
+})
+
+test('whoever has no rank yet is told that one board is enough, and his row leads there', async ({ page }) => {
+  await stage(page, { players: 23, me: 0 })
+  await open(page, '/ranking')
+  await expect(page.locator('.ranking-under')).toHaveText('Finish one board to be ranked')
+  await page.locator('.ranking-list > [data-me] a').click()
+  await expect(page).toHaveURL(/\/play\/1-1$/)
 })
 
 for (const view of ['all', 'day'] as const)
@@ -341,42 +359,31 @@ for (const view of ['all', 'day'] as const)
     expect(covered).toEqual([])
   })
 
-test('what belongs together stands together: the numbers of the scale and their lines, a name and its tape', async ({ page, isMobile }) => {
+test('what belongs together stands together: a name and its bar', async ({ page, isMobile }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
   await choose(page, 'all')
   for (const [width, height] of isMobile ? PHONES : SCREENS) {
     await resizeTo(page, width, height)
     // Where the ink of a digit ends is known from its font: 0.73 of its size over its line.
-    const { scale, rows } = await page.evaluate(() => {
-      const box = (one: Element) => one.getBoundingClientRect(), number = document.querySelector('.scale-level text')!, top = box(document.querySelector('.scale')!).top, line = top + Number(number.getAttribute('y'))
-      return {
-        scale: { over: line - 11 * 0.73 - box(document.querySelector('.ranking-spans')!).bottom, under: top + Number(number.nextElementSibling!.getAttribute('y')) - line },
-        rows: Array.from(document.querySelectorAll('.ranking-list > li'), row => { const words = document.createRange(); words.selectNodeContents(row.querySelector('.rank-words > b')!); const line = words.getBoundingClientRect().top + 1.02 * 28; return { over: line - 28 * 0.73 - box(row).top, under: box(row.querySelector('svg')!).top - line } }),
-      }
+    const rows = await page.evaluate(() => {
+      const box = (one: Element) => one.getBoundingClientRect()
+      return Array.from(document.querySelectorAll('.ranking-list > li'), row => { const words = document.createRange(); words.selectNodeContents(row.querySelector('.rank-words > b')!); const line = words.getBoundingClientRect().top + 1.02 * 28; return { over: line - 28 * 0.73 - box(row).top, under: box(row.querySelector('.rank-bar')!).top - line } })
     })
-    expect(scale.over - scale.under, `scale at ${width}`).toBeGreaterThan(3)
     for (const { over, under } of rows.slice(0, 4)) { expect(over - under, `row at ${width}`).toBeGreaterThan(8); expect(under, `row at ${width}`).toBeGreaterThanOrEqual(3) }
   }
 })
 
-test('on a day everybody has the board of his own level, and his run is measured by that', async ({ page }) => {
+test('on a day everybody has the board of his own level, and the row says which one and how long it took', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
   await choose(page, 'day')
-  // With the files that the game itself has got, whatever the day is on which this runs.
-  const boards = (await boardsOf(await dateIn(page), async name => { const answer = await page.request.get(`/daily/${name}.json`); return answer.ok() ? answer.json() : null }))!
+  const sent = sampleRanking('day', { players: 23, me: 5, day: await dateIn(page) }).rows.slice(0, 7).map(({ rung, trace }) => ({ rung, seconds: trace!.at(-1)![0] }))
   const runs = await page.locator('.ranking-list > li').evaluateAll(rows => rows.slice(0, 7).map(row => {
-    const words = row.querySelector('.rank-who')!.textContent!, [minutes, seconds] = row.querySelector('.rank-aside')!.textContent!.split(':').map(Number), drawing = row.querySelector<SVGElement>('.trace')!
-    // The ticks are the third drawing, whatever tone they have: after the dots of the ground and those of par.
-    const ticks = Array.from(drawing.querySelectorAll('path')[2]!.getAttribute('d')!.matchAll(/M([\d.]+) /g), match => Number(match[1]))
-    return { rung: Number(/level (\d+)$/.exec(words.trim())?.[1]), seconds: minutes! * 60 + seconds!, last: Math.max(...ticks) / Number(drawing.getAttribute('viewBox')!.split(' ')[2]) }
+    const words = row.querySelector('.rank-who')!.textContent!, time = row.querySelector('.rank-aside')!.textContent!.split(':').map(Number)
+    return { rung: Number(/level (\d+)$/.exec(words.trim())?.[1]), seconds: time.reduce((all, part) => all * 60 + part, 0) }
   }))
-  expect(new Set(runs.map(run => run.rung)).size).toBeGreaterThan(3)
-  for (const { rung, seconds, last } of runs) {
-    const { effort, shape, tier } = boards[rung - 1]!, share = seconds / (2 * parTime(effort, { size: Number(shape), tier }) / 1000)
-    if (share < 0.98) expect(Math.abs(last - share), `level ${rung}, ${seconds} s`).toBeLessThan(0.01)
-  }
+  expect(new Set(runs.map(run => run.rung)).size).toBeGreaterThan(3); expect(runs).toEqual(sent)
 })
 
 test('the arrow in one\'s own row has the colour of the mark of the day: both lead to the same board', async ({ page, browserName }) => {
@@ -417,20 +424,20 @@ test('yesterday stands beside today with a ranking of its own, and is there agai
 })
 
 test('a day without anybody leads the player to his board, as long as a run on it can be ranked', async ({ page }) => {
-  const date = new Date().toISOString().slice(0, 10), play = page.locator('.ranking-act'), scale = page.locator('.ranking-scale'), at = (time: string) => page.clock.setFixedTime(new Date(`${date}T${time}:00Z`))
+  const date = new Date().toISOString().slice(0, 10), play = page.locator('.ranking-act'), at = (time: string) => page.clock.setFixedTime(new Date(`${date}T${time}:00Z`))
   await at('09:00')
   await stage(page, { players: 0, me: 0 })
   await open(page, '/ranking')
-  // In the morning yesterday goes on where the clocks are behind. The scale has the time of the board that waits for the player.
+  // In the morning yesterday goes on where the clocks are behind.
   for (const [view, day] of [['day', date], ['yesterday', dayAfter(date, -1)]] as const) {
     await choose(page, view)
-    await expect(play).toHaveAttribute('href', `/play/${dayId(day, 1)}`); await expect(scale).toHaveText(/^0par \d+:\d\d\d+:\d\d$/)
+    await expect(play).toHaveAttribute('href', `/play/${dayId(day, 1)}`)
   }
   await expect(field(page, 'yesterday')).toHaveText('Yesterdaystill open')
-  // By the afternoon it is over everywhere. Then nobody is sent there, and no board is measured.
+  // By the afternoon it is over everywhere. Then nobody is sent there.
   await at('15:00')
   for (const view of ['day', 'yesterday'] as const) await choose(page, view)
-  await expect(field(page, 'yesterday')).not.toContainText('open'); await expect(play).toHaveCount(0); await expect(scale).toHaveText('0par2 × par')
+  await expect(field(page, 'yesterday')).not.toContainText('open'); await expect(play).toHaveCount(0)
   await choose(page, 'day')
   await play.click()
   await expect(page).toHaveURL(new RegExp(`/play/${dayId(date, 1)}$`))
@@ -438,27 +445,16 @@ test('a day without anybody leads the player to his board, as long as a run on i
   await expect(field(page, 'day')).toBeChecked()
 })
 
-test('the tape of a row bends into the ring of the card, and the way back leads to the row', async ({ page }) => {
+test('a row opens the card of its player with the whole ring, and the way back leads to the row', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
   await rest(page)
-  await page.addStyleTag({ content: ':root { --ag-slow-01: 3000ms !important }' })
-  // Measured in the page, in the first frame: the ring sets out from where the row has stood.
-  const [stood, begins] = await page.evaluate(async () => {
-    const link = document.querySelectorAll<HTMLElement>('.ranking-list a')[2]!, foot = (one: Element) => one.getBoundingClientRect().bottom, stood = foot(link.querySelector('.tape')!)
-    link.click()
-    await new Promise(done => requestAnimationFrame(done))
-    return [stood, foot(document.querySelector('.player-card-bend')!)] as const
-  })
-  expect(Math.abs(begins - stood)).toBeLessThan(6)
-  // The whole ring stands under the tape already, so a finger has it at once, and nothing of it is still to come.
-  const ring = () => page.evaluate(() => Array.from(document.querySelectorAll('.instrument-ring g > g > .instrument-mark:not(.player-card-bend > *, .player-card-inner > *)'), marks => marks.getAttribute('d')).join(' '))
-  const under = await ring(), hub = (await page.locator('.instrument-hub').boundingBox())!
-  await page.mouse.move(hub.x + hub.width / 2, hub.y + 40); await page.mouse.down()
-  await expect(page.locator('.player-card-bend')).toHaveCount(0)
-  expect(under.match(/Z/g)).toHaveLength(STAGES.length); expect(await ring()).toBe(under)
+  await row(page, 2).click()
+  await expect(page.locator('.player-card')).toBeVisible(); await rest(page)
+  const ring = await page.evaluate(() => Array.from(document.querySelectorAll('.instrument-ring g > g > .instrument-mark:not(.player-card-inner > *)'), marks => marks.getAttribute('d')).join(' '))
+  expect(ring.match(/Z/g)).toHaveLength(STAGES.length)
   expect(await page.evaluate(() => Array.from(document.querySelectorAll('.instrument-ring .instrument-mark'), marks => getComputedStyle(marks).visibility))).not.toContain('hidden')
-  await page.mouse.up()
+  await page.locator('.instrument-hub').click()
   await expect(page.locator('.player-card[data-compare] .player-card-inner')).toBeAttached()
   await page.goBack()
   await expect(page.locator('.player-card')).toHaveCount(0)
@@ -491,7 +487,7 @@ test('two quick taps on Compare open the comparison, and two on Done close it', 
   }
 })
 
-test('the card and the list take each other\'s place behind an edge, as two pages do, and out of a tape the card comes without one', async ({ page }) => {
+test('the card and the list take each other\'s place behind an edge, as two pages do', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
   for (const view of ['day', 'all'] as const) await choose(page, view)
@@ -499,11 +495,11 @@ test('the card and the list take each other\'s place behind an edge, as two page
   test.skip(!await page.evaluate(() => 'startViewTransition' in document), 'this browser changes its pages at once')
   /** Behind which edge the act changes the page, once the other side stands there. */
   const edge = (act: string, stands: string) => page.evaluate(async ([act, stands]) => { document.querySelector<HTMLElement>(act!)!.click(); const { dataset } = document.documentElement; while (!document.querySelector(stands!)?.checkVisibility()) await new Promise(done => requestAnimationFrame(done)); return dataset.way ?? 'none' }, [act, stands])
-  const tape = '.ranking-list > li:nth-child(3) > a', card = '.player-card', list = '.ranking-list'
-  expect(await edge(tape, card)).toBe('none')
+  const third = '.ranking-list > li:nth-child(3) > a', card = '.player-card', list = '.ranking-list'
+  expect(await edge(third, card)).toBe('deeper')
+  await rest(page)
   expect(await edge('.player-card-back', list)).toBe('back')
-  await expect(page.locator(tape)).toBeFocused(); await rest(page)
-  // The run of a day is no tape.
+  await expect(page.locator(third)).toBeFocused(); await rest(page)
   await choose(page, 'day')
   expect(await edge('.ranking-list > li:not([data-me]) > a', card)).toBe('deeper')
   // Who hurries ends the edge, and nothing of it stays.
@@ -535,7 +531,7 @@ test('what is heard while the edge of the page still passes is drawn when it has
   await page.locator('.top-marks a').nth(3).click()
   await heard
   // In every frame until the rows are there: does the edge still pass?
-  expect(await page.evaluate(async () => { while (!document.querySelector('.ranking-list .tape')) await new Promise(done => requestAnimationFrame(done)); return document.documentElement.dataset.way ?? 'the page stands' })).toBe('the page stands')
+  expect(await page.evaluate(async () => { while (!document.querySelector('.ranking-list .rank-bar')) await new Promise(done => requestAnimationFrame(done)); return document.documentElement.dataset.way ?? 'the page stands' })).toBe('the page stands')
 })
 
 test('with reduced motion everything stands at once', async ({ page }) => {
@@ -543,14 +539,13 @@ test('with reduced motion everything stands at once', async ({ page }) => {
   await stage(page, { players: 23, me: 5 })
   await open(page, '/ranking')
   await expect(row(page, 0)).toBeVisible()
-  const moves = () => page.evaluate(() => document.getAnimations().length + document.querySelectorAll('.ranking-page [data-arrive], .player-card-bend').length)
+  const moves = () => page.evaluate(() => document.getAnimations().length + document.querySelectorAll('.ranking-page [data-arrive]').length)
   expect(await moves()).toBe(0)
   await field(page, 'day').click()
-  await expect(page.locator('.ranking-list .trace').first()).toBeAttached()
+  await expect(page.locator('.ranking-list .rank-level').first()).toBeAttached()
   await field(page, 'all').click()
   await row(page, 2).click()
   await expect(page.locator('.player-card')).toBeVisible()
-  expect(await page.locator('.player-card-bend').count()).toBe(0)
 })
 
 /** What the page remembers of the last visit. */

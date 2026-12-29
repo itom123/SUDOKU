@@ -21,6 +21,7 @@ import { ranking } from '../../src/i18n/words/ranking.ts'
 import type { SentAnswer } from '../../src/net/ranking.ts'
 import { drawMarks as drawRing, placed } from '../../src/ui/instrument/ring.ts'
 import { finishGame, fitFor, session } from '../../src/ui/app/session.ts'
+import { ROW, rowHeight, shareOf } from '../../src/ui/ranking/bar.ts'
 import { bendTape } from '../../src/ui/ranking/bend.ts'
 import { UNKNOWN, askedOn, fetchBoards, knows } from '../../src/ui/ranking/boards.ts'
 import { deviceRow, emptyDevice, keepOnDevice, traceOf, weekOf } from '../../src/ui/ranking/device.ts'
@@ -32,7 +33,7 @@ import Row from '../../src/ui/ranking/Row.vue'
 import { sampleCard, sampleRanking } from '../../src/ui/ranking/sample.ts'
 import Scale from '../../src/ui/ranking/Scale.vue'
 import { BOARDS, EMPTY, WORDS, drawMarks, fitRows, gridFor, inHeight, isChecked, layTape, modesOf, reachedBy, type Grid } from '../../src/ui/ranking/tape.ts'
-import { PARS, drawTrace } from '../../src/ui/ranking/trace.ts'
+import { drawTrace } from '../../src/ui/ranking/trace.ts'
 import { apart, endOf, zoneOfBoard } from '../../src/ui/ranking/words.ts'
 import { readRunRequest, strengthOf, tapeSign } from '../../worker/src/ranking-wire.ts'
 import { judge } from '../../worker/src/ranking.ts'
@@ -497,8 +498,19 @@ describe('the outbox', () => {
 })
 
 const render = (is: Component, props: object): Promise<string> => renderToString(createSSRApp({ render: () => h(is, props) }))
+describe('the height of a row and the length of its bar', () => {
+  it('lets the list end after a whole row, near the usual height', () => {
+    for (const dpr of DENSITIES) for (let room = 110; room < 1400; room += 7) {
+      const row = rowHeight(room, dpr), rows = Math.round(room / row), name = `${room} at ${dpr}`
+      expect(room - rows * row, name).toBeGreaterThanOrEqual(-0.02); expect(room - rows * row, name).toBeLessThanOrEqual(rows / dpr + 0.02)
+      expect(row * dpr, name).toBeCloseTo(Math.round(row * dpr), 6); expect(row, name).toBeGreaterThanOrEqual(53); expect(row, name).toBeLessThanOrEqual(90)
+    }
+    expect(rowHeight(0, 1)).toBe(ROW)
+  })
+  it('measures a score by that of the first player, also when nobody has one', () => { expect([shareOf(500, 1000), shareOf(1000, 1000), shareOf(0, 0), shareOf(5, 0)]).toEqual([0.5, 1, 0, 0]) })
+})
 describe('a row', () => {
-  const html = (props: object) => render(Row, { rank: '1', asked: { par: 500, digits: 50 }, grid: gridFor(390, 2), height: 40, ...props })
+  const html = (props: object) => render(Row, { rank: '1', share: 0.5, ...props })
   it('shows a name as text, whatever is in it', async () => {
     const [row] = sampleRanking('all').rows
     expect(await html({ row: { ...row!, name: '<img src=x onerror=alert(1)>' } })).toContain('<bdi class="rank-name">&lt;img src=x onerror=alert(1)&gt;</bdi>')
@@ -526,18 +538,18 @@ describe('a row', () => {
     for (const rung of RUNGS.map(one => one.rung)) expect(await arrow(rung), `level ${rung}`).toBe(zoneOfBoard(dayId(DAY, rung)))
     expect(new Set(await Promise.all([1, 5, 9, 12].map(arrow))).size).toBe(4)
   })
-  it('measures a run by the board of its own level', async () => {
-    const row = sampleRanking('day').rows.find(one => !one.slips)!, last = async (par: number) => Math.max(...blocks(/<path d="(M[^"]*h[^"]*)"/.exec(await html({ row: { ...row, modes: [1, 0, 0] }, day: 'day', asked: { par, digits: 50 } }))![1]!).map(([x]) => x))
-    // The same time stands twice as far on a board that asks for half as much.
-    const seconds = row.trace!.at(-1)![0], width = gridFor(390, 2).width
-    expect(await last(seconds)).toBe(Math.round(width / PARS)); expect(await last(2 * seconds)).toBe(Math.round(width / PARS / 2))
-    // As long as nobody knows what the board asks for, only the ground stands.
-    expect(await html({ row, day: 'day', asked: UNKNOWN })).not.toMatch(/<path d="M/)
+  it('leads to the board of the campaign that waits, and names it', async () => {
+    const [row] = sampleRanking('all', { me: 0 }).rows.slice(-1), words = await html({ row, board: '5-2', plays: true })
+    expect(words).toContain('<span>5-2</span>'); expect(words).toMatch(/<strong class="rank-play" data-zone="apps">Play</)
   })
-  it('stands empty as long as nothing is known, and hides the drawing from a screen reader', async () => {
-    for (const day of ['day', undefined]) { const empty = await html({ day }); expect(empty).not.toMatch(/NaN|undefined|null/); expect(empty).toMatch(/<svg[^>]*aria-hidden="true"/) }
+  it('has one bar, which a screen reader does not hear, and none for whoever has no run', async () => {
+    const [row] = sampleRanking('all').rows
+    for (const day of ['day', undefined]) {
+      expect((await html({ row, day })).match(/<i class="rank-bar" aria-hidden="true" style="--share:\s*0\.5/g)).toHaveLength(1)
+      const empty = await html({ row: { ...row!, boards: 0, score: 0 }, day }); expect(empty).not.toContain('rank-bar'); expect(empty).not.toMatch(/NaN|undefined|null/)
+      expect(await html({ day, bare: true })).not.toMatch(/rank-/)
+    }
   })
-  it('draws a run of the day with the time of its last digit', async () => { const row = sampleRanking('day').rows.find(one => !one.slips)!; expect(await html({ row, day: 'day' })).toContain('class="trace"') })
 })
 
 describe('what the boards of a day ask for', () => {

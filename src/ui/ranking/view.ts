@@ -1,6 +1,6 @@
 /**
- * What the ranking page can show, and what it remembers of the last visit: the view that was looked at, and the furthest level that
- * somebody had reached, so that the scale stands still when the ranking comes. That is the player's, and goes with his data.
+ * What the ranking page can show, and what it remembers of the last visit: the view that was looked at. That is the player's, and goes
+ * with his data. `reached` is not written any more, but an older version has left it in many browsers, and it has to go as well.
  */
 import { watch } from 'vue'
 import { dayNumber } from '../../data/days.ts'
