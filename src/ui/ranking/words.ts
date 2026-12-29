@@ -22,8 +22,5 @@ export const zoneOfBoard = (stage: string): Zone => zoneOf(placeOf(stage)?.level
 export const levelName = (rung: number | undefined): string => (rung ? t('rank.level', { n: rung }) : '')
 /** Several small readings in one line. The room between them is made of spaces: so they are one text, with one edge, and break only between two of them. */
 export const apart = (...parts: readonly string[]): string => parts.filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('   ')
-/** How somebody plays, for a wide row. Of a day it is one board, and nobody has to say so. */
-export const howOf = ({ boards, slips, tempo }: RankRow, day: boolean): string =>
-  apart(day ? '' : t('rank.rowBoards', { n: number(boards) }), day ? t('rank.slipsHere', { n: slips }) : t('rank.slipsMean', { n: slips.toFixed(1) }), t('rank.tempoMean', { n: tempo.toFixed(2) }))
 /** The time of a run of the day: that of its last digit, in ms. */
 export const timeOf = (row: RankRow): number => (row.trace?.at(-1)?.[0] ?? 0) * 1000
