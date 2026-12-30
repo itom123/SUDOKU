@@ -57,7 +57,7 @@ export async function openWorld({ signIns = 1000, signInsByName = 1000, pause, .
   const library = await startLibrary(), db = openD1(':memory:', pause), lines: string[] = []
   const clock = { now: Date.UTC(2027, 0, 4, 12) }
   const env: Env = {
-    DB: db, SIGN_IN: limiter(signIns), SIGN_IN_NAME: limiter(signInsByName), LIBRARY_ORIGIN: library.origin,
+    DB: db, SIGN_IN: limiter(signIns, () => clock.now), SIGN_IN_NAME: limiter(signInsByName, () => clock.now), LIBRARY_ORIGIN: library.origin,
     ASSETS: openAssets(),
   }
   const app = createApp({ now: () => clock.now, patience: 5_000, beat: 20, log: line => { lines.push(line) }, ...options })

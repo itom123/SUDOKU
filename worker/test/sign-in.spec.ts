@@ -282,7 +282,25 @@ describe('too many tries', () => {
     return out
   }
   beforeEach(async () => { await world.close(); world = await openWorld({ signIns: 3, signInsByName: 5 }) })
+  afterEach(() => { vi.useRealTimers() })
 
+  it('are forgotten when the next minute begins', async () => {
+    const at = world.browser(), wrong = () => login({ password: 'wrong' }, at)
+    expect(await tries(4, wrong)).toEqual([401, 401, 401, 429])
+    world.clock.now += 59_999
+    expect((await wrong()).status).toBe(429)
+    world.clock.now++
+    expect((await wrong()).status).toBe(401)
+  })
+  it('count together when a minute of the real clock ends between them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    await world.close()
+    world = await openWorld({ signIns: 3 }) // after the change of the clock, because a limiter keeps the one that it was made with
+    const at = world.browser(), full = Date.UTC(2027, 0, 4, 12, 1)
+    // One try each second. The third is the first of a new minute.
+    const wrong = (index: number) => { vi.setSystemTime(full + (index - 2) * 1000); return login({ identifier: `name${index}` }, at) }
+    expect(await tries(5, wrong)).toEqual([401, 401, 401, 429, 429])
+  })
   it('are counted for each address', async () => {
     const at = world.browser('198.51.100.1')
     expect(await tries(5, index => login({ identifier: `name${index}` }, at))).toEqual([401, 401, 401, 429, 429])

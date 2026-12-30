@@ -16,7 +16,10 @@ export async function listen(server: Server, host: string, wanted = 0): Promise<
   }
 }
 
-/** Counts like Cloudflare's rate limit: so many for each key in each minute of the clock. */
+/**
+ * Counts like Cloudflare's rate limit: so many for each key in each minute of the clock. A test that expects a refusal needs a clock
+ * that it turns itself: a minute of the real one can end between two tries, and then the count begins again.
+ */
 export function limiter(most: number, now: () => number = Date.now): Limiter {
   const counts = new Map<string, number>()
   let minute = 0
