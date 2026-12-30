@@ -1,4 +1,4 @@
-// node tools/make-icons.mjs   draws the icons from the official mark, the launch pictures for iPhones, and the share picture from tools/share/.
+// node tools/make-icons.mjs   draws the icons from tools/icon.ts, the launch pictures for iPhones from the official mark, and the share picture from tools/share/.
 import { chromium } from '@playwright/test'
 import vue from '@vitejs/plugin-vue'
 import fs from 'node:fs'
@@ -8,25 +8,38 @@ import { fileURLToPath } from 'node:url'
 import zlib from 'node:zlib'
 import { createServer } from 'vite'
 import { AG_MARK_A, AG_MARK_G, AG_MARK_HEIGHT, AG_MARK_WIDTH } from '../src/ui/brand/agMark.ts'
+import { drawing, icon, MASKABLE, TAB_SIZES } from './icon.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const kept = `${process.env.LOCALAPPDATA}/ms-playwright`
 const newest = process.platform === 'win32' && fs.readdirSync(kept).filter(name => /^chromium-\d+$/.test(name)).sort().at(-1)
 const browser = await chromium.launch(newest ? { executablePath: `${kept}/${newest}/chrome-win64/chrome.exe` } : {})
 
-/** `share` is the width of the mark in its square. Phones cut a maskable icon to a circle of four fifths; the mark stays inside. */
-async function icon(name, size, share, ground, ink) {
+async function photo(size, options) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
-  const width = size * share, height = width * AG_MARK_HEIGHT / AG_MARK_WIDTH
-  await page.setContent(`<body style="margin:0;background:${ground}"><svg viewBox="0 0 ${AG_MARK_WIDTH} ${AG_MARK_HEIGHT}" width="${width}" height="${height}" fill="${ink}"
-    style="position:absolute;left:${(size - width) / 2}px;top:${(size - height) / 2}px"><path d="${AG_MARK_A}"/><path d="${AG_MARK_G}"/></svg>`)
-  await page.screenshot({ path: `${root}public/${name}` })
+  await page.setContent(`<body style="margin:0">${icon(size, options)}`)
+  const picture = await page.screenshot()
   await page.close()
+  return picture
 }
-await icon('icon-192.png', 192, 0.78, '#000', '#fff')
-await icon('icon-512.png', 512, 0.78, '#000', '#fff')
-await icon('icon-maskable-512.png', 512, 0.62, '#000', '#fff')
-await icon('apple-touch-icon.png', 180, 0.7, '#000', '#fff')
+/** One file with a picture for each size of a tab. Of single files Chromium would take the one of 32 pixels everywhere, and shrink it. */
+async function tab(options) {
+  const pictures = [], list = Buffer.alloc(6 + 16 * TAB_SIZES.length)
+  list.writeUInt16LE(1, 2); list.writeUInt16LE(TAB_SIZES.length, 4)
+  let at = list.length
+  for (const [index, size] of TAB_SIZES.entries()) {
+    const picture = await photo(size, options), line = list.subarray(6 + 16 * index)
+    line[0] = size; line[1] = size; line.writeUInt16LE(1, 4); line.writeUInt16LE(32, 6); line.writeUInt32LE(picture.length, 8); line.writeUInt32LE(at, 12)
+    pictures.push(picture); at += picture.length
+  }
+  return Buffer.concat([list, ...pictures])
+}
+// An installed game asks for its icon again only when the file has a new name, so a new drawing for the home screen needs one (docs/DESIGN.md).
+const icons = {
+  'favicon.svg': drawing(), 'favicon.ico': await tab(), 'favicon-dark.ico': await tab({ night: true }),
+  'apple-touch-icon.png': await photo(180), 'icon-overlap-192.png': await photo(192), 'icon-overlap-512.png': await photo(512), 'icon-overlap-maskable-512.png': await photo(512, { share: MASKABLE }),
+}
+for (const [name, content] of Object.entries(icons)) fs.writeFileSync(`${root}public/${name}`, content)
 
 /**
  * What an iPhone shows while the game starts from its icon: the first picture of the page (src/ui/app/First.vue) at the same place, so
@@ -93,4 +106,4 @@ await page.screenshot({ path: `${root}public/share.png` })
 await browser.close()
 await server.close()
 fs.rmSync(store, { recursive: true, force: true })
-for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'share.png']) console.log(name.padEnd(24), fs.statSync(`${root}public/${name}`).size)
+for (const name of [...Object.keys(icons), 'share.png']) console.log(name.padEnd(24), fs.statSync(`${root}public/${name}`).size)
