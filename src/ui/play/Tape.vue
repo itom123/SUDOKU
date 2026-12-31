@@ -66,7 +66,7 @@ function press(event: MouseEvent) { if (slid) { slid = false; event.stopPropagat
 .play-tape { container-type: inline-size; position: relative; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(44px, max-content); min-width: 0; }
 /* The drawing has the line of the signs beside it, and the words that of their words. */
 .play-tape-drawing { position: absolute; top: calc(4px + var(--sink) / 2); left: 0; width: 100%; height: 24px; pointer-events: none; overflow: hidden; fill: var(--ag-ink); shape-rendering: crispEdges; }
-.play-tape-drawing > .play-tape-rest { fill: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }
+.play-tape-drawing > .play-tape-rest { fill: var(--ag-off); }
 .play-tape > button { display: grid; grid-template-rows: 24px auto; align-content: center; justify-content: start; row-gap: 4px; min-width: 44px; padding: var(--sink) 0 0; text-align: left; font-size: var(--word); line-height: var(--lead); white-space: nowrap; }
 .play-tape > button:last-of-type { justify-content: end; }
 .play-tape-words { grid-row: 2; display: flex; gap: 4px; }

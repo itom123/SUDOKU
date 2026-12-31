@@ -39,7 +39,7 @@ import { pageCame } from './app/twice.ts'
 import { startPress } from './motion/press.ts'
 import { drown } from './motion/sheets.ts'
 import { timeOf } from './motion/still.ts'
-import { BRITTLE, changePage, type Part, type Parts, type Passage } from './motion/transition.ts'
+import { BRITTLE, changePage, stands, type Part, type Parts, type Passage } from './motion/transition.ts'
 import Icon from './parts/Icon.vue'
 import Sentence from './parts/Sentence.vue'
 import { PLACE } from './parts/words.ts'
@@ -78,7 +78,7 @@ function passageTo(to: Route, is: Component): Passage | null {
   // A sheet lies over the page, or sinks there still. A part that went alone would jump in front of it, so all of it goes behind the edge.
   const free = !document.querySelector('.sheet-room')
   if (free && how === 'on' && to.page === 'play') {
-    const hub = [...document.querySelectorAll('.instrument-hub, .halt-hub')].find(button => button.checkVisibility())
+    const hub = [...document.querySelectorAll('.instrument-hub, .halt-hub')].find(stands)
     if (hub) return { way: 'open', hub }
   }
   const theirs = free ? partsOf(is, last.route) : [], parts = partsOf(last.is, to).filter(part => theirs.includes(part) && !(part === 'figure' && wide.matches && BOARDS.includes(last.page) && DIALS.includes(to.page)))

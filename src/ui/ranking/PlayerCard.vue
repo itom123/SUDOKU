@@ -171,6 +171,7 @@ onMounted(() => {
 /* Wide: the hub has room for the figure alone. What is known of the player hangs under the second number, in the width of its column. */
 @container (min-aspect-ratio: 6 / 5) and (min-width: 560px) {
   .player-card-back { --edge: max(clamp(24px, round(down, 4.5cqw, 16px), 96px), var(--ag-notch) - (100vw - 100cqw) / 2); }
+  @supports not (width: round(33.3%, 1px)) { .player-card-back { --edge: max(clamp(24px, 4.5cqw, 96px), var(--ag-notch) - (100vw - 100cqw) / 2); } }
   .player-card .instrument-name, .player-card .instrument-twin { max-width: 100%; }
   /* Both large numbers are as large as the longer one allows. */
   .player-card[data-compare] :is(.instrument-reading, .instrument-score) { --letters: var(--both) !important; }

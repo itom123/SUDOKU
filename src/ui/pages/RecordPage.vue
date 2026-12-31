@@ -77,7 +77,8 @@ const readings = computed(() => {
 .record { container-type: size; position: relative; justify-content: space-between; padding-bottom: env(safe-area-inset-bottom); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 /* A cell is as wide as the page allows, and a row is a target: never lower than 24px where there is any room for it. --side: beside the
    board, for the number of a row at the one edge of the page and its count at the other. --rest: what all but the large number needs, with more air in a higher window. */
-.record > * { flex: none; --edge: var(--ag-edge); --ticks: 16px; --cell: round(down, min((100cqw - 2 * var(--edge) - 44px) / 12, (100cqh - max(250px, 45cqh)) / 12, 52px), 1px); --row: max(24px, var(--cell)); --side: calc((100cqw - 12 * var(--cell)) / 2 - var(--edge)); --rest: calc(12 * var(--row) + 2 * var(--ticks) + 196px + clamp(0px, (100cqh - 604px) * 0.58, 50px)); }
+.record > * { flex: none; --edge: var(--ag-edge); --ticks: 16px; --fits: min((100cqw - 2 * var(--edge) - 44px) / 12, (100cqh - max(250px, 45cqh)) / 12, 52px); --cell: round(down, var(--fits), 1px); --row: max(24px, var(--cell)); --side: calc((100cqw - 12 * var(--cell)) / 2 - var(--edge)); --rest: calc(12 * var(--row) + 2 * var(--ticks) + 196px + clamp(0px, (100cqh - 604px) * 0.58, 50px)); }
+@supports not (width: round(33.3%, 1px)) { .record > * { --cell: var(--fits); } }
 .record-top { display: grid; justify-items: center; row-gap: 12px; margin-top: clamp(8px, (100cqh - 556px) / 4.5, 48px); }
 .record-big { display: contents; }
 .record-big > strong, .record-top > .record-twins { grid-area: 1 / 1; }
@@ -118,7 +119,7 @@ const readings = computed(() => {
 /* The lowest phones have no room for the ticks. */
 @container (max-height: 539px) { .record > * { --ticks: 0px; } .record-board::before, .record-board::after { display: none; } .record-top { row-gap: 4px; } }
 /* Narrower than any phone: there the numbers stand closer to the board, so that its signs can still be read. */
-@media (max-width: 319px) { .record > * { --cell: round(down, (100cqw - 2 * var(--edge) - 36px) / 12, 1px); } }
+@media (max-width: 319px) { .record > * { --fits: calc((100cqw - 2 * var(--edge) - 36px) / 12); } }
 @media (max-width: 319px) and (min-height: 560px) { .app:has(> .screen.record:not(.play)) { height: 100dvh; } }
 /* The narrowest of the low windows has no room for the acts beside the last row, so there they stand under it. */
 @media (min-width: 560px) and (max-width: 619px) and (max-height: 374px) { .app:has(> .screen.record:not(.play)) { height: 375px; } }
@@ -144,7 +145,7 @@ const readings = computed(() => {
 /* Wide: the board on the axis and in the middle of the height, the number left of it, the readings right. The time of all levels is the
    ruler on which the board stands. */
 @container (min-aspect-ratio: 6 / 5) {
-  .record > * { --cell: round(down, min((100cqw - clamp(240px, 42cqw, 420px)) / 12, (100cqh - 112px) / 12, 72px), 1px); --row: var(--cell); }
+  .record > * { --fits: min((100cqw - clamp(240px, 42cqw, 420px)) / 12, (100cqh - 112px) / 12, 72px); --row: var(--cell); }
   .record-top, .record-time { display: contents; }
   .record-big { display: grid; justify-items: start; row-gap: 16px; position: absolute; left: var(--edge); top: 50%; translate: 0 -50%; }
   .record-big > strong { position: relative; left: 0.006em; margin-inline: calc(var(--before) * -1em) 0; font-size: min(176px, (var(--side) - var(--beside) - 24px) / max(2, var(--digits)) / 0.54); }
@@ -159,7 +160,7 @@ const readings = computed(() => {
 @container (min-aspect-ratio: 6 / 5) and (min-width: 1200px) { .record > * { --beside: calc(12 * var(--ag-type-caption)); } .record-level { display: flex; flex-direction: row-reverse; gap: 8px; } .record-level > em { display: inline; } }
 /* Low, as on a phone on its side: the board takes the whole height, and the ruler stands under the number. */
 @container (min-aspect-ratio: 6 / 5) and (max-height: 440px) {
-  .record > * { --cell: round(down, min((100cqw - clamp(240px, 42cqw, 420px)) / 12, (100cqh - 32px) / 12), 1px); --row: max(min(24px, (100cqh - 24px) / 12), var(--cell)); }
+  .record > * { --fits: min((100cqw - clamp(240px, 42cqw, 420px)) / 12, (100cqh - 32px) / 12); --row: max(min(24px, (100cqh - 24px) / 12), var(--cell)); }
   .record-big { top: 36%; row-gap: 12px; }
   .record > .record-board { margin-block: auto; padding-bottom: 0; }
   .record-ruler { position: absolute; left: var(--edge); bottom: calc(48px + env(safe-area-inset-bottom)); width: calc(var(--side) - 48px); margin: 0; }

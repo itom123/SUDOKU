@@ -1,4 +1,7 @@
 /** What the page of a level shows of the player's progress, what it says at its foot, and what goes along from it to another page. */
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STAGES, stageOf } from '../../src/data/boards.ts'
 import { LEVEL_TEXTS } from '../../src/data/levels.ts'
@@ -63,6 +66,15 @@ describe('a board on the wall', () => {
   it('is one of twelve in every level, and none of them is a copy of another', () => {
     for (let level = 1; level <= 12; level++) expect(STAGES.filter(stage => stage.level === level)).toHaveLength(12)
     expect(new Set(STAGES.map(stage => stage.givens)).size).toBe(144)
+  })
+})
+
+describe('a line whose width is a sum', () => {
+  it('has a unit in it, or Safari before 16.4 draws none and the boards of a wall are empty', () => {
+    const root = fileURLToPath(new URL('../../src', import.meta.url)), files = readdirSync(root, { recursive: true }).map(String).filter(name => /\.(?:vue|css)$/.test(name))
+    const sums = files.flatMap(name => [...readFileSync(join(root, name), 'utf8').matchAll(/stroke-width:\s*((?:calc|max|min|clamp)\([^;}]*)/g)].map(([, sum]) => sum!))
+    expect(sums.length).toBeGreaterThan(3)
+    expect(sums.filter(sum => !/\d(?:px|em)\b/.test(sum))).toEqual([])
   })
 })
 

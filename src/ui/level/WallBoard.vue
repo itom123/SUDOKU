@@ -54,11 +54,12 @@ const spoken = computed(() => listed(props.stage.id, t(`state.${state.value}`), 
 :is(.tile[data-state='started'], [data-arrive] .tile:is([data-state='done'], [data-state='clean'])) > .tile-face > .tile-figure { color: #fff; mix-blend-mode: difference; }
 .tile[data-state='started'] > .tile-face > .tile-foot { color: var(--ag-paper); }
 .tile-figure { width: var(--side); aspect-ratio: 1; overflow: visible; }
-.tile-dots { --share: 1; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: calc(var(--share) * 10); }
-.tile-dots[data-is='own'] { stroke-width: calc(var(--share) * 40); }
+/* The px are units of the drawing. Without them Safari before 16.4 takes the sum for nothing, and the board is empty. */
+.tile-dots { --share: 1; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: calc(var(--share) * 10px); }
+.tile-dots[data-is='own'] { stroke-width: calc(var(--share) * 40px); }
 /* What is given rises out of the dots of an empty board. */
-.tile-dots[data-is='given'] { stroke-width: max(10, var(--share) * 77); }
-.tile[data-state='locked'] .tile-dots { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); transition: --share var(--ink-press) var(--ag-ease); }
+.tile-dots[data-is='given'] { stroke-width: max(10px, var(--share) * 77px); }
+.tile[data-state='locked'] .tile-dots { stroke: var(--ag-off); transition: --share var(--ink-press) var(--ag-ease); }
 .tile[data-state='locked'] .tile-dots[data-is='hole'] { stroke: var(--ground); stroke-width: calc(var(--share) * (0.77 * var(--cell) - 2px)); stroke-opacity: calc(var(--share) * 9); vector-effect: non-scaling-stroke; }
 /* On arrival the boards follow each other in reading order: the ink rises in the finished ones and in the one under way, and in the others
    the dots fill. Figure, number and time stand from the first frame on. */

@@ -105,6 +105,9 @@
 @media (max-width: 319px) { :root { --ag-margin: var(--ag-space-03); } }
 /* The one margin of all pages in a wide window, 24 to 96: it grows with the window, but by the steps of the scale. instrument/place.ts has the same sum. */
 @media (min-width: 560px) and (min-aspect-ratio: 11 / 10) { :root { --ag-margin: clamp(var(--ag-space-06), round(down, 4.5vw, 16px), var(--ag-space-12)); } }
+/* Safari before 17.4 makes nothing of a round() that stands in another sum, and whatever is measured by it is gone. Such a length is given there without it,
+   as it comes. What tells the two apart is a share in round(), which came with the same version. */
+@supports not (width: round(33.3%, 1px)) { @media (min-width: 560px) and (min-aspect-ratio: 11 / 10) { :root { --ag-margin: clamp(var(--ag-space-06), 4.5vw, var(--ag-space-12)); } } }
 /* What a camera takes at the sides of a phone that lies on its side: the larger of both, so that the axis stays in the middle. Registered, so that a script reads the result and not the sum. */
 @property --ag-notch { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root { --ag-notch: max(env(safe-area-inset-left), env(safe-area-inset-right)); }
@@ -133,6 +136,13 @@
   :root { --ag-ink-2-share: 90%;  --ag-ink-3-share: 80%;  --ag-ink-off-share: 57%;  --ag-rule-soft-share: 57%;
     --ag-paper-2: #ebebeb;  --ag-hover: #dedede;  --ag-selected: #cfcfcf;  --ag-active: #a8a8a8;  --ag-ink-hover: #333333;  --ag-own: #003399; }
   html.dark { --ag-paper-2: #1f1f1f;  --ag-hover: #303030;  --ag-selected: #404040;  --ag-active: #5c5c5c;  --ag-ink-hover: #d6d6d6;  --ag-own: #fff06a; }
+}
+/* Safari before 16.2 mixes no colours. A line or a mark whose colour is missing is not drawn at all, so there the two greys are written out. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root { --ag-off: #949494;  --ag-wall: #d1d1d1; }
+  @media screen { html.dark { --ag-off: #6b6b6b;  --ag-wall: #2e2e2e; } }
+  @media (prefers-contrast: more) { :root { --ag-off: #6e6e6e;  --ag-wall: #6e6e6e; } }
+  @media screen and (prefers-contrast: more) { html.dark { --ag-off: #919191;  --ag-wall: #919191; } }
 }
 @media (prefers-reduced-motion: reduce) { :root { --ag-fast-01: 0ms; --ag-fast-02: 0ms; --ag-moderate-01: 0ms; --ag-moderate-02: 0ms; --ag-slow-01: 0ms; --ag-slow-02: 0ms; } }
 

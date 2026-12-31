@@ -255,6 +255,7 @@ a.ranking-twin > span { text-decoration: underline; text-underline-offset: 2px; 
 /* Wide: the reading left on its own, the players right of it. The margins are those of the instrument, so that nothing moves aside when a card opens. */
 @container (min-aspect-ratio: 6 / 5) {
   .ranking-page { --margin: clamp(24px, round(down, 4.5cqw, 16px), 96px); --read: clamp(176px, 21cqw, 320px); display: grid; grid-template: 44px 8px minmax(0, 1fr) auto /max(var(--margin), env(safe-area-inset-left)) var(--read) minmax(0, 1fr) max(var(--margin), env(safe-area-inset-right)); padding-top: 12px; }
+  @supports not (width: round(33.3%, 1px)) { .ranking-page { --margin: clamp(24px, 4.5cqw, 96px); } }
   .ranking-page > * { grid-column: 3; }
   /* The number stands in the middle of the height, whatever stands under it. */
   .ranking-reading { --size: min(148px, 34cqh); grid-column: 2; grid-row: 1 / -1; grid-template-rows: 1fr round(var(--size) * 0.73, 1px) auto auto 1fr; justify-items: start; row-gap: 0; padding: 0; }
