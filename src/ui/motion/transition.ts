@@ -61,12 +61,14 @@ export function circleOf(hub: Element): Record<string, string> {
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
   return Object.fromEntries(Object.entries({ x, y, from: Math.min(width, height) / 2, to: far }).map(([name, value]) => [`--open-${name}`, `${value}px`]))
 }
+/** Whether something stands on the page. checkVisibility() would say it as well, but Safari has it since 17.4 only, and there no hub opened a board before. */
+export const stands = (element: Element): boolean => element.getClientRects().length > 0
 type Named = Partial<Record<Part | 'hub', HTMLElement>>
 /** Gives the parts their names for the browser. A name may stand only once on a page, so it never stands in a style sheet. */
 function nameParts(parts: readonly Part[], first: Element | null | undefined): Named {
   const named: Named = {}
   for (const part of parts) {
-    const which = `[data-part='${part}']`, found = [...(first?.querySelectorAll<HTMLElement>(which) ?? []), ...document.querySelectorAll<HTMLElement>(which)].find(element => element.checkVisibility())
+    const which = `[data-part='${part}']`, found = [...(first?.querySelectorAll<HTMLElement>(which) ?? []), ...document.querySelectorAll<HTMLElement>(which)].find(stands)
     if (!found) continue
     found.style.setProperty('view-transition-name', `ink-${part}`)
     named[part] = found

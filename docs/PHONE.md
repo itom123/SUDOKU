@@ -44,6 +44,12 @@ Most players hold a phone, and the game shall feel like an app there. This page 
 
 **The edges and the thumb.** No word stands under the bar of the phone or beside its camera. What is used most stands low. Signing out, starting a board again and playing a finished one once more ask first; the question before signing out says at once what would be lost. A red button is never pressed by the second of two quick taps, wherever it stands, or it would delete everything before the question is read. Two copies of a board come up by themselves, and take no press in their first half second.
 
+**An older iPad.** A tablet often stays on the system that it was sold with, so the game works from Safari 16.0 on. What came later may only be an ornament: without it a page changes at once, and nothing else is lost. Three things have broken this before, each without a word:
+
+- *A missing function* stops the act that calls it. `checkVisibility()` came with 17.4, and until then no hub opened a board. `e2e/older.spec.ts` takes the younger functions away and plays without them.
+- *A line whose width is a sum without a unit* is not drawn before 16.4: `calc(var(--share) * 10px)`, not `* 10`.
+- *`round()` in another sum* gives nothing before 17.4, and *`color-mix()`* does not exist before 16.2. `tokens.css` says how both are told apart with `@supports`, and what stands there instead.
+
 ## What no test here can see
 
 The tests move real fingers in Chromium, and in WebKit they read the rules at every point and send its events. There was no real iPhone and no WeChat. So look at these on one: the picture at the start, the page that was left, the colour of the status bar in dark mode, the swipe from the edge, two thumbs on a board, larger words of the system, and the sign-in in a new icon. A known fault of iOS cannot be cured from a page: after typing in a game with an icon a strip at the foot can stay empty until it is started again ([bug][keyboard]).

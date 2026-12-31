@@ -23,6 +23,7 @@ const parts = computed(() => {
    'AG Digits' every sign has one outline; that of the text font crosses itself in the 3, the 5 and the 8. */
 .gauge-part { --dot: max(3px, round(0.034em, 1px)); --free: calc(round((1 - var(--rest)) * 0.81em, var(--dot)) + (var(--rest) - var(--share)) * 0.81em); position: relative; display: inline-block; font-family: 'AG Digits', var(--ag-font); line-height: 0.73; padding: 0.04em 0.03em; margin: -0.04em -0.03em; color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(transparent var(--free), var(--ag-ink) 0), radial-gradient(circle at center, var(--ag-ink) 34%, transparent 38%); background-size: 100% 100%, var(--dot) var(--dot); }
+@supports not (width: round(33.3%, 1px)) { .gauge-part { --dot: max(3px, 0.034em); --free: calc((1 - var(--share)) * 0.81em); } }
 .gauge-part[data-sign] { color: var(--ag-ink); background: none; }
 /* The outline lies over it, as the same signs once more. As a part of the signs that cut the ground it would let the dots show at its outer edge. */
 .gauge-part [data-shown]::after { content: attr(data-shown); position: absolute; top: 0.04em; left: 0.03em; color: transparent; -webkit-text-stroke: max(1px, 0.012em) var(--ag-ink); }

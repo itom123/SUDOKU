@@ -39,6 +39,6 @@ const square = computed(() => {
 .small-plate { display: block; fill: var(--ag-ink); font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .small-plate text { font-weight: 400; }
 .small-plate text[data-tell] { fill: var(--ag-paper); font-weight: 600; }
-.small-plate-lines { fill: none; stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), var(--ag-paper)); }
+.small-plate-lines { fill: none; stroke: var(--ag-off); }
 .small-plate-walls { fill: none; stroke: var(--ag-ink); }
 </style>

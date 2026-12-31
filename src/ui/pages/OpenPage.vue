@@ -244,6 +244,7 @@ onBeforeUnmount(() => cover(false))
 .own-signs::selection { background: #fff; color: #000; }
 /* Where the next sign goes: the frame of the chosen cell in the game. It is an outline and no shadow, because forced colours know no shadows; and whole pixels thick, because a browser cuts what is left of one. */
 .own-next { --cell: calc(100cqw / var(--n)); --line: max(2px, round(var(--cell) * 0.08, 1px)); position: absolute; left: calc(var(--col) * var(--cell)); top: calc(var(--row) * var(--cell)); width: var(--cell); height: var(--cell); outline: var(--line) solid var(--ag-zone); outline-offset: calc(var(--line) * -1); pointer-events: none; }
+@supports not (width: round(33.3%, 1px)) { .own-next { --line: max(2px, var(--cell) * 0.08); } }
 
 .own-says { position: absolute; inset: auto 16px calc(var(--seen) + 24px); display: grid; align-content: center; min-height: 32px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
 .own-says[data-wrong] { color: var(--ag-crit-ink); font-weight: 600; }
