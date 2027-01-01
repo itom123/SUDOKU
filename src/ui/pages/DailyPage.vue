@@ -2,7 +2,7 @@
   <main class="screen daily" :data-zone="zoneOf(shown.rung)">
     <h1 ref="title" class="sr-only" tabindex="-1">{{ listed(t('daily'), dayNamed(day)) }}</h1>
     <Instrument ref="ring" :marks="marks" :at="at" :name="monthInWords(month)" :big="String(at + 1)" :shares="[workOn(board.id).share]" :left="[weekdays[weekdayOf(day) - 1]!, isOpenDay(day) ? size : '']" :right="[String(played), playedWord]"
-      :hub="hub" :words="weeks" :score="{ value: String(played), name: playedWord, small: '', href: archive, label: listed(played, playedWord, t('days.archive')) }" :label="listed(t('daily'), monthInWords(month))" :spoken="spoken" opens :open-label="`${at + 1}. ${t('days.archive')}`" ends
+      :hub="hub" :words="weeks" :score="{ value: String(played), name: playedWord, small: '', href: archive, label: listed(played, playedWord, t('days.archive')) }" :label="listed(t('daily'), monthInWords(month))" :spoken="spoken" opens :open-label="`${at + 1}. ${t('days.archive')}`" ends :holds="HOLDS"
       @turn="turned = $event" @settle="seen = $event" @press="press" @name="go(archive)" @beyond="leaf">
       <template #figure><BoardFigure :shape="figure?.board.shape ?? RUNGS[shown.rung - 1]!.shape" :givens="figure?.board.givens ?? ''" :written="work?.written" :full="work?.share === 1" :shut="hub.off" ticks /></template>
       <!-- Under the reading of a wide window, and on a phone between the figure and the ring. -->
@@ -128,6 +128,9 @@ const ways = computed(() => {
   const now: Way = { date: last.value, word: 'days.now', side: day.value < last.value ? 'right' : 'left' }, left = day.value > last.value ? null : leftBefore(day.value)
   return [...(left ? [{ date: left, word: 'days.left', side: 'left' } satisfies Way] : []), ...(day.value === last.value ? [] : [now])].filter(({ date }) => isFar(date))
 })
+
+/** The weekday with the size, the level and a way, with the space over them. The way has its room also while there is none, so that the number stays where it is while the ring turns. */
+const HOLDS = 24 + 52 + 44
 
 function turnTo(date: string): void { if (monthOf(date) === month) turned.value = days.indexOf(date); else goTo(date === last.value && props.month ? '/daily' : `/daily/${date}`) }
 /** The mark on top bears the date of today, and leads there from any other day of this page as well. As after a change of page the focus goes to the title, from where the keys of the ring work. */
