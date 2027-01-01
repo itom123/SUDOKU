@@ -352,17 +352,21 @@ test('on a wide window what belongs to the reading stands under it, and the coun
   test.skip(isMobile, 'a wide window')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   /** The lines under a large number, without the number itself. */
-  const under = (part: string) => page.locator(`${part} > :not(.instrument-big, .instrument-count)`).evaluateAll(all => all.map(line => [...(line.childElementCount ? line.children : [line])].map(word => (word as HTMLElement).innerText.trim()).join(' ').trim()).filter(Boolean))
+  const under = (part: string) => page.locator(`${part} > :not(.instrument-big, .instrument-count)`).evaluateAll(all => all.map(line => [...(line.childElementCount ? line.children : [line])].map(word => (word instanceof HTMLElement ? word.innerText.trim() : '')).join(' ').trim()).filter(Boolean))
   await open(page, '/')
   expect(await under('.instrument-reading')).toEqual(['Lo Shu', 'Medium 9 × 9', '165 BCE China'])
   expect(await under('.instrument-score')).toEqual([])
   await open(page, '/lessons')
   expect(await under('.instrument-reading')).toEqual(['Hidden single in a box', 'Singles', 'Lesson 1 of 36', '1.2 rating'])
   expect(await under('.instrument-score')).toEqual([])
-  // The count of the days has a name, and that is not said twice.
-  await open(page, '/daily')
-  expect((await under('.instrument-score'))[0]).toBe('days played')
-  expect((await under('.instrument-reading')).join(' ')).not.toMatch(/played/)
+  // The count of the days has a name, and that is not said twice. On the first of a month the day before is on no scale, so the way to it stands there, with an arrow that is no word.
+  for (const [date, ways] of [['2026-12-27', []], ['2027-01-01', ['not played']]] as const) {
+    await page.clock.setFixedTime(new Date(`${date}T10:00:00Z`))
+    await open(page, '/daily')
+    await expect(needle(page)).toHaveAttribute('aria-valuenow', String(Number(date.slice(8))))
+    expect((await under('.instrument-score'))[0], date).toBe('days played')
+    expect((await under('.instrument-reading')).filter(line => /played/.test(line)), date).toEqual(ways)
+  }
 })
 
 test('the words that a page has laid a link over stand under that link, also on an upright tablet', async ({ page, isMobile }) => {

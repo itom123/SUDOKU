@@ -1331,6 +1331,8 @@ test.describe('for whoever needs it larger', () => {
   test('when two apps share the screen, a dial scrolls up and down, and its ring turns to the side', async ({ device, browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, FINGERS)
     const page = await phoneOf(device, { viewport: { width: 390, height: 400 } }), hand = await handOn(page)
+    // Late in a month the pull below ends on another day of it. In the first week it goes over the end of the ring.
+    await page.clock.setFixedTime(new Date('2026-12-27T10:00:00Z'))
     for (const path of ['/', '/daily', '/lessons']) {
       await open(page, path)
       await rest(page)
@@ -1344,6 +1346,15 @@ test.describe('for whoever needs it larger', () => {
       await hand.pull(path === '/daily' ? 120 : 270, 330, path === '/daily' ? 120 : -150, 0)
       expect([await page.evaluate(() => scrollY), await turnedTo(page) === mark], path).toEqual([80, false])
     }
+    // On the first of a month the same pull leads to the month before. That is a new page, and it begins at its top.
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'))
+    await open(page, '/daily')
+    await rest(page)
+    await page.evaluate(() => scrollTo(0, 80))
+    await hand.pull(120, 330, 120, 0)
+    await expect(page).toHaveURL(/\/daily\/2026-12$/)
+    await expect(needle(page)).toHaveAttribute('aria-valuetext', /^31 December/)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   })
 })
 
