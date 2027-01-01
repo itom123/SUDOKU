@@ -1,7 +1,7 @@
 <template>
   <!-- The instrument of docs/DESIGN.md. A ring of marks turns under a fixed needle; above it stands the reading, in it the hub. On a wide
        window the whole ring is seen, with the figure in its hub, and the reading stands on both sides. -->
-  <section ref="root" class="instrument" :data-ready="place.w > 0 || undefined" :data-arrive="arriving || undefined" :style="styleOf(place)"
+  <section ref="root" class="instrument" :data-ready="place.w > 0 || undefined" :data-arrive="arriving || undefined" :style="styleOf(place, place.low ? holds : 0, 'env(safe-area-inset-bottom, 0px)')"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @touchstart="guardEdge" @wheel="roll">
     <Reading v-bind="reads" :place="place" :runs="running" :landed="landed" @name="rested() && $emit('name')">
       <template #under><div v-if="aside" class="instrument-say" aria-hidden="true"><Sentence :text="hub.line" /></div><slot name="under" /></template>
@@ -65,6 +65,8 @@ const props = withDefaults(defineProps<Readings & {
   spoken: string
   /** The last mark is not the neighbour of the first, even where the ring is closed: behind the last day comes another month. */
   ends?: boolean
+  /** The height of what hangs under the name in a low window, in px. Where there is less, both numbers stand higher, so that all of it ends above the bar of the phone. */
+  holds?: number
 }>(), { opens: undefined })
 /**
  * `turn`: another mark stands under the needle. `settle`: and now the figure and the hub may follow. A page keeps both numbers;

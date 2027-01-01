@@ -34,8 +34,8 @@ export function placeIn(w: number, h: number, notch = 0): Place {
 /** What a camera takes of the sides of this page, as far as the page itself does not keep away from it. */
 export const notchOf = (page: Element): number => Math.max(0, (Number.parseFloat(getComputedStyle(page).getPropertyValue('--ag-notch')) || 0) - (innerWidth - page.clientWidth) / 2)
 const first = (sizes: readonly number[], fits: (size: number) => boolean): number => sizes.find(fits) ?? sizes.at(-1)!
-/** The same for the style sheets. The sizes of type are those of tokens.css. `under`: the height of what a low window has to hold under the names. */
-export function styleOf({ h, wide, low, cx, cy, s, top, edge, side }: Place, under = 0): Record<string, string | number> {
+/** The same for the style sheets. The sizes of type are those of tokens.css. `under`: the height of what a low window has to hold under the names. `bar`: what has to stay free under that, as a length of CSS. */
+export function styleOf({ h, wide, low, cx, cy, s, top, edge, side }: Place, under = 0, bar = '0px'): Record<string, string | number> {
   const foot = Math.round(cy - (low ? 32 : 66) * s), name = first([28, 20, 16], size => size * 0.58 * 14 <= side)
   return {
     '--s': s, '--cx': `${cx}px`, '--cy': `${cy}px`, '--top': `${top}px`, '--edge': `${edge}px`, '--side': `${side}px`,
@@ -44,6 +44,6 @@ export function styleOf({ h, wide, low, cx, cy, s, top, edge, side }: Place, und
     // The hub: its radius, how much of its height is seen, and its word.
     '--hub': `${HUB * s}px`, '--seen': wide ? '100%' : `${(HUB - BELOW) * s}px`, '--word': `${wide ? (s < 0.6 ? 16 : s < 0.8 ? 20 : 28) : s < 0.8 ? 20 : s < 1.2 ? 28 : 32}px`,
     // The line on which both large numbers of a wide window stand, and the name under them: fourteen signs, the longest ones, take one line.
-    '--foot': `${under ? Math.max(24, Math.min(foot, h - under - name * 1.25 - 12)) : foot}px`, '--name': `${name}px`,
+    '--foot': under ? `max(24px, min(${foot}px, ${h - under - name * 1.25 - 12}px - ${bar}))` : `${foot}px`, '--name': `${name}px`,
   }
 }

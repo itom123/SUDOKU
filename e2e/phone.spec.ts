@@ -1751,7 +1751,8 @@ test.describe('one hand', () => {
       for (const [width, height, bars] of [[390, 797, { bottom: 34 }], [360, 640, { bottom: 24 }], [844, 390, { left: 59, right: 59, bottom: 21 }], [693, 320, { left: 47, right: 47, bottom: 21 }], [568, 320, {}]] as const) {
         for (const phone of phones) await phone.setViewportSize({ width, height })
         for (const hand of hands) await hand.bars(bars)
-        if (width !== 568) for (const path of ['/', '/level/3', '/play/1-1', '/daily', '/lessons', '/lessons/x-wing', '/ranking', '/record', '/open']) {
+        // On the first of a month the way to the day before stands under the level, whatever day it is today.
+        if (width !== 568) for (const path of ['/', '/level/3', '/play/1-1', '/daily', '/daily/2027-01-01', '/lessons', '/lessons/x-wing', '/ranking', '/record', '/open']) {
           await open(page, path)
           await page.waitForTimeout(150)
           faults.push(...[...await covered(page, bars), ...width === 693 ? [] : await faultsOf(page, { oneScreen: true })].map(fault => `${path}, ${width} x ${height}: ${fault}`))
