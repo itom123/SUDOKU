@@ -24,3 +24,5 @@ export const levelName = (rung: number | undefined): string => (rung ? t('rank.l
 export const apart = (...parts: readonly string[]): string => parts.filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('   ')
 /** The time of a run of the day: that of its last digit, in ms. */
 export const timeOf = (row: RankRow): number => (row.trace?.at(-1)?.[0] ?? 0) * 1000
+/** How wide a small line is, in px: it is 11 px high, a letter has 0.6 of that, and a Chinese or Korean sign is a square. */
+export const widthOf = (text: string): number => Array.from(text).reduce((all, sign) => all + (sign.codePointAt(0)! > 0x2e80 ? 11 : 6.6), 0)

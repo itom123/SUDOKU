@@ -25,7 +25,7 @@ beforeEach(() => {
   address.pathname = '/play/1-1'
   vi.stubGlobal('localStorage', drawerOf(local))
   vi.stubGlobal('sessionStorage', drawerOf(tab))
-  vi.stubGlobal('document', { hidden: false, visibilityState: 'visible', createElement: () => ({}), addEventListener() {}, removeEventListener() {} })
+  vi.stubGlobal('document', { hidden: false, documentElement: { dataset: {} }, visibilityState: 'visible', createElement: () => ({}), addEventListener() {}, removeEventListener() {} })
   vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} })
   vi.stubGlobal('location', address)
   vi.stubGlobal('scrollY', 0)
@@ -120,5 +120,106 @@ describe('an iPhone, which may have the sign-in and nothing else of the game', (
     second.askSettings()
     await vi.advanceTimersByTimeAsync(1100)
     expect(second.sheet.value).toBe('settings')
+  })
+})
+
+describe('the question for a name', () => {
+  /** What the others read of Kim, and what the server was asked and told. */
+  let mine: { shown: boolean; name: string | null }, reads: string, asked: number, told: unknown[], down: boolean
+  const rowOf = (me: boolean) => ({ id: 'r1', name: me ? mine.name ?? reads : 'Ada', me, rank: 1, score: 10, boards: 1, clean: 1, slips: 0, tempo: 1, modes: [0, 1, 0], tape: '', now: null, last: 1 })
+  beforeEach(() => {
+    mine = { shown: true, name: null }; reads = ''; asked = 0; told = []; down = false
+    tab.set('ag-sudoku:asked', '1')
+    address.pathname = '/'
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+      if (path.includes('/ranking/me')) { told.push(JSON.parse(String(init.body))); const { shown, name } = told.at(-1) as typeof mine; mine = { shown, name }; return Response.json(mine) }
+      if (path.includes('/ranking')) { asked++; if (down) throw new TypeError('no network'); return Response.json({ span: 'all', of: 1, rows: [rowOf(mine.shown)], until: null, mine }) }
+      return Response.json(path.endsWith('sync') ? { cursor: 1, records: [], games: [], conflicts: [] } : path.includes('/me') || path.endsWith('login') ? { player: path.endsWith('login') || local.has('ag-sudoku:v1:who') ? KIM : null } : { ok: true })
+    })
+  })
+  /** A visit. `signedIn`: from an earlier one. */
+  async function visit(signedIn = true) {
+    if (signedIn) local.set('ag-sudoku:v1:who', JSON.stringify(KIM))
+    const all = await start(), { rankingApi } = await import('../../src/net/ranking.ts')
+    effectScope(true).run(all.startNaming)
+    all.startSession()
+    await all.answered
+    const rest = async () => { for (let i = 0; i < 20; i++) await new Promise(done => setTimeout(done, 0)) }
+    await rest()
+    return { ...all, rankingApi, rest }
+  }
+  it('comes at the visit of a player whom the others cannot tell apart, once, and again at the next one', async () => {
+    const first = await visit()
+    expect(first.sheet.value).toBe('name')
+    first.sheet.value = null
+    await first.rest()
+    expect([first.sheet.value, asked]).toEqual([null, 1])
+    // The page is loaded anew in the same tab, and then opened on another day.
+    expect((await visit()).sheet.value).toBeNull()
+    tab.clear(); tab.set('ag-sudoku:asked', '1')
+    expect((await visit()).sheet.value).toBe('name')
+  })
+  it('comes right after the sign-in, also when the tab has asked before', async () => {
+    tab.set('ag-sudoku:invited', KIM.id)
+    const { sheet, signIn, rest } = await visit(false)
+    expect([sheet.value, asked]).toEqual([null, 0])
+    expect(await signIn({ identifier: 'kim', password: 'made up', turnstileToken: 'ok' })).toBeNull()
+    await rest()
+    expect(sheet.value).toBe('name')
+  })
+  it('does not come to whoever has a name or is not in the ranking, and the server is not asked twice about a name', async () => {
+    reads = 'Kim L.'
+    expect((await visit()).sheet.value).toBeNull()
+    tab.clear(); tab.set('ag-sudoku:asked', '1')
+    expect((await visit()).sheet.value).toBeNull()
+    expect(asked).toBe(1)
+    local.clear(); tab.clear(); tab.set('ag-sudoku:asked', '1'); reads = ''; mine = { shown: false, name: null }
+    expect((await visit()).sheet.value).toBeNull()
+  })
+  it('waits also when the address leads to a board that has not been drawn yet', async () => {
+    address.pathname = '/play/1-1'
+    const all = await visit()
+    expect([all.sheet.value, asked]).toEqual([null, 0])
+    const { route } = await import('../../src/ui/app/router.ts')
+    route.value = { page: 'home' }
+    await all.rest()
+    expect(all.sheet.value).toBe('name')
+  })
+  it('waits until the board is gone, and until another sheet is closed', async () => {
+    local.set('ag-sudoku:v1:who', JSON.stringify(KIM))
+    const all = await start()
+    await all.lay()
+    effectScope(true).run(all.startNaming)
+    all.startSession()
+    const rest = async () => { for (let i = 0; i < 20; i++) await new Promise(done => setTimeout(done, 0)) }
+    await rest()
+    expect([all.sheet.value, asked]).toEqual([null, 0])
+    all.askSettings()
+    await all.clear(); await rest()
+    expect([all.sheet.value, asked]).toEqual(['settings', 0])
+    all.sheet.value = null
+    await rest()
+    expect(all.sheet.value).toBe('name')
+  })
+  it('stays away without a network, and asks when something is quiet again', async () => {
+    down = true
+    const { sheet, rest, askSettings } = await visit()
+    expect(sheet.value).toBeNull()
+    down = false
+    askSettings(); await rest()
+    sheet.value = null; await rest()
+    expect(sheet.value).toBe('name')
+  })
+  it('is answered by a name or by leaving the ranking; who signs out takes the mark along', async () => {
+    const all = await visit(), { showAs } = await import('../../src/ui/account/appearance.ts')
+    expect(await showAs({ shown: true, name: 'Kestrel' }, KIM.id)).toMatchObject({ ok: true })
+    expect(told).toEqual([{ shown: true, name: 'Kestrel', player: KIM.id }]); expect(local.get(`ag-sudoku:named:${KIM.id}`)).toBe('1')
+    // Without a name he is one of many again, and the next visit asks.
+    await showAs({ shown: true, name: null }, KIM.id)
+    expect(local.has(`ag-sudoku:named:${KIM.id}`)).toBe(false)
+    await showAs({ shown: true, name: 'Kestrel' }, KIM.id)
+    await all.signOut()
+    await all.rest()
+    expect([...local.keys()].filter(key => key.includes('named'))).toEqual([])
   })
 })

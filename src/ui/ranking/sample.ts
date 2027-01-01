@@ -83,7 +83,8 @@ export function sampleRanking(span: Span, options: SampleOptions = {}): Ranking 
   const mine = rows.find(row => row.me)
   const blank: RankRow = { id: own ?? 'me', name: 'Kestrel', me: true, rank: rows.length + 1, score: 0, boards: 0, clean: 0, slips: 0, tempo: 0, modes: [0, 0, 0], tape: span === 'day' ? '' : '0'.repeat(STAGES.length), now: null, last: 0 }
   return {
-    span, of: rows.length, until: span === 'all' ? null : span === 'week' ? Date.UTC(2026, 11, 28) : Date.parse(day) + 37 * 3_600_000, mine: { shown: me !== null, name: null },
+    // As the server counts: with my own row, which stands last before my first run.
+    span, of: rows.length + Number(me !== null && !mine), until: span === 'all' ? null : span === 'week' ? Date.UTC(2026, 11, 28) : Date.parse(day) + 37 * 3_600_000, mine: { shown: me !== null, name: null },
     rows: [...rows.slice(0, ROWS), ...(me !== null && !mine ? [blank] : mine && mine.rank > ROWS ? [mine] : [])],
   }
 }

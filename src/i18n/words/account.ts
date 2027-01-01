@@ -34,6 +34,7 @@ export const account = area({
     copyHere: 'This device', copyOther: 'Other device', copyFilled: '{n} of {all} filled',
     // The settings
     'set.ranking': 'Ranking', 'set.shown': 'Show me in the ranking', 'set.name': 'Name', 'set.offline': 'No connection. Please try again later.',
+    'name.title': 'Ranking name', 'name.says': 'Other players see it beside your score.', 'name.need': 'Please enter a name.', 'name.save': 'Save', 'name.later': 'Not now',
     'set.board': 'Board', 'set.fits': 'Fits me', 'set.fitsSays': 'moves with how you play', 'set.data': 'Data', 'set.theme': 'Theme', 'set.theme.device': 'Device', 'set.theme.light': 'Light', 'set.theme.dark': 'Dark',
     'set.sameDigit': 'Highlight same digit', 'set.peers': 'Shade row, column, box', 'set.counts': 'Maps on the keys', 'set.timer': 'Show time', 'set.large': 'Large digits',
     'set.swapped': 'Swap sides', 'set.shortcuts': 'Letter shortcuts', 'set.briefSpeech': 'Short spoken texts', 'set.sound': 'Sound', 'set.touch': 'Vibration', 'set.full': 'Full screen', 'set.pinch': 'Zoom with two fingers', 'set.pinchWhere': 'Zoom with two fingers: Settings, Board',
@@ -89,6 +90,7 @@ export const account = area({
     copiesTitle: '{board} 有两份进度', copiesAsk: '要继续哪一份？另一份会被删除。',
     copyHere: '这台设备', copyOther: '另一台设备', copyFilled: '已填 {n} / {all}',
     'set.ranking': '排行榜', 'set.shown': '在排行榜中显示我', 'set.name': '显示名称', 'set.offline': '没有网络连接，请稍后再试。',
+    'name.title': '你在排行榜上的名字', 'name.says': '其他玩家会看到这个名字和你的得分。', 'name.need': '请输入名字。', 'name.save': '保存', 'name.later': '以后再说',
     'set.board': '盘面', 'set.fits': '自动匹配', 'set.fitsSays': '随你的水平调整', 'set.data': '数据', 'set.theme': '外观', 'set.theme.device': '随系统', 'set.theme.light': '浅色', 'set.theme.dark': '深色',
     'set.sameDigit': '高亮相同数字', 'set.peers': '高亮行、列、宫', 'set.counts': '按键上的分布图', 'set.timer': '显示用时', 'set.large': '大号数字',
     'set.swapped': '左右互换', 'set.shortcuts': '字母快捷键', 'set.briefSpeech': '精简朗读', 'set.sound': '声音', 'set.touch': '振动', 'set.full': '全屏', 'set.pinch': '双指缩放', 'set.pinchWhere': '双指缩放：请在“设置”的“盘面”中开启',
@@ -139,6 +141,7 @@ export const account = area({
     copiesTitle: '{board} 저장본 2개', copiesAsk: '어느 쪽을 이어서 할까요? 다른 쪽은 삭제됩니다.',
     copyHere: '이 기기', copyOther: '다른 기기', copyFilled: '{all}칸 중 {n}칸',
     'set.ranking': '랭킹', 'set.shown': '랭킹 참여', 'set.name': '이름', 'set.offline': '인터넷에 연결되어 있지 않습니다. 나중에 다시 시도해 주세요.',
+    'name.title': '랭킹에 표시할 이름', 'name.says': '다른 플레이어에게 이 이름과 점수가 보입니다.', 'name.need': '이름을 입력해 주세요.', 'name.save': '저장', 'name.later': '나중에',
     'set.board': '게임', 'set.fits': '나에게 맞춤', 'set.fitsSays': '실력에 따라 바뀜', 'set.data': '데이터', 'set.theme': '테마', 'set.theme.device': '시스템', 'set.theme.light': '밝게', 'set.theme.dark': '어둡게',
     'set.sameDigit': '같은 숫자 강조', 'set.peers': '행, 열, 박스 강조', 'set.counts': '숫자 키 미니맵', 'set.timer': '시간 표시', 'set.large': '큰 숫자',
     'set.swapped': '좌우 바꾸기', 'set.shortcuts': '글자 단축키', 'set.briefSpeech': '짧게 읽어 주기', 'set.sound': '소리', 'set.touch': '진동', 'set.full': '전체 화면', 'set.pinch': '두 손가락으로 확대', 'set.pinchWhere': '두 손가락으로 확대: 설정의 게임에서 켜 주세요',
