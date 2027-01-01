@@ -4,8 +4,10 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { APPLE } from '../app/device.ts'
-import { go } from '../app/router.ts'
-import { answered, session, sheet } from '../app/session.ts'
+import { go, route } from '../app/router.ts'
+import { answered, askName, session, sheet } from '../app/session.ts'
+import { pageStands } from '../motion/transition.ts'
+import { askFace, isNamed, isNameless } from './appearance.ts'
 
 /** The boards on the screen. While one follows another there are two. */
 const boards = ref(0)
@@ -44,3 +46,34 @@ export function startGate(): void {
 }
 /** The player closes the sheet without signing in. Over a board it stays until the board is gone. */
 export function turnAway(): void { if (barred.value) go('/'); else sheet.value = null }
+
+const INVITED = 'ag-sudoku:invited'
+/**
+ * Whoever stands in the ranking without a name is asked for one: after the sign-in, and once at each visit for those who are signed in
+ * already, because a sign-in lasts for months. It waits until no board, no other sheet and no question is there, and until the account
+ * has answered. A board counts from its address on, because its code may come long after the page. Call it once, when the sheets are there.
+ */
+export function startNaming(): void {
+  const invited = (): string | null => { try { return sessionStorage.getItem(INVITED) } catch { return null } }
+  let tried: string | null = null, last = session.player?.id
+  const due = (): string | null => { const id = session.player?.id; return id && id !== tried && !isNamed(id) ? id : null }
+  const isQuiet = (): boolean => boards.value === 0 && route.value.page !== 'play' && !sheet.value && !session.conflicts.length && session.sync === 'saved'
+  if (last !== undefined && invited() === last) tried = last
+  async function invite(): Promise<void> {
+    const id = due()
+    if (!id || !isQuiet()) return
+    tried = id
+    const answer = await askFace(id)
+    await pageStands()
+    if (session.player?.id !== id) return
+    // Nobody has answered, or the player has gone on to something else meanwhile: then it is for the next quiet moment.
+    if (!answer.ok ? answer.code === 'offline' : isNameless(answer.value) && !isQuiet()) { tried = null; return }
+    if (!answer.ok || !isNameless(answer.value)) return
+    try { sessionStorage.setItem(INVITED, id) } catch { /* storage is off */ }
+    askName()
+  }
+  watch(() => [session.player?.id, isQuiet()] as const, ([id]) => {
+    if (id !== last) { tried = null; last = id }
+    void invite()
+  }, { immediate: true })
+}

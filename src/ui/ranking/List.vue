@@ -1,12 +1,14 @@
 <template>
-  <!-- The players from the first to the last. In another view everybody stands in his place at once, with rank, name and score: only the bars change their length, and one's
+  <!-- The players from the first to the last. In another view everybody stands in his place at once, with rank, name and score: only the ink in the digits rises or falls, and one's
        own row slides to its new place. Whoever is overtaken while the player looks goes to his new place as well. -->
   <div class="ranking-head"><i v-if="coming" class="ranking-coming ink-coming" aria-hidden="true" /></div>
-  <TransitionGroup ref="group" tag="ol" class="ranking-list" :css="false" :move-class="stiff || turns ? 'ranking-still' : 'ink-travel'" :aria-label="t('rank.title')" :aria-busy="coming" :style="{ '--ranks': ranks, '--scores': scores, '--own': `${own}px` }" @keydown="walk" @scroll.passive="scrolls">
-    <li v-for="line in drawn" :key="line.key" :data-me="(line.row?.me && !line.bare) || undefined" :style="{ height: `${high}px` }">
+  <TransitionGroup ref="group" tag="ol" class="ranking-list" :css="false" :move-class="stiff || turns ? 'ranking-still' : 'ink-travel'" :aria-label="t('rank.title')" :aria-busy="coming" :style="{ '--ranks': ranks, '--lead': `${heights.lead}px`, '--own': `${own}px` }" @keydown="walk" @scroll.passive="scrolls">
+    <li v-for="line in drawn" :key="line.key" :data-me="(line.row?.me && !line.bare) || undefined" :data-size="sizeOf(line)" :style="{ '--high': `${heights[sizeOf(line) ?? 'row']}px` }">
       <component :is="line.href ? 'a' : 'div'" class="ranking-row" :class="{ 'ink-press': line.href }" :href="line.href" :aria-label="line.href && line.spoken" :aria-hidden="!line.row || undefined">
-        <Row :row="line.row" :rank="line.rank" :share="line.share" :rung="line.rung" :board="line.board" :plays="line.plays" :bare="line.bare" :day="day" />
+        <Row :row="line.row" :rank="line.rank" :share="line.share" :rung="line.rung" :board="line.board" :plays="line.plays" :bare="line.bare" :next="line.next" :day="day" :room="roomOf(line)" />
       </component>
+      <!-- The way to the card of the next player lies over the words that say how far it is. -->
+      <a v-if="line.next && !sizeOf(line)" class="rank-to" :href="line.next.href" :aria-label="line.next.spoken" />
       <p v-if="line.bare && notes.length" class="ranking-note"><Sentence v-for="note in notes" :key="note" :text="note" /></p>
     </li>
   </TransitionGroup>
@@ -19,7 +21,7 @@ export interface Line {
   rank: string
   /** Missing where nothing is known of the player. */
   row?: RankRow
-  /** Of the score of the first player, 0 to 1. */
+  /** Of the score of the first player, 0 to 1: so full are the digits. */
   share: number
   /** On a day: how hard his board is. Before he has played it is the one that the game has for him. */
   rung?: number
@@ -30,6 +32,8 @@ export interface Line {
   spoken?: string
   /** The player has no run yet, and the row leads to the board. */
   plays?: boolean
+  /** In one's own row: how far it is to the next rank, and the card of the player who has it. */
+  next?: { far: string; word: string; href: string; spoken: string }
   /** Nobody stands in this ranking: the words of the player stand in the reading alone, and here is room for the reason. */
   bare?: boolean
 }
@@ -41,11 +45,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import { t } from '../../i18n/index.ts'
 import { still, timeOf } from '../motion/still.ts'
 import Sentence from '../parts/Sentence.vue'
-import { ROW, rowHeight } from './bar.ts'
+import { heightsFor, LONE, type Heights } from './bar.ts'
 import { travel } from './moves.ts'
 import Row from './Row.vue'
 import { dateIn, type View } from './view.ts'
-import { number } from './words.ts'
+import { number, widthOf } from './words.ts'
 
 const props = defineProps<{
   lines: readonly Line[]
@@ -53,6 +57,8 @@ const props = defineProps<{
   view: View
   /** What was asked for is not here yet. */
   coming: boolean
+  /** Others are ranked, and the first three stand out. */
+  podium: boolean
   /** Why nobody stands here. */
   notes: readonly string[]
 }>()
@@ -60,14 +66,17 @@ const group = useTemplateRef<{ $el: HTMLElement }>('group'), list = computed(() 
 const day = computed(() => (dateIn(props.view) ? props.view : undefined))
 
 /* ----- the room, in pixels of the page */
-const room = shallowRef<{ width: number; height: number; dpr: number } | null>(null), high = computed(() => (room.value ? rowHeight(room.value.height, room.value.dpr) : ROW))
+const room = shallowRef<{ width: number; height: number; dpr: number; wide: boolean } | null>(null)
+const heights = computed((): Heights => (!props.podium ? { lead: LONE, next: LONE, row: LONE } : heightsFor(room.value?.height ?? 0, room.value ?? { dpr: 1, wide: false })))
+/** The first three have a place of their own. Nothing else has: not one's own row without a rank, and nobody in a ranking without others. */
+const sizeOf = ({ row }: Line): 'lead' | 'next' | undefined => (!props.podium || !row?.boards || row.rank > 3 ? undefined : row.rank === 1 ? 'lead' : 'next')
 /** The window has another size: then nothing travels, and everything stands in its new place at once. */
 const stiff = ref(false)
 function measure() {
-  const { clientWidth: width, clientHeight: height } = list.value!, dpr = devicePixelRatio
-  if (!width || (room.value?.width === width && room.value.height === height && room.value.dpr === dpr)) return // a card is open, or nothing has changed
+  const { clientWidth: width, clientHeight: height } = list.value!, dpr = devicePixelRatio, page = list.value!.closest('.ranking')!, wide = page.clientWidth >= 1.2 * page.clientHeight
+  if (!width || (room.value?.width === width && room.value.height === height && room.value.dpr === dpr && room.value.wide === wide)) return // a card is open, or nothing has changed
   stiff.value = true
-  room.value = { width, height, dpr }
+  room.value = { width, height, dpr, wide }
   void nextTick(() => { stiff.value = false })
 }
 let watcher: ResizeObserver | undefined, density: MediaQueryList | undefined
@@ -81,11 +90,17 @@ function follow() {
 onMounted(() => { watcher = new ResizeObserver(measure); watcher.observe(list.value!); follow() })
 onBeforeUnmount(() => { watcher?.disconnect(); density?.removeEventListener('change', follow) })
 /** So many rows are in sight. */
-const near = computed(() => Math.ceil((room.value?.height ?? 0) / high.value) + 1)
+const near = computed(() => Math.ceil((room.value?.height ?? 0) / heights.value.row) + 1)
 /** So much of the list is covered by one's own row when it waits at an edge. */
-const own = computed(() => (props.lines.some(line => line.row?.me && !line.bare) ? high.value : 0))
-/** The widest rank and the highest score, in signs: the columns of every row are made for them. A usual score leaves them as they are. */
-const ranks = computed(() => Math.max(2, ...props.lines.map(line => line.rank.length))), scores = computed(() => Math.max(day.value ? 5 : 7, ...props.lines.map(line => (line.row ? number(line.row.score).length : 0))))
+const own = computed(() => (props.lines.some(line => line.row?.me && !line.bare && !sizeOf(line)) ? heights.value.row : 0))
+/** The widest rank, in signs: the digits of every row are made for it. */
+const ranks = computed(() => Math.max(2, ...props.lines.map(line => line.rank.length)))
+/** What a row has free for its small line, in px: in the half or the quarter of the second and third, and in one's own row beside the score and the way to the next rank. */
+function roomOf(line: Line): number | undefined {
+  const at = room.value, size = sizeOf(line), { lead, next } = heights.value
+  if (!at || size === 'lead' || (!size && (!line.next || at.width >= 880))) return undefined
+  return size ? at.width * (at.wide ? 0.25 : 0.5) - 40 - 0.5 * 0.82 * next : at.width - 64 - Math.max(56, 0.46 * lead) - Math.max(widthOf(`${line.next!.far} ${line.next!.word}`), 12 * number(line.row!.score).length)
+}
 
 /** The rows that can be seen stand at once. The others follow a few in each frame, when nothing moves any more, or as soon as the player scrolls: a hundred are too much for one frame of a slow phone. */
 const count = ref(0), drawn = computed(() => props.lines.filter((line, i) => i < Math.max(count.value, near.value) || line.row?.me))
@@ -109,7 +124,7 @@ watch(() => props.view, () => {
 }, { flush: 'post' })
 
 /* ----- with a row in focus the arrows lead to its neighbours; and the way to the card of a player and back */
-const links = (): HTMLElement[] => [...list.value!.querySelectorAll('a')], linkTo = (key: string) => links()[drawn.value.filter(line => line.href).findIndex(line => line.key === key)]
+const links = (): HTMLElement[] => [...list.value!.querySelectorAll<HTMLElement>('a.ranking-row')], linkTo = (key: string) => links()[drawn.value.filter(line => line.href).findIndex(line => line.key === key)]
 function walk(event: KeyboardEvent) {
   const all = links(), at = all.indexOf(document.activeElement as HTMLElement)
   const to = all[{ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key] ?? -1]
@@ -132,12 +147,22 @@ defineExpose({
 .ranking-head { position: relative; height: 0; margin-top: 8px; }
 /* Nothing has come after a moment: ticks run along the head of the list until the players stand there. */
 .ranking-coming { --tick: var(--ag-ink) 0 1px, transparent 1px; position: absolute; z-index: 2; inset: 100% 0 auto; height: 8px; pointer-events: none; forced-color-adjust: none; background: repeating-linear-gradient(90deg, var(--tick) 8px) 0 0 / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--tick) 40px); }
-.ranking-page > .ranking-list { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.ranking-page > .ranking-list { flex: 1 1 0; display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+/* Before the first answer it is no more than an empty place. */
+.ranking-list:empty { visibility: hidden; }
 /* Every row is a strip of paper, so that one that goes to another place passes over the others as a whole. One's own is an ink field and never leaves the list. */
-.ranking-list > li { position: relative; background: var(--ag-paper); }
+.ranking-list > li { container: rank / inline-size; position: relative; flex: 0 0 100%; height: var(--high); background: var(--ag-paper); }
+/* The second and the third stand beside each other, and on a wide window beside the first. Where one of them is missing, the other has the room. */
+.ranking-list > [data-size='next'] { flex: 1 0 50%; }
+@container (min-aspect-ratio: 6 / 5) { .ranking-list > [data-size='lead'] { flex: 1 0 50%; } .ranking-list > [data-size='next'] { flex: 1 0 25%; } }
 /* When Vue takes the class away in the middle of a journey, the journey has to end there. By default it would go on, and the next one begin beside it. */
 .ranking-list > li:not(.ink-travel) { transition: none; }
-.ranking-list > [data-me] { position: sticky; top: 0; bottom: 0; z-index: 1; background: var(--ag-ink); color: var(--ag-paper); }
+.ranking-list > [data-me] { position: sticky; top: 0; bottom: 0; z-index: 1; --vessel: var(--ag-paper); background: var(--ag-ink); color: var(--ag-paper); }
+/* Among the first three it stays in its place: it is half a line, and would cover its neighbours. */
+.ranking-list > [data-me][data-size] { position: relative; }
+/* As wide as its words at most are, and as high as the row. */
+.rank-to { position: absolute; inset: 0 0 0 auto; width: 144px; outline-offset: -6px; }
+.rank-to:focus-visible { outline-color: var(--ag-paper); }
 .ranking-row { position: relative; display: block; height: 100%; outline-offset: -2px; }
 @media (hover: hover) {
   .ranking-row[href]:hover { background: var(--ag-hover); }

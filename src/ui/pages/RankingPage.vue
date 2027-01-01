@@ -2,18 +2,17 @@
   <main class="screen ranking">
     <h1 class="sr-only">{{ t('rank.title') }}</h1>
     <PlayerCard v-if="chosen" :key="chosen" :row="chosenRow" :card="cards.get(chosen) ?? null" :mine="ownRow" :mine-card="ownRow ? cards.get(ownRow.id) ?? null : null" :trouble="cardTrouble" @close="close" @compare="ownRow && askCard(ownRow.id)" />
-    <div class="ranking-page" :data-foot="foot ? '' : undefined">
-      <!-- One large thing on the axis, and what it is under it: the rank, without a rank the score, and where nothing is known of the player, words. -->
-      <section class="ranking-reading" :style="{ '--signs': reading.big.length }">
+    <div class="ranking-page" :data-foot="foot ? '' : undefined" :data-player="guest ? undefined : ''">
+      <!-- Where others are ranked the list has the large digits, and here stands one line under the choice. Else one large thing on the axis, and what it is under it: the rank, without a rank the score, and where nothing is known of the player, words. -->
+      <section class="ranking-reading" :data-line="line || undefined" :style="{ '--signs': reading.big.length }">
         <p class="sr-only">{{ reading.spoken }}</p>
         <p v-if="reading.words" class="ranking-said" aria-hidden="true"><Sentence :text="reading.words" /></p>
-        <div v-else class="ranking-number" :data-solid="reading.share === undefined || undefined" aria-hidden="true"><strong class="ink-big" :style="bearings(reading.big)"><GlitchValue v-if="reading.share === undefined" :value="reading.big" /><Gauge v-else :value="reading.big" :shares="[reading.share]" /></strong></div>
+        <div v-else-if="!line" class="ranking-number" :data-solid="reading.share === undefined || undefined" aria-hidden="true"><strong class="ink-big" :style="bearings(reading.big)"><GlitchValue v-if="reading.share === undefined" :value="reading.big" /><Gauge v-else :value="reading.big" :shares="[reading.share]" /></strong></div>
         <p v-if="reading.under" class="ranking-under" aria-hidden="true">{{ reading.under }}</p>
-        <!-- The distance to the next one leads to the player who stands there. -->
-        <component :is="twin.href ? 'a' : 'p'" v-for="twin in twins" :key="twin.side" class="ranking-twin" :data-side="twin.side" :href="twin.href" :aria-label="twin.spoken"><b><GlitchValue :value="twin.value" /></b><span>{{ twin.word }}</span></component>
+        <p v-for="twin in twins" :key="twin.side" class="ranking-twin" :data-side="twin.side"><b><GlitchValue :value="twin.value" /></b><span>{{ twin.word }}</span></p>
       </section>
       <Segments v-model="view" class="ranking-spans" :label="t('rank.spans')" :options="views" bare><template #default="{ option }"><span class="ranking-span">{{ option.label }}<small :data-short="option.exact ? '' : undefined">{{ option.note }}</small><small v-if="option.exact" class="ranking-exact">{{ option.exact }}</small></span></template></Segments>
-      <List ref="list" :lines="lines" :view="shown" :coming="shown !== view || !here" :notes="notes" />
+      <List ref="list" :lines="lines" :view="shown" :podium="podium" :coming="shown !== view || !here" :notes="notes" />
       <component :is="foot.href ? 'a' : 'button'" v-if="foot && 'act' in foot" class="ranking-act ink-button" data-foot :type="foot.href ? undefined : 'button'" :href="foot.href" @click="foot.go?.()">{{ foot.act }}</component>
       <p v-else-if="foot" class="ranking-line" role="status"><Sentence :text="foot.line" /><button v-if="foot.go" type="button" class="text-button" @click="foot.go">{{ t('retry') }}</button></p>
     </div>
@@ -25,10 +24,11 @@ import { STAGES } from '../../data/boards.ts'
 import { dayNumber, isOpen } from '../../data/days.ts'
 import { dayId, dayOf, placeOf } from '../../game/campaign.ts'
 import { listed, t } from '../../i18n/index.ts'
-import { rankingApi, type RankingRefusal, type RankRow } from '../../net/ranking.ts'
+import type { RankingRefusal, RankRow } from '../../net/ranking.ts'
 import { clock } from '../app/format.ts'
 import { go, howCome, route, stepBack } from '../app/router.ts'
-import { askSignIn, rungFor, session, sheet } from '../app/session.ts'
+import { faceIn, isNameless, showAs } from '../account/appearance.ts'
+import { askName, askSignIn, rungFor, session, sheet } from '../app/session.ts'
 import { notice } from '../app/toast.ts'
 import GlitchValue from '../brand/GlitchValue.vue'
 import { today } from '../level/days.ts'
@@ -45,7 +45,7 @@ import { startOutbox, waiting } from '../ranking/outbox.ts'
 import PlayerCard from '../ranking/PlayerCard.vue'
 import { ownRank } from '../ranking/standing.ts'
 import { VIEWS, dateIn, keepView, lastView, type View } from '../ranking/view.ts'
-import { boardName, endOf, inWords,levelName, nameOf, number, playing, timeAt, timeOf } from '../ranking/words.ts'
+import { boardName, endOf, inWords, levelName, nameOf, number, playing, timeAt, timeOf } from '../ranking/words.ts'
 
 const WEEK = 7 * 86_400_000
 const view = ref(lastView()), now = ref(Date.now())
@@ -88,6 +88,10 @@ const rows = computed(() => (ranking.value?.rows ?? []).filter(row => row.boards
 const own = computed(() => (guest.value ? deviceRow(shown.value === 'yesterday' ? 'day' : shown.value, date.value, '') : ranking.value?.rows.find(row => row.me))), ranked = computed(() => !guest.value && Boolean(own.value?.boards))
 /** Nobody else stands in the ranking, or nobody knows who. */
 const lone = computed(() => here.value && !rows.value.some(row => row.boards && !row.me))
+/** Others are ranked: then the list has the first three in large digits, and one thing dominates. */
+const podium = computed(() => here.value && !guest.value && !lone.value)
+/** One line is the whole reading. Before the first answer as well: nearly always others are ranked, and then nothing has to move. */
+const line = computed(() => podium.value || (!guest.value && !here.value))
 /** A board waits whose run would bring the player into this ranking: that of the day, or the next one of the campaign. And the way to it. */
 const invited = computed(() => (date.value ? unplayed.value : Boolean(session.next)))
 const offered = computed(() => rungFor(date.value).rung), toPlay = computed(() => (date.value ? { act: t(shown.value === 'yesterday' ? 'rank.play.yesterday' : 'rank.play.day'), href: `/play/${dayId(date.value, offered.value)}` } : { act: t('hub.play'), href: `/play/${session.next}` }))
@@ -100,9 +104,16 @@ const lines = computed((): Line[] => {
   if (lone.value) return [{ key: mine?.id || 'me', rank: ranked.value ? String(mine!.rank) : '–', row: mine, rung: rungOf(mine), ...(mine?.boards ? { share: 1, href: '/record', spoken: spokenOf(mine) } : { share: 0, bare: true }) }]
   return rows.value.map((row): Line => {
     const plays = row.me && !row.boards && invited.value
-    return { key: row.id, rank: row.boards ? String(row.rank) : '–', row, share: shareOf(row.score, first), rung: rungOf(row), plays, ...(plays && !date.value && { board: session.next! }), href: plays ? toPlay.value.href : row.me ? '/record' : cardOf(row), spoken: spokenOf(row, plays) }
+    return { key: row.id, rank: row.boards ? String(row.rank) : '–', row, share: shareOf(row.score, first), ...(row.me && row.boards && nextOf(row)), rung: rungOf(row), plays, ...(plays && !date.value && { board: session.next! }), href: plays ? toPlay.value.href : row.me ? '/record' : cardOf(row), spoken: spokenOf(row, plays) }
   })
 })
+/** How far it is to the next rank. The first one has nobody before him, and reads how far the second is behind. */
+function nextOf(mine: RankRow): { next?: Line['next'] } {
+  const at = rows.value.indexOf(mine), ahead = rows.value[at - 1], behind = rows.value[at + 1], other = ahead ?? behind
+  if (!other?.boards) return {}
+  const far = number(Math.abs(other.score - mine.score)), word = ahead ? t('rank.toNext', { n: ahead.rank }) : t('rank.lead')
+  return { next: { far, word, href: cardOf(other), spoken: listed(`${far} ${word}`, nameOf(other)) } }
+}
 function spokenOf(row: RankRow, plays = false): string {
   const now = row.now ? [t('rank.rowNow', { board: playing(row.now) })] : []
   if (!row.boards) return listed(nameOf(row), t('rank.unranked'), ...now, plays ? listed(toPlay.value.act, date.value ? levelName(offered.value) : boardName(session.next!)) : '')
@@ -110,37 +121,31 @@ function spokenOf(row: RankRow, plays = false): string {
 }
 
 /* ----- the reading */
-const around = computed(() => { const at = rows.value.findIndex(row => row.me); return { ahead: rows.value[at - 1], behind: at < 0 ? undefined : rows.value[at + 1] } })
-/** How far the player has come from the one behind to the one ahead. The leader is full. */
-const climbed = computed(() => {
-  const { ahead, behind } = around.value, low = behind?.score ?? 0
-  return own.value && ahead && ahead.score > low ? (own.value.score - low) / (ahead.score - low) : 1
-})
 /** `share`: how full the number stands. A score has none unless it is 0: its commas hang under the line, where no vessel reaches. */
 interface Reading { big: string; share?: number; under?: string; words?: string; spoken: string }
 const reading = computed((): Reading => {
   const mine = own.value
-  if (mine && ranked.value) { const big = String(mine.rank), under = t(date.value && !lone.value ? 'rank.ofDay' : 'rank.of', { n: number(ranking.value!.of) }); return { big, share: climbed.value, under, spoken: `${t('rank.card', { n: big })} ${under}` } }
+  if (mine && ranked.value) { const big = String(mine.rank), { of } = ranking.value!, under = podium.value ? t(date.value ? 'rank.playersDay' : 'rank.players', { n: of }) : t('rank.of', { n: number(of) }); return { big, share: 1, under, spoken: listed(t('rank.card', { n: big }), under) } }
   if (mine) {
     const big = number(mine.score), level = date.value && (mine.boards || unplayed.value) ? levelName(rungOf(mine)) : ''
     // One board is enough, and nobody has to guess that.
     const first = !guest.value && !date.value && invited.value ? t('rank.first') : ''
-    const under = first ? first : date.value && !lone.value ? t('rank.pointsDay') : guest.value && (mine.boards || !date.value) ? listed(t('rank.onDevice'), level || t('rank.rowBoards', { n: mine.boards })) : listed(t('rank.points'), level, lone.value ? '' : t('rank.unranked'))
+    const under = first ? first : podium.value ? t(date.value ? 'rank.playersDay' : 'rank.players', { n: ranking.value!.of - 1 }) : guest.value && (mine.boards || !date.value) ? listed(t('rank.onDevice'), level || t('rank.rowBoards', { n: mine.boards })) : listed(t('rank.points'), level, lone.value ? '' : t('rank.unranked'))
     return { big, ...(!mine.score && { share: 0 }), under, spoken: listed(t('rank.unranked'), t('rank.score', { n: big }), guest.value ? under : first || level) }
   }
   // Nothing is known of the player, and this says why. While the answer is on its way, his rank stands there as it was heard last.
+  if (podium.value) { const under = t(date.value ? 'rank.playersDay' : 'rank.players', { n: ranking.value!.of }); return { big: '', under, spoken: listed(t('rank.unranked'), under) } }
   const words = ranking.value ? t('rank.unranked') : here.value ? t(trouble.value === 'offline' ? 'rank.offline' : trouble.value === 'signed_out' ? 'refused.signed_out' : 'rank.failed') : ''
   if (words || shown.value !== 'all' || !ownRank.value) return { big: '', words, spoken: words }
-  return { big: String(ownRank.value), share: 0, spoken: t('rank.card', { n: ownRank.value }) }
+  const under = t('rank.card', { n: ownRank.value })
+  return { big: '', under, spoken: under }
 })
-interface Twin { side: 'left' | 'right'; value: string; word: string; href?: string; spoken?: string }
+/** Of a player who is alone in the ranking. */
+interface Twin { side: 'left' | 'right'; value: string; word: string }
 const twins = computed((): Twin[] => {
-  const mine = own.value, { ahead, behind } = around.value
-  if (!mine || !ranked.value) return []
-  const far = ahead ? number(ahead.score - mine.score) : '', next = ahead ? t('rank.toNext', { n: ahead.rank }) : ''
-  return [{ side: 'left', value: number(mine.score), word: t('rank.points') }, ahead ? { side: 'right', value: far, word: next, href: cardOf(ahead), spoken: listed(`${far} ${next}`, nameOf(ahead)) }
-    : behind?.boards ? { side: 'right', value: number(mine.score - behind.score), word: t('rank.lead') }
-      : date.value ? { side: 'right', value: mine.tempo.toFixed(2), word: t('rank.tempo') } : { side: 'right', value: number(mine.boards), word: t('rank.boards', { n: mine.boards }) }]
+  const mine = own.value
+  if (!mine || !ranked.value || podium.value) return []
+  return [{ side: 'left', value: number(mine.score), word: t('rank.points') }, date.value ? { side: 'right', value: mine.tempo.toFixed(2), word: t('rank.tempo') } : { side: 'right', value: number(mine.boards), word: t('rank.boards', { n: mine.boards }) }]
 })
 
 /* ----- one act or one line at the foot, and in the free corner of the picture why nobody stands there */
@@ -158,13 +163,14 @@ const foot = computed((): Foot | null => {
   if (trouble.value) return ranking.value ? { line: t('rank.failed'), go: look } : { act: t('retry'), go: look }
   // A ranking without anybody invites the player to be the first.
   if (lone.value && !ranked.value && invited.value) return toPlay.value
+  if (ranking.value && isNameless(faceIn(ranking.value))) return { act: t('rank.name'), go: askName }
   // What the picture says already is not said once more under it.
   return later.value && !notes.value.length ? { line: later.value } : null
 })
 /** The words in the picture where nobody is ranked. A player who is alone in the ranking has his own row there, and no words. Yesterday is not over yet as long as it is open: then somebody may still come. */
 const notes = computed(() => (ranking.value && lone.value && !ranked.value ? [t(`rank.empty.${shown.value === 'yesterday' && open.value ? 'all' : shown.value}`), later.value].filter(Boolean) : []))
 async function join() {
-  const answer = await rankingApi.show({ shown: true, name: ranking.value?.mine.name ?? null, player: session.player?.id })
+  const answer = await showAs({ shown: true, name: ranking.value?.mine.name ?? null }, session.player?.id)
   if (answer.ok) look(); else trouble.value = answer.code
 }
 
@@ -238,9 +244,10 @@ function close() { if (came) stepBack(); else go('/ranking', { replace: true }) 
 .ranking-twin > b { font-size: 20px; line-height: 20px; font-weight: 600; }
 .ranking-twin[data-side='left'] { left: 16px; }
 .ranking-twin[data-side='right'] { right: 16px; text-align: right; }
-/* As high as a thumb, and a line under its word says that it leads on. */
-a.ranking-twin { min-width: 44px; min-height: 44px; align-content: start; }
-a.ranking-twin > span { text-decoration: underline; text-underline-offset: 2px; }
+/* For a player the choice stands first. It keeps its place whatever a view has to say, or it would go away from under the finger. */
+.ranking-page[data-player] > .ranking-spans { order: -1; margin-top: 12px; }
+/* One line: how many they are, or what makes the player one of them. */
+.ranking-reading[data-line] { display: block; min-height: 32px; padding: 12px 16px 4px; text-align: center; }
 .ranking-spans.segments { display: grid; container-type: inline-size; }
 .ranking-spans .segments-field { min-height: 44px; padding: 0 4px; line-height: 18px; }
 .ranking-span { display: grid; justify-items: center; }
@@ -257,6 +264,11 @@ a.ranking-twin > span { text-decoration: underline; text-underline-offset: 2px; 
   .ranking-page { --margin: clamp(24px, round(down, 4.5cqw, 16px), 96px); --read: clamp(176px, 21cqw, 320px); display: grid; grid-template: 44px 8px minmax(0, 1fr) auto /max(var(--margin), env(safe-area-inset-left)) var(--read) minmax(0, 1fr) max(var(--margin), env(safe-area-inset-right)); padding-top: 12px; }
   @supports not (width: round(33.3%, 1px)) { .ranking-page { --margin: clamp(24px, 4.5cqw, 96px); } }
   .ranking-page > * { grid-column: 3; }
+  /* A player has the choice over the whole width. The line stands at the right end of it, and the list goes from wall to wall. */
+  .ranking-page[data-player] > .ranking-reading { grid-row: 3 / -1; }
+  .ranking-page:has(> [data-line]) { --read: 0px; }
+  .ranking-page > .ranking-reading.ranking-reading[data-line] { grid-column: 3; grid-row: 1; display: block; min-height: 0; align-self: center; justify-self: end; padding: 0 16px 0 0; text-align: right; }
+  .ranking-reading[data-line] > .ranking-under { max-width: none; margin: 0; white-space: nowrap; }
   /* The number stands in the middle of the height, whatever stands under it. */
   .ranking-reading { --size: min(148px, 34cqh); grid-column: 2; grid-row: 1 / -1; grid-template-rows: 1fr round(var(--size) * 0.73, 1px) auto auto 1fr; justify-items: start; row-gap: 0; padding: 0; }
   .ranking-number { grid-row: 2; justify-content: start; font-size: min(var(--size), (var(--read) - 24px) / var(--signs) / 0.54); }
@@ -269,6 +281,7 @@ a.ranking-twin > span { text-decoration: underline; text-underline-offset: 2px; 
   .ranking-twin[data-side='right'] { grid-row: 5; align-self: start; }
   /* As wide as half the list, or as its words need. */
   .ranking-spans.segments { width: max(50%, min(100%, 480px)); }
+  .ranking-page[data-player] > .ranking-spans { grid-column: 2 / 4; grid-row: 1; max-width: calc(100% - 264px); margin-top: 0; }
 }
 @container (min-aspect-ratio: 6 / 5) and (max-height: 360px) { .ranking-under, .ranking-twin[data-side] { margin-top: 12px; } }
 @media (forced-colors: active) { .ranking-span > small { color: inherit; } }

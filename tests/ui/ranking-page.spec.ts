@@ -58,13 +58,13 @@ const PLAYER = { id: 'sample', username: 'sample', displayName: 'Kestrel' }
 /** What a reader finds on the page: the reading, the fields of the choice, the rows with where they lead, what stands in the picture, and the act or the line at the foot. */
 async function look(view: View) {
   keepView(view)
-  const html = (await renderToString(createSSRApp(RankingPage))).replace(/<!--.*?-->/g, ''), plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, '\'').replace(/\s+/g, ' ').trim()
+  const html = (await renderToString(createSSRApp(RankingPage))).replace(/<!--.*?-->/gs, ''), plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, '\'').replace(/\s+/g, ' ').trim()
   const all = (pattern: RegExp) => Array.from(html.matchAll(new RegExp(pattern, 'g')), match => match.slice(1).map(plain)), one = (pattern: RegExp) => all(pattern)[0]?.join(' ') ?? ''
   return {
     under: one(/<p class="ranking-under"[^>]*>(.*?)<\/p>/), words: one(/<p class="ranking-said"[^>]*>(.*?)<\/p>/), spoken: one(/<section class="ranking-reading"[^>]*><p class="sr-only">(.*?)<\/p>/),
     fields: all(/<button type="button" class="segments-field"[^>]*>(.*?)<\/button>/).map(([field]) => field),
     rows: all(/<a class="ranking-row[^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/), notes: all(/<p class="ranking-note">(.*?)<\/p>/).flat(), scale: one(/<div class="ranking-scale">(.*?)<\/div>/),
-    ahead: all(/<a class="ranking-twin"[^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/)[0], bars: Array.from(html.matchAll(/class="rank-bar"[^>]*style="--share:\s*([\d.]+)/g), match => Number(match[1])),
+    ahead: all(/<a class="rank-to"[^>]*?href="([^"]*)" aria-label="([^"]*)"/)[0], next: one(/<small class="rank-next">(.*?)<\/small>/), vessels: Array.from(html.matchAll(/class="gauge-part ink-gauge" style="--share:\s*([\d.]+)/g), match => Number(match[1])), sizes: Array.from(html.matchAll(/<li[^>]*?data-size="(\w+)"/g), match => match[1]),
     act: all(/<a class="ranking-act[^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/)[0] ?? all(/<button class="ranking-act[^>]*>(.*?)<\/button>/)[0], line: one(/<p class="ranking-line"[^>]*>(.*?)<\/p>/),
   }
 }
@@ -91,17 +91,17 @@ describe('the ranking of a day', () => {
     await hears({ players: 9, me: 3 })
     for (const view of ['day', 'yesterday'] as const) {
       const { value: { rows } } = heard[view]!, page = await look(view)
-      expect(page.under).toBe('of 9, each at their own level')
-      expect(page.rows.map(([, words]) => words)).toEqual(rows.map(row => expect.stringMatching(new RegExp(`^${row.rank} .* level ${row.rung} \\d+:\\d\\d .*${row.score.toLocaleString('en-GB')}$`))))
+      expect(page.under).toBe('9 players, each at their own level')
+      expect(page.rows.map(([, words]) => words)).toEqual(rows.map(row => expect.stringMatching(new RegExp(`^${row.rank} .* level ${row.rung} \\d+:\\d\\d ${row.score.toLocaleString('en-GB')}(?: [\\d,]+ (?:to rank \\d+|ahead))?$`))))
       expect(page.rows.map(([href]) => href)).toEqual(rows.map(row => (row.me ? '/record' : `/ranking#${row.id}`))); expect(page.act).toBeUndefined()
     }
     // The boards of the campaign are the same for all.
-    const all = await look('all'); expect(all.under).toBe('of 9'); expect(JSON.stringify(all.rows)).not.toContain('level')
+    const all = await look('all'); expect(all.under).toBe('9 players'); expect(JSON.stringify(all.rows)).not.toContain('level')
   })
   it('leads a player who has not played yet from his own row to the board of his level', async () => {
     await hears({ players: 9, me: 0 })
     const { rung } = rungFor(TODAY), page = await look('day'), [href, words] = page.rows.at(-1)!
-    expect([href, words]).toEqual([`/play/${dayId(TODAY, rung)}`, `– Kestrel level ${rung} Play`]); expect(page.under).toBe('points. Each plays at their own level.'); expect(page.rows).toHaveLength(10)
+    expect([href, words]).toEqual([`/play/${dayId(TODAY, rung)}`, `– Kestrel level ${rung} Play`]); expect(page.under).toBe('9 players, each at their own level'); expect(page.rows).toHaveLength(10)
     // As long as yesterday is open, its board counts as well. Then there is nothing to win any more, and no row without a run.
     expect((await look('yesterday')).rows.at(-1)![0]).toBe(`/play/${dayId(YESTERDAY, rungFor(YESTERDAY).rung)}`)
     vi.setSystemTime(EVENING)
@@ -142,7 +142,7 @@ describe('the ranking of a day', () => {
     const { givens } = readDay(JSON.parse(readFileSync(new URL(`../../${pathOf(YESTERDAY)}`, import.meta.url), 'utf8')), YESTERDAY).boards[2]!, { shape, grid } = decode(givens)!, solution = solverFor(shape)(grid, { limit: 1 }).solution!, empty = [...grid.keys()].filter(cell => !grid[cell]), stage = dayId(YESTERDAY, 3)
     finish(stage)
     await keepOnDevice({ stage, elapsed: 600_000, run: { ...newRun('strict'), log: empty.map((cell, i) => ({ at: (i + 1) * 5000, cell, digit: solution[cell]! })) } }, MORNING)
-    expect(await look('yesterday')).toMatchObject({ under: 'on this device, level 3', act: ['Sign in to compare'], rows: [['/record', expect.stringMatching(/^– You level 3 \d+:\d\d 1,\d{3}$/)]], bars: [1], spoken: expect.stringMatching(/^not ranked yet, 1,\d{3} points, on this device, level 3$/) })
+    expect(await look('yesterday')).toMatchObject({ under: 'on this device, level 3', act: ['Sign in to compare'], rows: [['/record', expect.stringMatching(/^– You level 3 \d+:\d\d 1,\d{3}$/)]], vessels: [], spoken: expect.stringMatching(/^not ranked yet, 1,\d{3} points, on this device, level 3$/) })
     expect((await look('day')).act![1]).toBe('Play today\'s board')
   })
   it('of today is that of yesterday from midnight on, and nobody has played the new boards yet', async () => {
@@ -164,8 +164,8 @@ describe('the ranking of a day', () => {
     const api = createRankingApi((url, init = {}) => browsers[0]!.send(String(url), { method: init.method ?? 'GET' }, {}), () => world.clock.now), [day, before] = [await api.ranking('day', TODAY), await api.ranking('day', YESTERDAY)]
     await signIn(PLAYER)
     if (day.ok && before.ok) Object.assign(heard, { day: { value: day.value, at: MORNING }, yesterday: { value: before.value, at: MORNING } })
-    const page = await look('day'), rows = page.rows.map(([, words]) => /^(\d) (\w+) level (\d+) ([\d:]+) ([\d,]+)$/.exec(words!)!.slice(1)), points = rows.map(row => Number(row[4]!.replace(',', '')))
-    expect(rows.map(([rank]) => rank)).toEqual(['1', '2', '3']); expect(points).toEqual([...points].sort((a, b) => b - a)); expect(page.under).toBe('of 3, each at their own level')
+    const page = await look('day'), rows = page.rows.map(([, words]) => /^(\d) (\w+) level (\d+) ([\d:]+) ([\d,]+)(?: [\d,]+ (?:to rank \d|ahead))?$/.exec(words!)!.slice(1)), points = rows.map(row => Number(row[4]!.replace(',', '')))
+    expect(rows.map(([rank]) => rank)).toEqual(['1', '2', '3']); expect(points).toEqual([...points].sort((a, b) => b - a)); expect(page.under).toBe('3 players, each at their own level')
     for (const [name, rung] of players) expect(rows.find(row => row[1] === name)!.slice(2, 4)).toEqual([String(rung), clock(runs.get(name)!.elapsed)])
     // Nobody has played yesterday, and there is still time.
     expect(await look('yesterday')).toMatchObject({ notes: ['Nobody is ranked yet.'], act: [expect.stringContaining(`/play/d-${YESTERDAY}-`), 'Play yesterday\'s board'] })
@@ -188,25 +188,53 @@ describe('the ranking of all time and of a week', () => {
     }
     // Without anybody the same board stands at the foot.
     await hears({ players: 0, me: 0 })
-    expect(await look('all')).toMatchObject({ act: [`/play/${session.next}`, 'Play'], under: 'Finish one board to be ranked', rows: [], bars: [] })
+    expect(await look('all')).toMatchObject({ act: [`/play/${session.next}`, 'Play'], under: 'Finish one board to be ranked', rows: [], vessels: [0] })
   })
   it('leads from the distance to the next rank to the player who has it, and the first has nobody before him', async () => {
-    await hears({ players: 9, me: 3 })
-    const { value: { rows } } = heard.all!, second = rows[1]!, mine = rows[2]!
+    await hears({ players: 9, me: 5 })
+    const { value: { rows } } = heard.all!, second = rows[3]!, mine = rows[4]!
     const [href, words] = (await look('all')).ahead!
-    expect(href).toBe(`/ranking#${second.id}`); expect(words).toContain((second.score - mine.score).toLocaleString('en-GB')); expect(words).toMatch(/to rank 2$/)
+    expect(href).toBe(`/ranking#${second.id}`); expect(words).toBe(`${(second.score - mine.score).toLocaleString('en-GB')} to rank 4, ${second.name}`)
     await hears({ players: 9, me: 1 })
-    expect((await look('all')).ahead).toBeUndefined()
+    const first = await look('all'), [best, other] = heard.all!.value.rows
+    expect(first.ahead).toBeUndefined(); expect(first.next).toBe(`${(best!.score - other!.score).toLocaleString('en-GB')} ahead`)
   })
-  it('has one bar for each player, as long as his score is beside that of the first, and no other drawing', async () => {
+  it('fills the digits of each rank by the score beside that of the first, and has no other drawing', async () => {
     await hears({ players: 9, me: 3 })
     for (const view of ['all', 'week', 'day'] as const) {
-      const rows = heard[view]!.value.rows.filter(row => row.boards), { bars } = await look(view)
-      expect(rows.length, view).toBeGreaterThan(1); expect(bars, view).toHaveLength(rows.length); expect(bars[0], view).toBe(1)
-      rows.forEach((row, i) => expect(bars[i], view).toBeCloseTo(row.score / rows[0]!.score, 5))
+      const rows = heard[view]!.value.rows.filter(row => row.boards), { vessels, sizes } = await look(view)
+      expect(rows.length, view).toBeGreaterThan(3); expect(vessels, view).toHaveLength(rows.length); expect(vessels[0], view).toBe(1); expect(sizes, view).toEqual(['lead', 'next', 'next'])
+      rows.forEach((row, i) => { if (i) { expect(vessels[i]!, view).toBeLessThan(0.95); expect(vessels[i]!, view).toBeLessThanOrEqual(vessels[i - 1]!) } else expect(row.rank).toBe(1) })
     }
     keepView('all')
-    expect(await renderToString(createSSRApp(RankingPage))).not.toMatch(/class="(?:tape|trace|scale|rank-field)/)
+    expect(await renderToString(createSSRApp(RankingPage))).not.toMatch(/class="(?:tape|trace|scale|rank-field|rank-bar|ranking-number)/)
+  })
+  it('gives the large places to players with a rank alone, however few they are', async () => {
+    await hears({ players: 2, me: 0 })
+    expect(await look('all')).toMatchObject({ sizes: ['lead', 'next'], under: 'Finish one board to be ranked' }); expect((await look('all')).rows).toHaveLength(3)
+    // Somebody alone has his rank as the large number, and no second one in the list.
+    await hears({ players: 1, me: 1 })
+    expect(await look('all')).toMatchObject({ sizes: [], under: 'of 1' })
+  })
+  it('stands players with the same score in the order of the server, each as full as the other', async () => {
+    await hears({ players: 4, me: 4 }, row => ({ ...row, score: 500 }))
+    expect((await look('all')).vessels).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('a player without a name', () => {
+  const nameless = (row: RankRow): RankRow => (row.me || row.rank === 2 ? { ...row, name: '' } : row)
+  it('is asked for one at the foot, in every view, and reads `You`; the others read a quiet `Player`', async () => {
+    await hears({ players: 9, me: 5 }, nameless)
+    for (const view of ['all', 'week', 'day'] as const) expect((await look(view)).act, view).toEqual(['Add your name'])
+    const { rows } = await look('all')
+    expect(rows[1]![1]).toContain('Player'); expect(rows[4]![1]).toContain('You')
+    await hears({ players: 9, me: 5 })
+    expect((await look('all')).act).toBeUndefined()
+  })
+  it('is led to his first board before that, when nobody is ranked', async () => {
+    await hears({ players: 0, me: 0 }, nameless)
+    expect((await look('all')).act).toEqual([`/play/${session.next}`, 'Play'])
   })
 })
 

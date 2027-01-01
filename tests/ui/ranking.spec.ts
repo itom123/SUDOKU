@@ -21,7 +21,7 @@ import { ranking } from '../../src/i18n/words/ranking.ts'
 import type { SentAnswer } from '../../src/net/ranking.ts'
 import { drawMarks as drawRing, placed } from '../../src/ui/instrument/ring.ts'
 import { finishGame, fitFor, session } from '../../src/ui/app/session.ts'
-import { ROW, rowHeight, shareOf } from '../../src/ui/ranking/bar.ts'
+import { heightsFor, ROW, shareOf } from '../../src/ui/ranking/bar.ts'
 import { bendTape } from '../../src/ui/ranking/bend.ts'
 import { UNKNOWN, askedOn, fetchBoards, knows } from '../../src/ui/ranking/boards.ts'
 import { deviceRow, emptyDevice, keepOnDevice, traceOf, weekOf } from '../../src/ui/ranking/device.ts'
@@ -30,6 +30,7 @@ import Modes from '../../src/ui/ranking/Modes.vue'
 import { MOST, createOutbox, lineOfLate } from '../../src/ui/ranking/outbox.ts'
 import { innerRing, lead, ringOf } from '../../src/ui/ranking/ring.ts'
 import Row from '../../src/ui/ranking/Row.vue'
+import { clock } from '../../src/ui/app/format.ts'
 import { sampleCard, sampleRanking } from '../../src/ui/ranking/sample.ts'
 import Scale from '../../src/ui/ranking/Scale.vue'
 import { BOARDS, EMPTY, WORDS, drawMarks, fitRows, gridFor, inHeight, isChecked, layTape, modesOf, reachedBy, type Grid } from '../../src/ui/ranking/tape.ts'
@@ -498,14 +499,18 @@ describe('the outbox', () => {
 })
 
 const render = (is: Component, props: object): Promise<string> => renderToString(createSSRApp({ render: () => h(is, props) }))
-describe('the height of a row and the length of its bar', () => {
-  it('lets the list end after a whole row, near the usual height', () => {
-    for (const dpr of DENSITIES) for (let room = 110; room < 1400; room += 7) {
-      const row = rowHeight(room, dpr), rows = Math.round(room / row), name = `${room} at ${dpr}`
-      expect(room - rows * row, name).toBeGreaterThanOrEqual(-0.02); expect(room - rows * row, name).toBeLessThanOrEqual(rows / dpr + 0.02)
-      expect(row * dpr, name).toBeCloseTo(Math.round(row * dpr), 6); expect(row, name).toBeGreaterThanOrEqual(53); expect(row, name).toBeLessThanOrEqual(90)
+describe('the heights of the list and how full a rank stands', () => {
+  it('end with a whole row at the lower edge, none lower than a thumb, and the first player has the most', () => {
+    for (const wide of [false, true]) for (const dpr of DENSITIES) for (let room = wide ? 150 : 260; room < 1400; room += 7) {
+      const { lead, next, row } = heightsFor(room, { dpr, wide }), head = wide ? lead : lead + next, rows = Math.round((room - head) / row), name = `${room} at ${dpr}, ${wide ? 'wide' : 'upright'}`
+      for (const high of [lead, next, row]) expect(high * dpr, name).toBeCloseTo(Math.round(high * dpr), 6)
+      expect(row, name).toBeGreaterThanOrEqual(44 - 1 / dpr); expect(row, name).toBeLessThanOrEqual(62)
+      // Nothing of one more row is seen.
+      expect(rows, name).toBeGreaterThanOrEqual(1); expect(Math.abs(room - head - rows * row), name).toBeLessThanOrEqual(2 / dpr + 0.02)
+      expect(lead, name).toBeGreaterThan(row); if (wide) expect(next, name).toBe(lead); else expect(next, name).toBeLessThan(lead)
     }
-    expect(rowHeight(0, 1)).toBe(ROW)
+    // A list that has not been measured, or that has no room at all, has rows of the usual height.
+    expect(heightsFor(0, { dpr: 1, wide: false }).row).toBe(ROW)
   })
   it('measures a score by that of the first player, also when nobody has one', () => { expect([shareOf(500, 1000), shareOf(1000, 1000), shareOf(0, 0), shareOf(5, 0)]).toEqual([0.5, 1, 0, 0]) })
 })
@@ -515,23 +520,26 @@ describe('a row', () => {
     const [row] = sampleRanking('all').rows
     expect(await html({ row: { ...row!, name: '<img src=x onerror=alert(1)>' } })).toContain('<bdi class="rank-name">&lt;img src=x onerror=alert(1)&gt;</bdi>')
     // Our own words are drawn with our own fonts, so they do not stand in the element for typed names.
-    expect(await html({ row: { ...row!, name: '' } })).toContain(`<span class="rank-name">${ranking.en['rank.nameless']}</span>`)
+    expect(await html({ row: { ...row!, name: '' } })).toContain(`<span class="rank-name" data-nameless>${ranking.en['rank.nameless']}</span>`)
+    // One's own row says `You`, and needs no quiet colour.
+    expect(await html({ row: { ...row!, name: '', me: true } })).toContain(`<span class="rank-name">${ranking.en['rank.you']}</span>`)
   })
   it('says which board is played now and how full it is, and only that when it is not known', async () => {
     const [row] = sampleRanking('all').rows
     expect(await html({ row: { ...row!, me: true, now: { stage: '7-3', share: 0.4 } } })).not.toContain('7-3')
-    expect(await html({ row: { ...row!, now: { stage: '7-3', share: 0.414 } } })).toMatch(/data-zone="observe"[^>]*><span[^>]*>7-3 41%</)
+    expect(await html({ row: { ...row!, now: { stage: '7-3', share: 0.414 } } })).toMatch(/data-zone="observe"[^>]*>7-3 41%</)
     // The board of a day has the colour of its level too.
-    expect(await html({ row: { ...row!, now: { stage: dayId(DAY, 5), share: null } } })).toMatch(/data-zone="apps" data-now=""[^>]*><span[^>]*>Daily</)
+    expect(await html({ row: { ...row!, now: { stage: dayId(DAY, 5), share: null } } })).toMatch(/data-zone="apps" data-now=""[^>]*>Daily</)
     expect([1, 5, 9, 12].map(rung => zoneOfBoard(dayId(DAY, rung)))).toEqual(['connect', 'apps', 'observe', 'money'])
   })
-  it('says on a day how hard the board was, beside the name, and nowhere else', async () => {
-    const [row] = sampleRanking('day').rows, name = row!.name, words = async (props: object) => (await html({ row, ...props })).replace(/<!--.*?-->/g, '')
-    expect(await words({ day: 'day', rung: 9 })).toContain(`<bdi class="rank-name">${name}</bdi> <small class="rank-level">level 9</small></span>`)
-    expect(await words({ day: 'day' })).toContain(`<bdi class="rank-name">${name}</bdi> </span>`) // nobody knows it
-    expect(await words({ rung: 9 })).not.toContain('level')
+  it('says on a day how hard the board was and how long it took, and nowhere else', async () => {
+    const [row] = sampleRanking('day').rows, small = async (props: object) => Array.from((await html({ row: { ...row!, now: null }, ...props })).replace(/<!--.*?-->/g, '').matchAll(/<small class="rank-aside"[^>]*>(.*?)<\/small>/g), ([, words]) => words!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())
+    const time = clock(row!.trace!.at(-1)![0] * 1000)
+    expect(await small({ day: 'day', rung: 9 })).toEqual([`level 9 ${time}`])
+    expect(await small({ day: 'day' })).toEqual([time]) // nobody knows how hard it was
+    expect(await small({ rung: 9 })).toEqual(['1 board'])
     // Whoever has not played yet reads which board waits for him.
-    expect(await words({ row: { ...row!, me: true, boards: 0, name: 'Kestrel' }, day: 'day', rung: 4, plays: true })).toMatch(/Kestrel<\/bdi> <small class="rank-level">level 4<.*Play</)
+    expect(await small({ row: { ...row!, me: true, boards: 0, name: 'Kestrel' }, day: 'day', rung: 4, plays: true })).toEqual(['level 4'])
   })
   it('leads to the board that waits with an arrow in the colour of its level', async () => {
     const [row] = sampleRanking('day', { me: 0 }).rows.slice(-1), arrow = async (rung: number) => /<strong class="rank-play" data-zone="(\w+)">Play</.exec(await html({ row, day: 'day', rung, plays: true }))?.[1]
@@ -540,13 +548,16 @@ describe('a row', () => {
   })
   it('leads to the board of the campaign that waits, and names it', async () => {
     const [row] = sampleRanking('all', { me: 0 }).rows.slice(-1), words = await html({ row, board: '5-2', plays: true })
-    expect(words).toContain('<span>5-2</span>'); expect(words).toMatch(/<strong class="rank-play" data-zone="apps">Play</)
+    expect(words).toMatch(/<small class="rank-aside"[^>]*>5-2</); expect(words).toMatch(/<strong class="rank-play" data-zone="apps">Play</)
   })
-  it('has one bar, which a screen reader does not hear, and none for whoever has no run', async () => {
-    const [row] = sampleRanking('all').rows
+  it('has one rank for the eye and for the ear, as full as the score, and none for whoever has no run', async () => {
+    const [row] = sampleRanking('all').rows, full = (text: string) => Array.from(text.matchAll(/class="gauge-part ink-gauge" style="--share:\s*([\d.]+)/g), match => Number(match[1]))
     for (const day of ['day', undefined]) {
-      expect((await html({ row, day })).match(/<i class="rank-bar" aria-hidden="true" style="--share:\s*0\.5/g)).toHaveLength(1)
-      const empty = await html({ row: { ...row!, boards: 0, score: 0 }, day }); expect(empty).not.toContain('rank-bar'); expect(empty).not.toMatch(/NaN|undefined|null/)
+      const [empty, half, most, whole] = await Promise.all([0, 0.5, 0.99, 1].map(async share => full(await html({ row, day, share }))[0]!))
+      // What has begun shows at the foot of the digits, and only the first player reaches their head.
+      expect(empty).toBe(0); expect(half).toBeGreaterThan(0.4); expect(half).toBeLessThan(0.6); expect(most).toBeLessThan(0.95); expect(whole).toBe(1)
+      expect((await html({ row, rank: '12', day })).match(/>12</g)).toHaveLength(1)
+      const none = await html({ row: { ...row!, boards: 0, score: 0 }, rank: '–', day }); expect(full(none)).toEqual([]); expect(none).not.toMatch(/NaN|undefined|null/)
       expect(await html({ day, bare: true })).not.toMatch(/rank-/)
     }
   })

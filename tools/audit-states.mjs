@@ -89,19 +89,23 @@ export const STATES = {
       comparison: async page => { await page.click('.player-card .instrument-hub'); await stands(page, '.player-card[data-compare]') },
     },
   },
+  // Asked of a player without a name, and then refused.
+  name: { path: '/', nameless: true, steps: { 'ranking name': page => stands(page, '#ranking-name'), 'no name': async page => { await page.click('.sheet-foot > [data-ink]'); await stands(page, '.name-message > .message') } } },
   day: { path: '/daily', records: [...FAR, ...daysBefore(DAY)], game: [`d-${DAY}-6`, { digits: 19, notes: 3 }], settings: { daily: 6 }, steps: { 'day under way': page => stands(page, '.instrument-hub:enabled') } },
   months: { path: '/daily/months', day: LATE, records: daysBefore(LATE), steps: { archive: page => stands(page, '.month-figure') } },
   far: { path: '/', records: FAR, game: ['7-3', MID], steps: { 'dial of 7-3': page => stands(page, '.instrument-hub:enabled'), 'level under way': goTo('/level/7', '.tile'), 'record of 74': goTo('/record', '.record-board') } },
 }
 
 /** Fills the browser of this way, and answers for its server. Gives what its steps need. */
-export async function build(context, { records = [], game, view, settings = {}, day = DAY }) {
+export async function build(context, { records = [], game, view, settings = {}, day = DAY, nameless = false }) {
   const made = game && begun(...game), now = noon(day), slip = made?.slips ? 0.89 : 1, many = { players: 23, me: 5, reach: 0.8, now }
   await context.clock.setFixedTime(now)
   await context.addInitScript(([who, entry, view]) => {
     localStorage.setItem('ag-sudoku:v1:who', JSON.stringify(who))
     localStorage.setItem(`ag-sudoku:v1:p${who.id}`, JSON.stringify(entry))
     if (view) localStorage.setItem('ag-sudoku:span', view)
+    // The question for a name comes once at a visit, and every size is looked at as a visit of its own.
+    sessionStorage.removeItem('ag-sudoku:invited')
     // A notice goes after some seconds, and whoever measures it needs longer.
     const later = window.setTimeout
     window.setTimeout = (act, ms, ...rest) => later(act, ms >= 4000 && ms < 10_000 ? 60_000 : ms, ...rest)
@@ -113,7 +117,7 @@ export async function build(context, { records = [], game, view, settings = {}, 
       case 'me': return route.fulfill(json({ player: PLAYER }))
       case 'sync': return route.fulfill(json({ cursor: 1, records: [], games: [], conflicts: [] }))
       case 'run': return route.fulfill(json({ score: { total: Math.round(2240 * slip), board: 2000, tempo: 1.12, slips: slip, mode: 1, hints: 1, bare: 1, again: 1, fit: 1 }, rank: { before: 7, after: 5, of: 23 }, best: true }))
-      case 'ranking': return route.fulfill(json(sampleRanking(ask('span'), { ...many, ...(ask('day') && { day: ask('day') }) })))
+      case 'ranking': { const all = sampleRanking(ask('span'), { ...many, ...(ask('day') && { day: ask('day') }) }); return route.fulfill(json(nameless ? { ...all, rows: all.rows.map(row => (row.me ? { ...row, name: '' } : row)) } : all)) }
       case 'player': { const card = sampleCard(ask('id'), many); return route.fulfill(card ? json(card) : json({ error: { code: 'not_found' } }, 404)) }
       default: return route.fulfill(json({ ok: true }))
     }

@@ -369,7 +369,7 @@ export function startSession(): void {
 
 // The sheets of the account. App.vue shows them on every page.
 
-export type Sheet = 'sign-in' | 'sign-out' | 'erase' | 'settings' | 'icon'
+export type Sheet = 'sign-in' | 'sign-out' | 'erase' | 'settings' | 'icon' | 'name'
 export const sheet = ref<Sheet | null>(null)
 /** Opens the sign-in sheet from anywhere: the header, the first result of a guest, the record page. */
 export const askSignIn = (): void => { sheet.value = 'sign-in' }
@@ -377,5 +377,7 @@ export const askSignIn = (): void => { sheet.value = 'sign-in' }
 export const askSettings = (): void => { sheet.value = 'settings' }
 /** Shows how the game gets an icon of its own, where a browser gives no page the whole screen. */
 export const askIcon = (): void => { sheet.value = 'icon' }
+/** Asks a player without a name under which one the others shall see him. */
+export const askName = (): void => { sheet.value = 'name' }
 /** Asks before all data of the player is deleted. */
 export const askErase = (): void => { sheet.value = 'erase' }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { decode, encode } from '../src/engine/codec.ts'
 import { solverFor } from '../src/engine/solver.ts'
-import { account, boardOf, expect, needle, newPlayer, open, readBoard, signIn, solve, synced, test } from './stand.ts'
+import { account, boardOf, expect, nameless, needle, newPlayer, open, readBoard, signIn, solve, synced, test } from './stand.ts'
 
 test('a board that was left on one device goes on on another', async ({ page, device }) => {
   const player = newPlayer()
@@ -162,7 +162,7 @@ test('the ranking of today invites to its board, and whoever has finished it sta
   await page.locator('.play-done-rank').click()
   await expect(page).toHaveURL(/\/ranking$/)
   await expect(page.getByRole('radio', { name: /^Today/ })).toBeChecked()
-  await expect(page.locator('.ranking-list > [data-me]')).toContainText(/Test Player\s+level 1/)
+  await expect(page.locator('.ranking-list > [data-me]')).toContainText(/Test Player\s+level\s1/)
 
   // Another player looks at his card. It knows the campaign alone, of which he has played nothing, so it says so and shows no page of zeros.
   const name = `Day ${randomUUID().slice(0, 8)}`
@@ -267,4 +267,66 @@ test.describe('what cannot be undone', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await records()).toBe(0)
   })
+})
+
+test('whoever signs in without a name is asked for one, may put it off, and stands in the ranking under it', async ({ page, device }) => {
+  const player = nameless(), sheet = page.getByRole('dialog'), field = page.locator('#ranking-name'), act = page.locator('.ranking-act')
+  await open(page, '/')
+  await signIn(page, player)
+  await expect(field).toBeVisible()
+  // The name for signing in is private, so it is not offered.
+  await expect(field).toHaveValue(''); await expect(sheet).not.toContainText(player)
+  await sheet.locator('.sheet-foot > button').first().click()
+  await expect(sheet).toHaveCount(0)
+  // Not again in this visit, but the ranking has a way to it. Settings say what the others read.
+  await open(page, '/ranking')
+  await page.waitForTimeout(600)
+  await expect(sheet).toHaveCount(0)
+  await page.locator('.top-marks button').click()
+  await page.locator('[data-level=ranking]').click()
+  await expect(page.locator('.ranking-name input')).toBeEnabled()
+  await expect(page.locator('.ranking-name input')).toHaveAttribute('placeholder', 'Player')
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+
+  // The next visit asks. Over a board it waits until he has left it.
+  await page.evaluate(() => sessionStorage.removeItem('ag-sudoku:invited'))
+  await open(page, '/play/1-1')
+  await page.waitForTimeout(600)
+  await expect(sheet).toHaveCount(0)
+  await page.evaluate(() => history.back())
+  await expect(field).toBeVisible()
+  await sheet.locator('.sheet-foot > [data-ink]').click()
+  await expect(sheet.locator('.message')).toHaveText('Please enter a name.'); await expect(field).toBeFocused()
+  await field.fill('  Kestrel  ')
+  await page.keyboard.press('Enter')
+  await expect(sheet).toHaveCount(0)
+  await open(page, '/ranking')
+  await expect(page.locator('.ranking-list')).toBeVisible()
+  await expect(act).not.toHaveText('Add your name')
+  expect(await page.evaluate(async () => { const { rows, mine } = await (await fetch('/api/ranking?span=all')).json(); return [mine, rows.find((row: { me: boolean }) => row.me).name] })).toEqual([{ shown: true, name: 'Kestrel' }, 'Kestrel'])
+
+  // On another device nobody asks him any more.
+  const other = await (await device()).newPage()
+  await open(other, '/')
+  await signIn(other, player)
+  await expect(other.getByRole('dialog')).toHaveCount(0)
+  await other.waitForTimeout(600)
+  await expect(other.getByRole('dialog')).toHaveCount(0)
+})
+
+test('whoever does not want to be seen leaves the ranking there, and needs no name', async ({ page }) => {
+  await open(page, '/')
+  await signIn(page, nameless())
+  const sheet = page.getByRole('dialog')
+  await expect(page.locator('#ranking-name')).toBeVisible()
+  await sheet.getByRole('switch').click()
+  await expect(page.locator('#ranking-name')).toBeDisabled()
+  await sheet.locator('.sheet-foot > [data-ink]').click()
+  await expect(sheet).toHaveCount(0)
+  expect(await page.evaluate(async () => (await (await fetch('/api/ranking?span=all')).json()).mine)).toEqual({ shown: false, name: null })
+  await page.evaluate(() => sessionStorage.removeItem('ag-sudoku:invited'))
+  await page.reload()
+  await page.waitForTimeout(800)
+  await expect(sheet).toHaveCount(0)
 })

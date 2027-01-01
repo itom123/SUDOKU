@@ -8,6 +8,8 @@ import type { Locale } from '../src/i18n/area.ts'
 export { expect }
 /** The name of a player whom nobody else has; e2e/serve.ts lets him in. */
 export const newPlayer = (): string => `player-${randomUUID()}`
+/** And one who has no display name. */
+export const nameless = (): string => `player-nameless-${randomUUID().slice(0, 8)}`
 
 /** Errors that the test expects. */
 type Allow = (error: RegExp) => void

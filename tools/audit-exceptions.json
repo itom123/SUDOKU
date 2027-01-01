@@ -120,9 +120,14 @@
     "reason": "The sheet is the picture of a page of A4 or Letter, made as small as the window asks for. Its distances are measured on the paper, where they stand on the scale."
   },
   {
-    "gate": "edges",
-    "selector": ".rank-level",
-    "reason": "The level of a player's board follows his name as the next word of one line of writing, so its edge depends on the length of the name. A column of its own would take its room from the names, which are the first to be cut."
+    "gate": "type",
+    "selector": ".rank-words > b",
+    "reason": "The digits of the ranks are the chart of the page: each is a vessel that the score fills, as high as its place is important. They come in three sizes, for the first, for the next two and for everybody else, as the bars of a chart would. The words of the page are measured, and have six styles at most."
+  },
+  {
+    "gate": "centre",
+    "selector": ".rank-words > b",
+    "reason": "The digit of the second and of the third player stands on the left edge of its half of the list, as every rank stands on the edge of its row. On a phone the 3 comes near the axis of the window by that, and is not meant to stand on it."
   },
   {
     "gate": "centre",
